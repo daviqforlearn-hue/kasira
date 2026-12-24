@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { closeShift, openShift, type ShiftActionResult } from "@/app/actions";
 import { rupiah } from "@/lib/format";
@@ -18,6 +18,16 @@ export default function ShiftPanel({ shift }: { shift: Shift | null }) {
   const [note, setNote] = useState("");
   const [message, setMessage] = useState<ShiftActionResult | null>(null);
   const [pending, start] = useTransition();
+
+  function handleOpen(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    submitOpen(new FormData(event.currentTarget));
+  }
+
+  function handleClose(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    submitClose(new FormData(event.currentTarget));
+  }
 
   function submitOpen(formData: FormData) {
     setMessage(null);
@@ -53,7 +63,7 @@ export default function ShiftPanel({ shift }: { shift: Shift | null }) {
             <span className="rounded-full bg-sage px-3 py-1 text-xs font-medium text-forest">Terbuka</span>
           </div>
 
-          <form action={submitClose} className="mt-5 grid gap-3 md:grid-cols-[1fr_1fr_auto] md:items-end">
+          <form onSubmit={handleClose} className="mt-5 grid gap-3 md:grid-cols-[1fr_1fr_auto] md:items-end">
             <input type="hidden" name="shift_id" value={shift.id} />
             <label className="block text-sm">
               <span className="mb-1 block text-ink/70">Kas fisik saat tutup</span>
@@ -93,7 +103,7 @@ export default function ShiftPanel({ shift }: { shift: Shift | null }) {
           <p className="mt-1 text-sm text-ink/60">
             Catat modal awal di laci kas. Transaksi tidak dapat dilakukan sebelum shift dibuka.
           </p>
-          <form action={submitOpen} className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end">
+          <form onSubmit={handleOpen} className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end">
             <label className="block flex-1 text-sm">
               <span className="mb-1 block text-ink/70">Modal awal</span>
               <input
