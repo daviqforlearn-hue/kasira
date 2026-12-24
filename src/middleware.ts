@@ -56,7 +56,7 @@ export async function middleware(request: NextRequest) {
       ? { data: null }
       : await supabase
           .from("store_members")
-          .select("id")
+          .select("user_id")
           .eq("user_id", user.id)
           .eq("active", true)
           .maybeSingle();
