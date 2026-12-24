@@ -315,6 +315,7 @@ export default function PosClient({ products, categories, customers, pricing, st
         })),
         paid,
         method,
+        customerId: selectedCustomerId,
         request: requestRef.current,
       } satisfies PosDraft));
     } catch {}
