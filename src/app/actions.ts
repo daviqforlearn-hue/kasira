@@ -177,6 +177,7 @@ export async function closeShift(formData: FormData): Promise<ShiftActionResult>
     p_note: note,
   });
   if (error) return { error: error.message };
+  if (!data) return { error: "Server tidak mengembalikan hasil penutupan shift." };
 
   const result = data as { closed?: boolean; needs_note?: boolean; expected_cash?: number; difference?: number };
   const expectedCash = Number(result?.expected_cash ?? 0);
@@ -211,7 +212,7 @@ export async function checkout(
   if (!Array.isArray(items) || items.length === 0 || items.length > 200) return { error: "Keranjang kosong atau terlalu banyak item." };
   if (!Number.isFinite(paid) || paid < 0) return { error: "Nominal pembayaran tidak valid." };
   if (!["tunai", "transfer", "qris", "kartu"].includes(method)) return { error: "Metode pembayaran tidak valid." };
-  if (items.some((item) => !item.product_id || !Number.isInteger(item.qty) || item.qty <= 0)) return { error: "Data barang di keranjang tidak valid." };
+  if (items.some((item) => !item || typeof item.product_id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(item.product_id) || !Number.isSafeInteger(item.qty) || item.qty <= 0 || item.qty > 999999)) return { error: "Data barang di keranjang tidak valid." };
 
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId)) {
     return { error: "Identitas transaksi tidak valid" };
