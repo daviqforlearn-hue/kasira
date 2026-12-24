@@ -144,7 +144,7 @@ export default function DemoPage() {
   ];
 
   return (
-    <main className="min-h-screen bg-[#f4f7f4] text-slate-800">
+    <main className="kasira-demo min-h-screen bg-[#f4f7f4] text-slate-800">
       <header className="border-b border-emerald-900/10 bg-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
           <div className="flex items-center gap-3"><Link href="/" className="text-xl font-extrabold tracking-tight text-emerald-900">Kasira</Link><span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">MODE DEMO</span></div>
