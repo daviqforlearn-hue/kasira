@@ -38,7 +38,7 @@ type PosDraft = {
   request: { signature: string; id: string } | null;
 };
 
-const draftLifetimeMs = 15 * 60 * 1000;
+const draftLifetimeMs = 24 * 60 * 60 * 1000;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default function PosClient({ products, categories, customers, pricing, storeId, userId, pendingSales }: {
@@ -101,7 +101,7 @@ export default function PosClient({ products, categories, customers, pricing, st
       const draft = JSON.parse(raw) as PosDraft;
       if (typeof draft.createdAt !== "number" || !Number.isFinite(draft.createdAt) || Date.now() - draft.createdAt > draftLifetimeMs) {
         removeDraft();
-        setMsg({ type: "err", text: "Transaksi sementara sudah melewati batas 15 menit dan dihapus." });
+        setMsg({ type: "err", text: "Keranjang sementara sudah melewati batas 24 jam dan dihapus." });
         return;
       }
 
