@@ -35,22 +35,25 @@ export default function DemoPage() {
   const [orders, setOrders] = useState<Order[]>([
     { id: "ORD-2001", customer: "Nadia", items: [{ productId: 2, name: "Teh Botol 450 ml", qty: 2, price: 6000 }, { productId: 5, name: "Roti Cokelat", qty: 1, price: 7000 }], total: 19000, method: "QRIS", status: "menunggu", time: "09:25" },
   ]);
-  const [cart, setCart] = useState<Record<number, number>>({});
+  const [staffCart, setStaffCart] = useState<Record<number, number>>({});
+  const [customerCart, setCustomerCart] = useState<Record<number, number>>({});
   const [query, setQuery] = useState("");
   const [method, setMethod] = useState("Tunai");
   const [cash, setCash] = useState("50000");
-  const [customerName, setCustomerName] = useState("Pelanggan Demo");
+  const [customerName, setCustomerName] = useState("Nadia");
   const [notice, setNotice] = useState("");
   const [shiftOpen, setShiftOpen] = useState(true);
   const [openingCash] = useState(500000);
   const [stockDraft, setStockDraft] = useState<Record<number, string>>({});
 
+  const cart = role === "customer" ? customerCart : staffCart;
+  const setCart = role === "customer" ? setCustomerCart : setStaffCart;
   const cartRows = useMemo(() => products.filter(p => cart[p.id]).map(p => ({ ...p, qty: cart[p.id] })), [products, cart]);
   const total = cartRows.reduce((sum, p) => sum + p.price * p.qty, 0);
   const received = Number(cash) || 0;
   const change = Math.max(0, received - total);
   const todaySales = sales.reduce((sum, s) => sum + s.total, 0);
-  const cashSales = sales.filter(s => s.method === "Tunai").reduce((sum, s) => sum + s.total, 0);
+  const cashSales = sales.filter(s => s.method === "Tunai" || s.method === "Tunai saat di toko").reduce((sum, s) => sum + s.total, 0);
   const soldItems = sales.reduce((sum, s) => sum + s.items, 0);
   const grossProfit = sales.reduce((sum, s) => sum + s.total - s.cost, 0);
   const lowStock = products.filter(p => p.stock <= 10).length;
@@ -84,10 +87,11 @@ export default function DemoPage() {
     clearCart(); setNotice(`Pesanan ${order.id} dibuat. Silakan lihat status pesanan.`);
   }
   function processOrder(order: Order) {
+    if (!shiftOpen) { setNotice("Buka shift terlebih dahulu sebelum memproses pesanan."); return; }
     const insufficient = order.items.some(item => (products.find(p => p.id === item.productId)?.stock || 0) < item.qty);
     if (insufficient) { setNotice(`Stok tidak cukup untuk pesanan ${order.id}. Periksa persediaan.`); return; }
     setProducts(current => current.map(p => { const item = order.items.find(i => i.productId === p.id); return item ? { ...p, stock: p.stock - item.qty } : p; }));
-    setSales(current => [{ id: `KS-${1049 + current.length - initialSales.length}`, time: clock(), items: order.items.reduce((n, i) => n + i.qty, 0), total: order.total, cost: order.items.reduce((n, item) => n + (products.find(p => p.id === item.productId)?.cost || 0) * item.qty, 0), method: order.method, cashier: "Ayu (Demo)" }, ...current]);
+    setSales(current => [{ id: `KS-${1049 + current.length - initialSales.length}`, time: clock(), items: order.items.reduce((n, i) => n + i.qty, 0), total: order.total, cost: order.items.reduce((n, item) => n + (products.find(p => p.id === item.productId)?.cost || 0) * item.qty, 0), method: order.method === "Tunai saat di toko" ? "Tunai" : order.method, cashier: "Ayu (Demo)" }, ...current]);
     setOrders(current => current.map(o => o.id === order.id ? { ...o, status: "diproses" } : o));
     setNotice(`Pesanan ${order.id} diterima staf. Stok dan laporan pemilik ikut diperbarui.`);
   }
@@ -100,7 +104,7 @@ export default function DemoPage() {
   }
   function resetDemo() {
     setProducts(initialProducts); setSales(initialSales); setOrders([{ id: "ORD-2001", customer: "Nadia", items: [{ productId: 2, name: "Teh Botol 450 ml", qty: 2, price: 6000 }, { productId: 5, name: "Roti Cokelat", qty: 1, price: 7000 }], total: 19000, method: "QRIS", status: "menunggu", time: "09:25" }]);
-    clearCart(); setCash("50000"); setMethod("Tunai"); setShiftOpen(true); setStockDraft({}); setNotice("Seluruh data demo kembali ke kondisi awal."); setRole("owner");
+    setStaffCart({}); setCustomerCart({}); setCash("50000"); setMethod("Tunai"); setShiftOpen(true); setCustomerName("Nadia"); setStockDraft({}); setNotice("Seluruh data demo kembali ke kondisi awal."); setRole("owner");
   }
 
   const roles: { id: Role; label: string; sub: string }[] = [
@@ -130,7 +134,7 @@ export default function DemoPage() {
 
         {role === "owner" && <div className="space-y-5">
           <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-sm font-semibold text-emerald-800">Panel pemilik</p><h2 className="text-2xl font-extrabold">Ringkasan usaha</h2><p className="text-sm text-slate-500">Pantau kinerja toko dan aktivitas staf.</p></div><div className="rounded-xl border bg-white px-4 py-2 text-sm"><span className="text-slate-500">Pesanan menunggu</span><strong className="ml-2 text-emerald-900">{pendingOrders}</strong></div></div>
-          <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[["Omzet tercatat", money(todaySales), `${sales.length} transaksi`], ["Estimasi laba kotor", money(grossProfit), "Simulasi margin 22%"], ["Kas tunai seharusnya", money(expectedCash), `Modal awal ${money(openingCash)}`], ["Produk stok menipis", String(lowStock), "Perlu perhatian"]].map(([a,b,c]) => <div key={a} className="rounded-2xl border bg-white p-4 shadow-sm"><p className="text-sm text-slate-500">{a}</p><p className="mt-2 text-2xl font-extrabold">{b}</p><p className="mt-1 text-xs text-slate-500">{c}</p></div>)}</section>
+          <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[["Omzet tercatat", money(todaySales), `${sales.length} transaksi`], ["Estimasi laba kotor", money(grossProfit), "Harga modal tersimpan per transaksi"], ["Kas tunai seharusnya", money(expectedCash), `Modal awal ${money(openingCash)}`], ["Produk stok menipis", String(lowStock), "Perlu perhatian"]].map(([a,b,c]) => <div key={a} className="rounded-2xl border bg-white p-4 shadow-sm"><p className="text-sm text-slate-500">{a}</p><p className="mt-2 text-2xl font-extrabold">{b}</p><p className="mt-1 text-xs text-slate-500">{c}</p></div>)}</section>
           <div className="grid gap-5 lg:grid-cols-2">
             <section className="rounded-2xl border bg-white p-5 shadow-sm"><h3 className="text-lg font-bold">Aktivitas transaksi</h3><div className="mt-4 space-y-3">{sales.slice(0,5).map(s => <div key={s.id} className="flex items-center justify-between gap-3 border-b pb-3 text-sm"><div><p className="font-semibold">{s.id} · {s.cashier}</p><p className="text-xs text-slate-500">{s.time} · {s.method} · {s.items} item</p></div><strong>{money(s.total)}</strong></div>)}</div></section>
             <section className="rounded-2xl border bg-white p-5 shadow-sm"><h3 className="text-lg font-bold">Pesanan pelanggan</h3><div className="mt-4 space-y-3">{orders.map(o => <div key={o.id} className="flex items-center justify-between gap-3 border-b pb-3 text-sm"><div><p className="font-semibold">{o.id} · {o.customer}</p><p className="text-xs text-slate-500">{o.items.length} jenis item · {o.status}</p></div><strong>{money(o.total)}</strong></div>)}{!orders.length && <p className="text-sm text-slate-500">Belum ada pesanan.</p>}</div></section>
