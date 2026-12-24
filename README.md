@@ -41,3 +41,19 @@ git push -u origin main
 
 ## Variabel server
 - `SUPABASE_SERVICE_ROLE_KEY`: dipakai untuk hapus akun, tambah pengguna, dan reset kata sandi staf. Isi di Vercel dan `.env.local`, jangan diekspos ke browser.
+
+## Migrasi database
+
+Untuk instalasi baru, jalankan berurutan:
+1. `supabase/schema.sql`
+2. `supabase/migration-v2.sql`
+3. `supabase/migration-v3.sql`
+4. `supabase/migration-v4.sql`
+5. `supabase/migration-v6.sql`
+6. `supabase/migration-v7.sql`
+
+Migrasi v4, v6, dan v7 telah diterapkan pada project Kasira yang terhubung. Migrasi berikutnya sengaja dipisahkan agar tidak memutus versi aplikasi yang sedang berjalan:
+- `migration-v5.sql`: kunci RPC percobaan login ke `service_role`; jalankan setelah kode login Server Action terbaru aktif di production.
+- `migration-v8.sql`: cabut hak update langsung kolom stok; jalankan setelah Server Action penyesuaian stok terbaru aktif di production.
+
+Jangan menerapkan migrasi v5 atau v8 sebelum deployment aplikasi yang sesuai selesai dan terverifikasi.
