@@ -1,15 +1,25 @@
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import { DM_Sans, Manrope } from "next/font/google";
 import "./globals.css";
 
-const font = Plus_Jakarta_Sans({
+const bodyFont = DM_Sans({
   subsets: ["latin"],
   variable: "--font-sans",
+  display: "swap",
+});
+
+const displayFont = Manrope({
+  subsets: ["latin"],
+  variable: "--font-display",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "Kasira · Kasir, stok, dan laporan toko",
-  description: "Kasir, stok, dan laporan toko dalam satu aplikasi.",
+  title: {
+    default: "Kasira — Operasional toko lebih tertata",
+    template: "%s · Kasira",
+  },
+  description: "Kelola transaksi, persediaan, tim, dan laporan toko dalam satu aplikasi yang mudah digunakan.",
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "any", type: "image/x-icon" },
@@ -23,8 +33,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="id">
-      <body className={font.variable}>
-        {/* build: Muhammad Daviq */}
+      <body className={`${bodyFont.variable} ${displayFont.variable}`}>
         {children}
       </body>
     </html>
