@@ -6,7 +6,7 @@ import { checkout, createPendingSale } from "@/app/actions";
 import PendingSaleCard from "@/components/pending-sale-card";
 import { rupiah } from "@/lib/format";
 
-type Product = { id: string; sku: string; name: string; price: number; stock: number };
+type Product = { id: string; sku: string; name: string; price: number; stock: number; category_id?: string | null };
 type PendingSale = {
   id: string;
   total: number;
@@ -30,14 +30,16 @@ type PosDraft = {
 const draftLifetimeMs = 15 * 60 * 1000;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export default function PosClient({ products, storeId, userId, pendingSales }: {
+export default function PosClient({ products, categories, storeId, userId, pendingSales }: {
   products: Product[];
+  categories: { id: string; name: string }[];
   storeId: string;
   userId: string;
   pendingSales: PendingSale[];
 }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("all");
   const [cart, setCart] = useState<Record<string, number>>({});
   const [draftProducts, setDraftProducts] = useState<Record<string, Product>>({});
   const [paid, setPaid] = useState("");
@@ -148,7 +150,8 @@ export default function PosClient({ products, storeId, userId, pendingSales }: {
   const change = method === "tunai" ? paidNum - total : 0;
 
   const filtered = products.filter((p) =>
-    `${p.name} ${p.sku}`.toLowerCase().includes(query.trim().toLowerCase())
+    (categoryFilter === "all" || p.category_id === categoryFilter)
+    && `${p.name} ${p.sku}`.toLowerCase().includes(query.trim().toLowerCase())
   );
 
   function add(p: Product) {
@@ -303,14 +306,25 @@ export default function PosClient({ products, storeId, userId, pendingSales }: {
             </div>
           </div>
         )}
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={onSearchKey}
-          placeholder="Cari nama atau scan barcode lalu Enter"
-          className="w-full rounded-xl border border-forest/15 bg-white px-4 py-3 outline-none focus:border-forest"
-          autoFocus
-        />
+        <div className="mb-3 grid gap-2 sm:grid-cols-[190px_1fr]">
+          <select
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            className="rounded-xl border border-forest/15 bg-white px-3 py-3 text-sm outline-none focus:border-forest"
+            aria-label="Filter kategori produk"
+          >
+            <option value="all">Semua kategori</option>
+            {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+          </select>
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={onSearchKey}
+            placeholder="Cari nama atau scan barcode lalu Enter"
+            className="w-full rounded-xl border border-forest/15 bg-white px-4 py-3 outline-none focus:border-forest"
+            autoFocus
+          />
+        </div>
 
         <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map((p) => (
@@ -321,6 +335,7 @@ export default function PosClient({ products, storeId, userId, pendingSales }: {
               className="rounded-xl border border-forest/10 bg-white p-4 text-left transition hover:border-forest/40 disabled:opacity-40"
             >
               <p className="font-medium leading-snug">{p.name}</p>
+              {p.category_id && <p className="mt-1 text-xs text-ink/50">{categories.find((category) => category.id === p.category_id)?.name ?? "Kategori"}</p>}
               <p className="mt-2 text-sm text-forest">{rupiah(p.price)}</p>
               <p className="mt-1 text-xs text-ink/50">Stok {p.stock}</p>
             </button>
