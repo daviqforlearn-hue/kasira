@@ -4,7 +4,7 @@ This tracker follows the 30 requirements in the project SRS. A requirement is no
 
 | ID | Requirement | Status | Remaining acceptance work |
 |---|---|---|---|
-| NFR-001 | Product search under 2 seconds | Not started | Benchmark 5,000 products and two concurrent cashiers. |
+| NFR-001 | Product search under 2 seconds | In progress | Added active-product trigram indexes for name/SKU and a tenant-scoped server search endpoint; POS now debounces requests, filters categories, shows loading/error states and ignores stale responses. Benchmark 5,000 products and two concurrent cashiers before claiming the 2-second target. |
 | FR-010 | Recover pending transactions after interruption | In progress | Server-side Menunggu Pembayaran now reserves stock, stores expiry at 15 minutes, supports idempotent retry, and requires cashier confirmation before payment finalization or stock release; SQL tests pass, browser/device recovery tests remain. |
 | FR-007 | Open and close cashier shifts | In progress | Staging SQL acceptance passes for opening, checkout, pending-cancel lock, refund cash movement and closing reconciliation; browser acceptance tests remain. |
 | NFR-004 | Backup and restore | Not started | Configure daily backups, 7-day retention and complete a restore drill under four hours. |
@@ -18,7 +18,7 @@ This tracker follows the 30 requirements in the project SRS. A requirement is no
 | FR-005 | Stock-in and stocktaking | In progress | Added manager-only per-product stocktake UI and atomic RPC: records physical count, calculates signed difference, updates stock under row lock and writes adjustment ledger; zero-difference checks create no zero-quantity movement. SQL acceptance passes; batch sessions, scan-assisted counting and browser workflow remain. |
 | FR-001 | Authentication and role permissions | In progress | Staging SQL tests verify owner/customer signup metadata, rejection of user-controlled staff flags, private 5-failure/15-minute lockout, success/expiry reset and tenant checks; complete browser auth and staff-invite tests. |
 | FR-014 | Important activity logs | In progress | Login, staff, sales, stock, shift and cancellation events are logged; verify coverage and immutability. |
-| FR-004 | Search by barcode or name | In progress | Name/SKU search and keyboard-wedge barcode entry exist; camera scanning remains separate. |
+| FR-004 | Search by barcode or name | In progress | POS uses debounced server-side name/SKU search for queries of 2+ characters, preserves local quick filtering for shorter input, keeps category filtering, and prevents stale responses; keyboard-wedge and camera barcode scanning remain separate. Verify exact-SKU Enter behavior and browser acceptance. |
 | FR-002 | Admin manages users | In progress | Add staff, change role, reset password and deactivate are implemented; complete invite/deactivation end-to-end tests. |
 | FR-013 | Sales, top products, stock and shift reports | In progress | Sales totals, top-product quantities/omzet, and CSV export now exclude unpaid transactions and subtract approved partial returns; add shift reconciliation, cashier/hour/product filters, gross profit and CSV/Excel acceptance tests. |
 | FR-011 | Print and reprint receipts | In progress | Added 58 mm print stylesheet, store logo/name, cashier email, payment summary, server-side print counter and COPY marker for reprints; verify on browser and a real thermal printer. |
