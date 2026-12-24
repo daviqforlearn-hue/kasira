@@ -165,7 +165,6 @@ export default async function PengaturanPage() {
               )}
               <Link href="/kontak" className="inline-flex rounded-full border border-forest px-4 py-2 text-sm font-semibold text-forest">Hubungi tim Kasira</Link>
             </div>
-            </div>
           </section>
 
           <section className="space-y-4 rounded-2xl border border-red-200 bg-white p-6">
