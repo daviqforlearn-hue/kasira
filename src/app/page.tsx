@@ -37,17 +37,17 @@ export default function Home() {
       <header className="relative z-10 mx-auto flex max-w-[1240px] items-center justify-between rounded-full border border-white/10 bg-[#10260d]/75 px-5 py-3 shadow-[0_12px_50px_rgba(0,0,0,.18)] backdrop-blur-xl sm:mt-4 sm:px-8 lg:px-10">
         <Link href="/" aria-label="Kasira beranda" className="flex items-center gap-3">
           <span className="grid h-10 w-10 place-items-center rounded-2xl bg-[#b7f000] text-sm font-black tracking-tight text-[#18320b]">K.</span>
-          <span className="text-[21px] font-extrabold tracking-[-0.06em] text-[#183b30]">kasira<span className="text-[#4f8d24]">.</span></span>
+          <span className="text-[21px] font-extrabold tracking-[-0.06em] text-white">kasira<span className="text-[#b7f000]">.</span></span>
         </Link>
-        <nav aria-label="Navigasi utama" className="hidden items-center gap-8 text-[13px] font-semibold text-[#526158] md:flex">
-          <a href="#fitur" className="transition hover:text-[#183b30]">Fitur</a>
-          <a href="#harga" className="transition hover:text-[#183b30]">Harga</a>
-          <a href="#tanya" className="transition hover:text-[#183b30]">Bantuan</a>
+        <nav aria-label="Navigasi utama" className="hidden items-center gap-8 text-[13px] font-semibold text-[#d0ddc2] md:flex">
+          <a href="#fitur" className="transition hover:text-white">Fitur</a>
+          <a href="#harga" className="transition hover:text-white">Harga</a>
+          <a href="#tanya" className="transition hover:text-white">Bantuan</a>
         </nav>
         <div className="flex items-center gap-2 sm:gap-4">
-          <Link href="/demo" className="hidden text-[13px] font-bold text-[#0b4f3f] transition hover:text-[#4f8d24] sm:inline-flex">Lihat demo</Link>
-          <Link href="/login" className="hidden text-[13px] font-semibold text-[#526158] hover:text-[#183b30] sm:inline-flex">Masuk</Link>
-          <Link href="/daftar" className="inline-flex items-center gap-2 rounded-full bg-[#b7f000] px-4 py-2.5 text-[12px] font-extrabold text-[#172b0d] shadow-[0_5px_22px_rgba(183,240,0,.18)] transition hover:-translate-y-0.5 hover:bg-[#073e32] sm:px-5 sm:text-[13px]">Mulai gratis <ArrowUpRight /></Link>
+          <Link href="/demo" className="hidden text-[13px] font-bold text-[#d0ddc2] transition hover:text-[#b7f000] sm:inline-flex">Lihat demo</Link>
+          <Link href="/login" className="hidden text-[13px] font-semibold text-[#d0ddc2] hover:text-white sm:inline-flex">Masuk</Link>
+          <Link href="/daftar" className="inline-flex items-center gap-2 rounded-full bg-[#b7f000] px-4 py-2.5 text-[12px] font-extrabold text-[#172b0d] shadow-[0_5px_22px_rgba(183,240,0,.18)] transition hover:-translate-y-0.5 hover:bg-[#c9ff25] sm:px-5 sm:text-[13px]">Mulai gratis <ArrowUpRight /></Link>
         </div>
       </header>
 
@@ -57,7 +57,7 @@ export default function Home() {
           <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-2 text-[10px] font-bold uppercase tracking-[.17em] text-[#b9c7a8] sm:text-[11px]">
             <span className="h-1.5 w-1.5 rounded-full bg-[#b7f000]" /> Sistem operasional toko
           </div>
-          <h1 className="max-w-[660px] text-[clamp(2.8rem,6vw,5.3rem)] font-extrabold leading-[.99] tracking-[-.075em] text-[#183b30]">
+          <h1 className="max-w-[660px] text-[clamp(2.8rem,6vw,5.3rem)] font-extrabold leading-[.99] tracking-[-.075em] text-[#f6f7e9]">
             Urusan toko,<br /><span className="font-medium italic text-[#b7f000]">lebih tertata.</span>
           </h1>
           <p className="mt-7 max-w-[490px] text-[15px] leading-7 text-[#c1cbb7] sm:text-[16px]">
@@ -74,11 +74,11 @@ export default function Home() {
         </div>
 
         <div className="relative z-[1] mx-auto w-full max-w-[620px] lg:ml-auto">
-          <div className="absolute -right-7 -top-8 h-36 w-36 rounded-full border border-[#d8d9c8]" />
-          <div className="absolute -bottom-8 -left-8 h-28 w-28 rounded-full bg-[#eee0c4]" />
+          <div className="absolute -right-7 -top-8 h-36 w-36 rounded-full border border-[#b7f000]/20" />
+          <div className="absolute -bottom-8 -left-8 h-28 w-28 rounded-full bg-[#b7f000]/10" />
           <div className="relative rounded-[28px] border border-white/15 bg-[#142b0d] p-3 shadow-[0_30px_90px_rgba(0,0,0,.42)] sm:rounded-[34px] sm:p-4">
             <div className="flex items-center justify-between border-b border-white/10 px-3 pb-4 pt-2">
-              <div className="flex items-center gap-2.5"><span className="grid h-8 w-8 place-items-center rounded-xl bg-[#0b4f3f] text-[10px] font-black text-white">K.</span><div><p className="text-[11px] font-extrabold tracking-tight text-[#f0f5e8]">Kasira workspace</p><p className="text-[9px] text-[#9eae8e]">Toko Contoh · Cabang utama</p></div></div>
+              <div className="flex items-center gap-2.5"><span className="grid h-8 w-8 place-items-center rounded-xl bg-[#b7f000] text-[10px] font-black text-[#172b0d]">K.</span><div><p className="text-[11px] font-extrabold tracking-tight text-[#f0f5e8]">Kasira workspace</p><p className="text-[9px] text-[#9eae8e]">Toko Contoh · Cabang utama</p></div></div>
               <span className="rounded-full bg-[#263f13] px-3 py-1.5 text-[9px] font-bold text-[#c9e89a]">● Ringkasan hari ini</span>
             </div>
             <div className="grid grid-cols-2 gap-2.5 p-2 pt-4 sm:gap-3 sm:p-3">
@@ -87,7 +87,7 @@ export default function Home() {
               <div className="col-span-2 rounded-2xl border border-white/10 p-4 sm:p-5">
                 <div className="flex items-center justify-between"><div><p className="text-[11px] font-bold text-[#f0f5e8]">Aktivitas penjualan</p><p className="mt-1 text-[9px] text-[#9eae8e]">Contoh visual, bukan data toko</p></div><span className="rounded-lg bg-[#263f13] px-2.5 py-1.5 text-[9px] font-bold text-[#c9e89a]">7 hari</span></div>
                 <div className="mt-5 flex h-[112px] items-end gap-2 sm:gap-3">
-                  {[38,58,45,78,54,92,68].map((h,i)=><div key={i} className="flex h-full flex-1 items-end"><div className={`w-full rounded-t-md ${i===5?"bg-[#b7f000]":"bg-[#b3b8a8]"}`} style={{height:`${h}%`}} /></div>)}
+                  {[38,58,45,78,54,92,68].map((h,i)=><div key={i} className="flex h-full flex-1 items-end"><div className={`w-full rounded-t-md ${i===5?"bg-[#b7f000]":"bg-[#55713a]"}`} style={{height:`${h}%`}} /></div>)}
                 </div>
                 <div className="mt-2 flex justify-between text-[8px] font-medium text-[#9eae8e]"><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span><span>Min</span></div>
               </div>
@@ -141,7 +141,7 @@ export default function Home() {
       </section>
 
       <footer className="bg-[#142d23] px-5 py-10 text-white sm:px-8">
-        <div className="mx-auto flex max-w-[1240px] flex-col gap-7 sm:flex-row sm:items-center sm:justify-between"><Link href="/" className="text-xl font-extrabold tracking-[-.06em]">kasira<span className="text-[#b9d8c8]">.</span></Link><nav aria-label="Navigasi footer" className="flex flex-wrap gap-x-6 gap-y-3 text-[11px] font-semibold text-[#48602f]"><a href="#fitur" className="hover:text-white">Fitur</a><a href="#harga" className="hover:text-white">Harga</a><a href="#tanya" className="hover:text-white">Bantuan</a><Link href="/demo" className="hover:text-white">Demo</Link><Link href="/login" className="hover:text-white">Masuk</Link></nav></div>
+        <div className="mx-auto flex max-w-[1240px] flex-col gap-7 sm:flex-row sm:items-center sm:justify-between"><Link href="/" className="text-xl font-extrabold tracking-[-.06em]">kasira<span className="text-[#b7f000]">.</span></Link><nav aria-label="Navigasi footer" className="flex flex-wrap gap-x-6 gap-y-3 text-[11px] font-semibold text-[#48602f]"><a href="#fitur" className="hover:text-white">Fitur</a><a href="#harga" className="hover:text-white">Harga</a><a href="#tanya" className="hover:text-white">Bantuan</a><Link href="/demo" className="hover:text-white">Demo</Link><Link href="/login" className="hover:text-white">Masuk</Link></nav></div>
         <div className="mx-auto mt-8 max-w-[1240px] border-t border-white/10 pt-6 text-[10px] text-white/40">© {new Date().getFullYear()} Kasira. Sistem operasional toko.</div>
       </footer>
     </main>
