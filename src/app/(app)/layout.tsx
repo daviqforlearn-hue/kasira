@@ -6,6 +6,7 @@ import IdleLogout from "@/components/idle-logout";
 const links = [
   { href: "/kasir", label: "Kasir", managerOnly: false },
   { href: "/produk", label: "Produk", managerOnly: true },
+  { href: "/stok", label: "Pergerakan stok", managerOnly: true },
   { href: "/laporan", label: "Laporan", managerOnly: true },
   { href: "/riwayat", label: "Riwayat", managerOnly: false },
   { href: "/pengaturan", label: "Pengaturan", managerOnly: false },
