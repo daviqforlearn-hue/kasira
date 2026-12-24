@@ -225,7 +225,7 @@ export async function updateStore(formData: FormData) {
 
 export async function changePassword(formData: FormData): Promise<AuthResult> {
   const password = String(formData.get("password") ?? "");
-  if (password.length < 6) return { error: "Kata sandi minimal 6 karakter" };
+  if (password.length < 8) return { error: "Kata sandi minimal 8 karakter" };
   const supabase = createClient();
   const { error } = await supabase.auth.updateUser({ password });
   if (error) return { error: error.message };
@@ -276,7 +276,7 @@ export async function addStaff(formData: FormData): Promise<AuthResult> {
   const undang = formData.get("undang") === "1";
   if (!["kasir", "admin"].includes(role)) return { error: "Peran tidak valid" };
   if (role === "admin" && me.role !== "pemilik") return { error: "Hanya pemilik yang bisa menambah admin" };
-  if (!undang && password.length < 6) return { error: "Isi kata sandi sementara (min. 6 karakter) atau pilih kirim undangan" };
+  if (!undang && password.length < 8) return { error: "Isi kata sandi sementara (min. 8 karakter) atau pilih kirim undangan" };
 
   const admin = adminClient();
   let userId: string;
@@ -341,7 +341,7 @@ export async function resetStaffPassword(formData: FormData) {
   const supabase = createClient();
   const id = String(formData.get("id"));
   const password = String(formData.get("password") ?? "");
-  if (password.length < 6) throw new Error("Kata sandi minimal 6 karakter");
+  if (password.length < 8) throw new Error("Kata sandi minimal 8 karakter");
 
   const { data: m } = await supabase.from("store_members").select("user_id").eq("id", id).maybeSingle();
   if (!m) throw new Error("Anggota tidak ditemukan");
