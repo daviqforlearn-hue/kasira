@@ -1,6 +1,6 @@
 import { requireManager } from "@/lib/auth-role";
 import { createClient } from "@/lib/supabase/server";
-import { createProduct, deleteProduct, restock, updateProduct, createCategory, updateCategory, deleteCategory } from "@/app/actions";
+import { createProduct, deleteProduct, restock, updateProduct, createCategory, updateCategory, deleteCategory, activateProduct } from "@/app/actions";
 import { rupiah } from "@/lib/format";
 
 export default async function ProdukPage() {
@@ -9,7 +9,7 @@ export default async function ProdukPage() {
   const [{ data: products }, { data: categories }] = await Promise.all([
     supabase
       .from("products")
-      .select("id, sku, name, price, cost, stock, min_stock, category_id")
+      .select("id, sku, name, price, cost, stock, min_stock, category_id, active")
       .order("name"),
     supabase
       .from("product_categories")
@@ -78,6 +78,7 @@ export default async function ProdukPage() {
               <th className="px-4 py-3 font-medium">Harga</th>
               <th className="px-4 py-3 font-medium">Stok</th>
               <th className="px-4 py-3 font-medium">Stok minimum</th>
+              <th className="px-4 py-3 font-medium">Status</th>
               <th className="px-4 py-3 font-medium">Tambah stok</th>
               <th className="px-4 py-3" />
             </tr>
@@ -91,6 +92,7 @@ export default async function ProdukPage() {
                 <td className="px-4 py-3">{rupiah(Number(p.price))}</td>
                 <td className={`px-4 py-3 ${Number(p.min_stock) > 0 && p.stock <= p.min_stock ? "font-semibold text-red-700" : ""}`}>{p.stock}</td>
                 <td className="px-4 py-3 tabular-nums">{Number(p.min_stock) > 0 ? p.min_stock : "—"}</td>
+                <td className="px-4 py-3 text-xs">{p.active ? <span className="text-forest">Aktif</span> : <span className="text-ink/50">Nonaktif</span>}</td>
                 <td className="px-4 py-3">
                   <form action={restock} className="flex min-w-[290px] gap-2">
                     <input type="hidden" name="id" value={p.id} />
@@ -121,17 +123,24 @@ export default async function ProdukPage() {
                         <button className="rounded-full bg-forest py-2 text-sm font-medium text-white">Simpan perubahan</button>
                       </form>
                     </details>
-                    <form action={deleteProduct}>
-                      <input type="hidden" name="id" value={p.id} />
-                      <button className="text-ink/50 hover:text-red-700">Hapus</button>
-                    </form>
+                    {p.active ? (
+                      <form action={deleteProduct}>
+                        <input type="hidden" name="id" value={p.id} />
+                        <button className="text-ink/50 hover:text-red-700">Nonaktifkan</button>
+                      </form>
+                    ) : (
+                      <form action={activateProduct}>
+                        <input type="hidden" name="id" value={p.id} />
+                        <button className="text-forest">Aktifkan</button>
+                      </form>
+                    )}
                   </div>
                 </td>
               </tr>
             ))}
             {(!products || products.length === 0) && (
               <tr>
-                <td colSpan={8} className="px-4 py-10 text-center text-ink/50">Belum ada produk.</td>
+                <td colSpan={9} className="px-4 py-10 text-center text-ink/50">Belum ada produk.</td>
               </tr>
             )}
           </tbody>
