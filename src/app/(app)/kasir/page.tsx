@@ -8,6 +8,13 @@ export default async function KasirPage() {
   if (!me || me.role === "pelanggan") return null;
 
   const supabase = createClient();
+  let pendingQuery = supabase
+    .from("sales")
+    .select("id, total, created_at, expires_at, cashier_id, sale_items(name, qty, price, subtotal)")
+    .eq("store_id", me.storeId)
+    .eq("status", "menunggu_pembayaran");
+  if (me.role === "kasir") pendingQuery = pendingQuery.eq("cashier_id", me.userId);
+
   const [{ data: products }, { data: shift }, { data: pendingSales }] = await Promise.all([
     supabase
       .from("products")
@@ -21,13 +28,7 @@ export default async function KasirPage() {
       .eq("cashier_id", me.userId)
       .eq("status", "open")
       .maybeSingle(),
-    supabase
-      .from("sales")
-      .select("id, total, created_at, expires_at, sale_items(name, qty, price, subtotal)")
-      .eq("store_id", me.storeId)
-      .eq("cashier_id", me.userId)
-      .eq("status", "menunggu_pembayaran")
-      .order("created_at", { ascending: false }),
+    pendingQuery.order("created_at", { ascending: false }),
   ]);
 
   return (
