@@ -16,12 +16,14 @@ export default async function KasirPage() {
     .eq("status", "menunggu_pembayaran");
   if (me.role === "kasir") pendingQuery = pendingQuery.eq("cashier_id", me.userId);
 
-  const [{ data: products }, { data: categories }, { data: shift }, { data: pendingSales }, { data: customers }, { data: storePricing }] = await Promise.all([
+  const [{ data: products }, { data: categories }, { data: shift }, { data: pendingSales }, { data: customers }, { data: storePricing }, { data: lowStockProducts }] = await Promise.all([
     supabase
       .from("products")
       .select("id, sku, name, price, stock, min_stock, category_id")
+      .eq("store_id", me.storeId)
       .eq("active", true)
-      .order("name"),
+      .order("name")
+      .limit(100),
     supabase
       .from("product_categories")
       .select("id, name")
@@ -45,31 +47,30 @@ export default async function KasirPage() {
       .select("tax_enabled, tax_rate, rounding_increment, rounding_mode")
       .eq("id", me.storeId)
       .maybeSingle(),
+    supabase.rpc("list_low_stock_products", { p_store_id: me.storeId }),
   ]);
 
-  const lowStockProducts = (products ?? [])
-    .filter((product) => Number(product.min_stock) > 0 && Number(product.stock) <= Number(product.min_stock))
-    .sort((a, b) => Number(a.stock) - Number(b.stock));
+  const lowStockItems = lowStockProducts ?? [];
 
   return (
     <div>
       <h1 className="mb-6 text-2xl font-semibold tracking-tight">Kasir</h1>
-      {lowStockProducts.length > 0 && (
+      {lowStockItems.length > 0 && (
         <section role="status" className="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-semibold">Peringatan stok menipis</h2>
-            <span className="text-xs">{lowStockProducts.length} produk perlu diperiksa</span>
+            <span className="text-xs">{lowStockItems.length} produk perlu diperiksa</span>
           </div>
           <ul className="mt-2 grid gap-1 text-sm sm:grid-cols-2 lg:grid-cols-3">
-            {lowStockProducts.slice(0, 12).map((product) => (
+            {lowStockItems.slice(0, 12).map((product) => (
               <li key={product.id} className="flex justify-between gap-3">
                 <span className="truncate">{product.name}</span>
                 <span className="shrink-0 font-semibold tabular-nums">{product.stock} / min. {product.min_stock}</span>
               </li>
             ))}
           </ul>
-          {lowStockProducts.length > 12 && (
-            <p className="mt-2 text-xs">Dan {lowStockProducts.length - 12} produk lainnya.</p>
+          {lowStockItems.length > 12 && (
+            <p className="mt-2 text-xs">Dan {lowStockItems.length - 12} produk lainnya.</p>
           )}
         </section>
       )}
