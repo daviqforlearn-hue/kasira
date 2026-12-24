@@ -1217,3 +1217,28 @@ export async function recordRentalPayment(formData: FormData) {
   await logActivity("catat_pembayaran_rental", { booking_id: bookingId, amount, method });
   revalidatePath("/rental/booking");
 }
+
+
+export async function recordRentalRefund(formData: FormData) {
+  const me = await getCurrentRole();
+  if (!me || !["pemilik", "admin"].includes(me.role)) throw new Error("Hanya pemilik atau admin yang dapat mencatat pengembalian dana.");
+  const paymentId = String(formData.get("payment_id") ?? "");
+  const amount = Number(formData.get("amount") ?? 0);
+  const method = String(formData.get("method") ?? "cash");
+  const reference = String(formData.get("reference") ?? "").trim();
+  const reason = String(formData.get("reason") ?? "").trim();
+  if (!RENTAL_ID.test(paymentId)) throw new Error("Pembayaran asal tidak valid.");
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 100000000000) throw new Error("Nominal pengembalian dana tidak valid.");
+  if (!["cash", "transfer", "other"].includes(method)) throw new Error("Metode pengembalian dana tidak valid.");
+  if (reference.length > 120 || reason.length > 250) throw new Error("Referensi atau alasan terlalu panjang.");
+  const supabase = createClient();
+  const { data: payment, error: readError } = await supabase.from("rental_payments").select("id").eq("id", paymentId).maybeSingle();
+  if (readError || !payment) throw new Error("Pembayaran tidak ditemukan.");
+  const { error } = await supabase.from("rental_refunds").insert({
+    store_id: me.storeId, payment_id: paymentId, amount, method, reference, reason, recorded_by: me.userId,
+  });
+  if (error?.code === "23514") throw new Error("Nominal melebihi sisa dana yang dapat dikembalikan.");
+  if (error) throw new Error(error.message);
+  await logActivity("pengembalian_dana_rental", { payment_id: paymentId, amount, method });
+  revalidatePath("/rental/booking");
+}
