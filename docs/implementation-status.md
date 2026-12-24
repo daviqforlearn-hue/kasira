@@ -48,6 +48,21 @@ This tracker follows the 30 requirements in the project SRS. A requirement is no
 Security review note: Supabase reports 12 authenticated-executable SECURITY DEFINER RPCs after adding the two return workflow RPCs. They are intentional for atomic POS operations; each checks auth.uid() and store membership/manager role, uses an empty search_path, and is not executable by anon. Security Advisor reports no critical findings. Continue reviewing these functions as features expand.\n\nAll database migrations and application changes are currently isolated to the Staging project and the `fix/audit-auth-and-sales` branch. The pending-sale expiry migration is version `20261224171303` and schedules `public.expire_pending_sales()` every minute through Supabase Cron; its execution is limited to `service_role` and the cron job owner. Do not promote anything to Production until the latest CI, Preview, browser/device acceptance tests, and backup/restore checks pass.
 
 
+
+
+## Security and CI cross-check (Staging)
+
+A read-only Supabase Staging audit of every `SECURITY DEFINER` function confirmed:
+
+- Every public definer function pins `search_path` to the empty string.
+- No public definer function is executable by `anon`.
+- All 12 authenticated-executable public RPCs check `auth.uid()` and verify store membership/ownership or manager permissions (directly or through the private membership helpers) before changing tenant data.
+- Receipt-share creation, scheduled pending-sale expiry, login-lockout helpers, signup trigger and receipt-print tracking are not executable by `anon` or `authenticated` where they are intended for service/trigger use.
+
+Supabase's generic `authenticated_security_definer_function_executable` warning remains because the 12 POS RPCs intentionally need to be callable by signed-in users. It is not treated as a clean bill of health by itself: the function-level authorization checks, empty search paths, grants and tenant-isolation acceptance scripts remain release gates. Do not revoke authenticated RPC access without replacing the client call path; that would break POS operations.
+
+CI now runs ESLint, TypeScript checking and a Next.js production build. The first run for the lint-enabled workflow must pass before this gate is considered complete.
+
 ## Public demo workspace
 
 The public `/demo` route is part of the same Kasira Next.js project and uses a clearly labelled sample workspace. It is not a second app, a separate database, or a real authenticated tenant. The role switcher exposes three demo perspectives over one in-memory session dataset:
