@@ -1,6 +1,6 @@
 import { requireManager } from "@/lib/auth-role";
 import { createClient } from "@/lib/supabase/server";
-import { createRentalAsset, updateRentalAssetStatus } from "@/app/actions";
+import { createRentalAsset, updateRentalAsset, updateRentalAssetStatus } from "@/app/actions";
 import Link from "next/link";
 
 const input = "w-full rounded-xl border border-forest/15 bg-white px-3 py-2.5 text-sm outline-none focus:border-forest";
@@ -30,7 +30,21 @@ export default async function RentalPage() {
       <div className="sm:col-span-2"><button className="rounded-full bg-forest px-6 py-3 text-sm font-semibold text-white">Simpan aset</button></div>
     </form></section>
     <section className="overflow-hidden rounded-2xl border border-forest/10 bg-white"><div className="border-b border-forest/10 px-6 py-4"><h2 className="font-semibold">Daftar unit</h2><p className="mt-1 text-xs text-ink/50">{assets?.length ?? 0} aset terdaftar</p></div>
-      {assets?.length ? <div className="divide-y divide-forest/10">{assets.map((asset) => <div key={asset.id} className="flex flex-wrap items-center justify-between gap-3 px-6 py-4"><div><p className="font-semibold">{asset.name}</p><p className="mt-1 text-xs text-ink/50">{asset.asset_code} · {asset.category || "Tanpa kategori"} · {asset.billing_unit === "daily" ? "Tarif harian" : "Tarif per jam"}</p></div><div className="text-right"><p className="text-sm font-semibold">{money(Number(asset.billing_unit === "daily" ? asset.daily_rate : asset.hourly_rate))}</p><p className="mt-1 text-xs text-ink/50">Deposit {money(Number(asset.deposit_amount))}</p><form action={updateRentalAssetStatus} className="mt-2 flex items-center justify-end gap-2"><input type="hidden" name="id" value={asset.id}/><select name="status" defaultValue={asset.status} aria-label={"Status " + asset.name} className="rounded-lg border border-forest/15 bg-white px-2 py-1 text-xs"><option value="available">Tersedia</option><option value="maintenance">Perawatan</option><option value="inactive">Nonaktif</option></select><button className="rounded-full border border-forest/20 px-3 py-1 text-xs font-semibold text-forest">Ubah</button></form></div></div>)}</div> : <p className="px-6 py-10 text-center text-sm text-ink/50">Belum ada aset. Tambahkan unit pertama melalui formulir di atas.</p>}
+      {assets?.length ? <div className="divide-y divide-forest/10">{assets.map((asset) => <div key={asset.id} className="grid gap-4 px-6 py-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+<div className="flex items-start justify-between gap-3 lg:block">
+<div><p className="font-semibold">{asset.name}</p><p className="mt-1 text-xs text-ink/50">{asset.asset_code} · {asset.category || "Tanpa kategori"}</p><p className="mt-2 text-sm font-semibold">{money(Number(asset.billing_unit === "daily" ? asset.daily_rate : asset.hourly_rate))} <span className="font-normal text-ink/50">/ {asset.billing_unit === "daily" ? "hari" : "jam"}</span></p><p className="mt-1 text-xs text-ink/50">Deposit {money(Number(asset.deposit_amount))}</p></div>
+<form action={updateRentalAssetStatus} className="flex items-center gap-2 lg:mt-4"><input type="hidden" name="id" value={asset.id}/><select name="status" defaultValue={asset.status} aria-label={"Status " + asset.name} className="rounded-lg border border-forest/15 bg-white px-2 py-2 text-xs"><option value="available">Tersedia</option><option value="maintenance">Perawatan</option><option value="inactive">Nonaktif</option></select><button className="rounded-full border border-forest/20 px-3 py-2 text-xs font-semibold text-forest">Simpan status</button></form>
+</div>
+<details className="rounded-xl border border-forest/10 bg-sand/20 p-3"><summary className="cursor-pointer text-sm font-semibold text-forest">Edit detail unit</summary>
+<form action={updateRentalAsset} className="mt-4 grid gap-3 sm:grid-cols-2"><input type="hidden" name="id" value={asset.id}/>
+<label className="text-xs">Nama aset<input name="name" required maxLength={120} defaultValue={asset.name} className={input + " mt-1"}/></label>
+<label className="text-xs">Kode aset<input name="asset_code" required maxLength={40} defaultValue={asset.asset_code} className={input + " mt-1 uppercase"}/></label>
+<label className="text-xs">Kategori<input name="category" maxLength={80} defaultValue={asset.category ?? ""} className={input + " mt-1"}/></label>
+<label className="text-xs">Satuan tarif<select name="billing_unit" defaultValue={asset.billing_unit} className={input + " mt-1"}><option value="daily">Per hari</option><option value="hourly">Per jam</option></select></label>
+<label className="text-xs">Tarif per hari<input name="daily_rate" type="number" min="0" step="1" required defaultValue={Number(asset.daily_rate)} className={input + " mt-1"}/></label>
+<label className="text-xs">Tarif per jam<input name="hourly_rate" type="number" min="0" step="1" required defaultValue={Number(asset.hourly_rate)} className={input + " mt-1"}/></label>
+<label className="text-xs sm:col-span-2">Deposit<input name="deposit_amount" type="number" min="0" step="1" required defaultValue={Number(asset.deposit_amount)} className={input + " mt-1"}/></label>
+<button className="rounded-full bg-forest px-5 py-2.5 text-xs font-semibold text-white sm:col-span-2">Simpan perubahan unit</button></form></details></div>)}</div> : <p className="px-6 py-10 text-center text-sm text-ink/50">Belum ada aset. Tambahkan unit pertama melalui formulir di atas.</p>}
     </section>
   </div>;
 }
