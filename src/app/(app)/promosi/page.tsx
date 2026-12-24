@@ -10,7 +10,7 @@ export default async function PromotionsPage() {
   const supabase = createClient();
   const { data: events, error } = await supabase
     .from("promotion_events")
-    .select("id,name,code,discount_percent,starts_at,ends_at,max_redemptions,redemption_count,active,created_at")
+    .select("id,name,code,discount_percent,starts_at,ends_at,max_redemptions,active,created_at")
     .eq("store_id", me.storeId)
     .order("created_at", { ascending: false });
   if (error) throw new Error("Data event diskon belum dapat dimuat.");
@@ -20,7 +20,7 @@ export default async function PromotionsPage() {
       <header>
         <p className="text-xs font-bold uppercase tracking-[.18em] text-forest/60">Pemasaran usaha</p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight">Event & diskon</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-ink/60">Buat kode promosi dengan periode dan batas penggunaan. Event disimpan per usaha; kasir dapat melihat event aktif untuk menerapkan diskon pada transaksi.</p>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-ink/60">Buat dan kelola kode promosi dengan periode dan batas penggunaan. Data event disimpan terpisah untuk setiap usaha.</p>
       </header>
 
       <section className="rounded-2xl border border-forest/10 bg-white p-6">
@@ -48,7 +48,7 @@ export default async function PromotionsPage() {
             <button className="rounded-full bg-forest px-6 py-3 text-sm font-semibold text-white">Simpan event</button>
           </div>
         </form>
-        <p className="mt-3 text-xs leading-5 text-ink/50">Periode memakai WIB. Kode promo unik dalam satu usaha. Diskon belum otomatis diterapkan pada transaksi sampai integrasi checkout selesai.</p>
+        <p className="mt-3 text-xs leading-5 text-ink/50">Periode memakai WIB. Kode promo unik dalam satu usaha. Kode promo sudah tercatat, tetapi belum mengubah total transaksi akun nyata. Integrasi checkout akan diaktifkan setelah validasi perhitungan dan pembayaran selesai.</p>
       </section>
 
       <section className="space-y-4">
@@ -64,7 +64,7 @@ export default async function PromotionsPage() {
             <div className="mt-4 grid gap-3 border-t border-forest/10 pt-4 text-sm sm:grid-cols-3">
               <p><span className="block text-xs text-ink/50">Periode mulai</span><strong>{dateLabel(event.starts_at)}</strong></p>
               <p><span className="block text-xs text-ink/50">Periode selesai</span><strong>{dateLabel(event.ends_at)}</strong></p>
-              <p><span className="block text-xs text-ink/50">Penggunaan</span><strong>{event.redemption_count}{event.max_redemptions ? " / " + event.max_redemptions : " kali"}</strong></p>
+              <p><span className="block text-xs text-ink/50">Batas penggunaan</span><strong>{event.max_redemptions ? `${event.max_redemptions} kali` : "Tanpa batas"}</strong></p>
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
               <form action={updatePromotionEvent}><input type="hidden" name="id" value={event.id}/><input type="hidden" name="active" value={event.active ? "0" : "1"}/><button className="rounded-full border border-forest/20 px-4 py-2 text-xs font-semibold text-forest">{event.active ? "Nonaktifkan" : "Aktifkan"}</button></form>
