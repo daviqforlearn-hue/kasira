@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 
 type Role = "owner" | "staff" | "customer";
 type Product = { id: number; sku: string; name: string; category: string; price: number; cost: number; stock: number };
-type Sale = { id: string; time: string; items: number; total: number; method: string; cashier: string };
+type Sale = { id: string; time: string; items: number; total: number; cost: number; method: string; cashier: string };
 type Order = { id: string; customer: string; items: { productId: number; name: string; qty: number; price: number }[]; total: number; method: string; status: "menunggu" | "diproses" | "selesai"; time: string };
 
 const initialProducts: Product[] = [
@@ -21,9 +21,9 @@ const initialProducts: Product[] = [
   { id: 10, sku: "899100300010", name: "Minyak Goreng 1 L", category: "Sembako", price: 18500, cost: 16200, stock: 15 },
 ];
 const initialSales: Sale[] = [
-  { id: "KS-1048", time: "09:12", items: 3, total: 24500, method: "Tunai", cashier: "Ayu" },
-  { id: "KS-1047", time: "08:54", items: 2, total: 13500, method: "QRIS", cashier: "Ayu" },
-  { id: "KS-1046", time: "08:31", items: 4, total: 42000, method: "Transfer", cashier: "Bima" },
+  { id: "KS-1048", time: "09:12", items: 3, total: 24500, cost: 15300, method: "Tunai", cashier: "Ayu" },
+  { id: "KS-1047", time: "08:54", items: 2, total: 13500, cost: 8400, method: "QRIS", cashier: "Ayu" },
+  { id: "KS-1046", time: "08:31", items: 4, total: 42000, cost: 29400, method: "Transfer", cashier: "Bima" },
 ];
 const money = (value: number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(value);
 const clock = () => new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit" }).format(new Date());
@@ -52,7 +52,7 @@ export default function DemoPage() {
   const todaySales = sales.reduce((sum, s) => sum + s.total, 0);
   const cashSales = sales.filter(s => s.method === "Tunai").reduce((sum, s) => sum + s.total, 0);
   const soldItems = sales.reduce((sum, s) => sum + s.items, 0);
-  const grossProfit = sales.reduce((sum, s) => sum + s.total * 0.22, 0);
+  const grossProfit = sales.reduce((sum, s) => sum + s.total - s.cost, 0);
   const lowStock = products.filter(p => p.stock <= 10).length;
   const filtered = products.filter(p => (p.name + p.sku + p.category).toLowerCase().includes(query.toLowerCase()));
   const pendingOrders = orders.filter(o => o.status === "menunggu").length;
@@ -72,7 +72,7 @@ export default function DemoPage() {
   function checkoutPOS() {
     if (!cartRows.length) return setNotice("Pilih produk terlebih dahulu.");
     if (method === "Tunai" && received < total) return setNotice("Uang diterima masih kurang.");
-    const sale: Sale = { id: `KS-${1049 + sales.length - initialSales.length}`, time: clock(), items: cartRows.reduce((n, p) => n + p.qty, 0), total, method, cashier: "Ayu (Demo)" };
+    const sale: Sale = { id: `KS-${1049 + sales.length - initialSales.length}`, time: clock(), items: cartRows.reduce((n, p) => n + p.qty, 0), total, cost: cartRows.reduce((n, p) => n + p.cost * p.qty, 0), method, cashier: "Ayu (Demo)" };
     setSales(current => [sale, ...current]);
     setProducts(current => current.map(p => ({ ...p, stock: p.stock - (cart[p.id] || 0) })));
     clearCart(); setCash("50000"); setNotice(`Transaksi ${sale.id} berhasil. ${method === "Tunai" ? `Kembalian ${money(change)}.` : "Pembayaran simulasi tercatat."}`);
@@ -87,7 +87,7 @@ export default function DemoPage() {
     const insufficient = order.items.some(item => (products.find(p => p.id === item.productId)?.stock || 0) < item.qty);
     if (insufficient) { setNotice(`Stok tidak cukup untuk pesanan ${order.id}. Periksa persediaan.`); return; }
     setProducts(current => current.map(p => { const item = order.items.find(i => i.productId === p.id); return item ? { ...p, stock: p.stock - item.qty } : p; }));
-    setSales(current => [{ id: `KS-${1049 + current.length - initialSales.length}`, time: clock(), items: order.items.reduce((n, i) => n + i.qty, 0), total: order.total, method: order.method, cashier: "Ayu (Demo)" }, ...current]);
+    setSales(current => [{ id: `KS-${1049 + current.length - initialSales.length}`, time: clock(), items: order.items.reduce((n, i) => n + i.qty, 0), total: order.total, cost: order.items.reduce((n, item) => n + (products.find(p => p.id === item.productId)?.cost || 0) * item.qty, 0), method: order.method, cashier: "Ayu (Demo)" }, ...current]);
     setOrders(current => current.map(o => o.id === order.id ? { ...o, status: "diproses" } : o));
     setNotice(`Pesanan ${order.id} diterima staf. Stok dan laporan pemilik ikut diperbarui.`);
   }
