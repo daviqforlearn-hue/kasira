@@ -981,17 +981,21 @@ export async function createReceiptShare(saleId: string): Promise<ReceiptShareRe
 
   const requestHeaders = headers();
   const host = (requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host") ?? "").split(",")[0].trim();
-  const protocol = (requestHeaders.get("x-forwarded-proto") ?? "https").split(",")[0].trim();
-  if (!host || !["http", "https"].includes(protocol)) {
-    return { error: "Alamat aplikasi tidak dapat ditentukan." };
-  }
+  const forwardedProtocol = (requestHeaders.get("x-forwarded-proto") ?? "").split(",")[0].trim();
   const originHeader = requestHeaders.get("origin");
+  let protocol = forwardedProtocol || "https";
+  if (!host) return { error: "Alamat aplikasi tidak dapat ditentukan." };
   if (originHeader) {
     try {
-      if (new URL(originHeader).host !== host) return { error: "Asal permintaan tidak valid." };
+      const origin = new URL(originHeader);
+      if (origin.host !== host) return { error: "Asal permintaan tidak valid." };
+      if (!forwardedProtocol) protocol = origin.protocol.replace(":", "");
     } catch {
       return { error: "Asal permintaan tidak valid." };
     }
+  }
+  if (!["http", "https"].includes(protocol)) {
+    return { error: "Alamat aplikasi tidak dapat ditentukan." };
   }
 
   const admin = adminClient();
