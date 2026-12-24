@@ -911,7 +911,7 @@ export async function createCustomer(formData: FormData) {
   const discount = Number(formData.get("discount_percent") ?? 0);
   if (!name || name.length > 120) throw new Error("Nama pelanggan wajib diisi (maksimal 120 karakter).");
   if (phone.length > 30) throw new Error("Nomor telepon maksimal 30 karakter.");
-  if (email && (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254)) throw new Error("Email pelanggan tidak valid.");
+  if (email && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)) throw new Error("Email pelanggan tidak valid.");
   if (!memberCode || memberCode.length > 32) throw new Error("Kode member wajib diisi (maksimal 32 karakter).");
   if (!Number.isFinite(discount) || discount < 0 || discount > 100) throw new Error("Diskon member harus 0 sampai 100 persen.");
   const supabase = createClient();
@@ -937,7 +937,7 @@ export async function updateCustomer(formData: FormData) {
   const active = formData.get("active") === "1";
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) throw new Error("Data pelanggan tidak valid.");
   if (!name || name.length > 120 || phone.length > 30 || !memberCode || memberCode.length > 32) throw new Error("Nama, nomor telepon, atau kode member tidak valid.");
-  if (email && (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254)) throw new Error("Email pelanggan tidak valid.");
+  if (email && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)) throw new Error("Email pelanggan tidak valid.");
   if (!Number.isFinite(discount) || discount < 0 || discount > 100) throw new Error("Diskon member harus 0 sampai 100 persen.");
   const supabase = createClient();
   const { error } = await supabase.from("customers").update({
