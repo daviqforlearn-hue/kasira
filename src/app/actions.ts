@@ -137,22 +137,28 @@ export async function deleteProduct(formData: FormData) {
 export async function restock(formData: FormData) {
   const me = await getCurrentRole();
   if (!me || me.role === "kasir") throw new Error("Tidak punya akses");
-  const supabase = createClient();
-  const id = String(formData.get("id"));
+
+  const id = String(formData.get("id") ?? "");
   const add = Number(formData.get("qty") ?? 0);
-  if (!add) return;
+  const note = String(formData.get("note") ?? "").trim() || "Penambahan stok manual";
+  if (!id || !Number.isSafeInteger(add) || add <= 0 || add > 1000000) {
+    throw new Error("Jumlah stok harus bilangan bulat positif yang valid");
+  }
+  if (note.length > 250) throw new Error("Alasan maksimal 250 karakter");
 
-  const { data: product } = await supabase.from("products").select("name, stock").eq("id", id).single();
-  if (!product) throw new Error("Produk tidak ditemukan");
-
-  const { error } = await supabase
-    .from("products")
-    .update({ stock: product.stock + add })
-    .eq("id", id);
+  const supabase = createClient();
+  const { error } = await supabase.rpc("adjust_stock", {
+    p_store_id: me.storeId,
+    p_product_id: id,
+    p_delta: add,
+    p_note: note,
+  });
   if (error) throw new Error(error.message);
-  await logActivity("tambah_stok", { barang: product.name, jumlah: add });
+
+  await logActivity("tambah_stok", { produk_id: id, jumlah: add, alasan: note });
   revalidatePath("/produk");
   revalidatePath("/kasir");
+  revalidatePath("/stok");
 }
 
 export async function checkout(
