@@ -50,7 +50,7 @@ export default async function KasirPage() {
     supabase.rpc("list_low_stock_products", { p_store_id: me.storeId }),
   ]);
 
-  const lowStockItems = lowStockProducts ?? [];
+  const lowStockItems = (lowStockProducts ?? []) as Array<{ id: string; name: string; stock: number; min_stock: number }>;
 
   return (
     <div>
