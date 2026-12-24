@@ -95,7 +95,7 @@ export default function PosClient({ products, storeId, userId }: {
       }
       setMsg({ type: "ok", text: "Transaksi sementara dipulihkan. Periksa kembali barang dan stok sebelum membayar." });
     } catch {
-      localStorage.removeItem(draftKey);
+      removeDraft();
     } finally {
       setDraftReady(true);
     }
