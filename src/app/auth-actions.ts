@@ -75,6 +75,7 @@ export async function signupAccount(formData: FormData): Promise<AuthResult> {
   if (me.role === "pelanggan") redirect("/pelanggan");
   await logActivity("login");
   redirect("/kasir");
+}
 
 export async function loginAccount(formData: FormData): Promise<AuthResult> {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
@@ -93,5 +94,6 @@ export async function loginAccount(formData: FormData): Promise<AuthResult> {
     return { error: "Akun belum memiliki peran atau toko aktif. Hubungi pemilik toko." };
   }
   if (me.role === "pelanggan") redirect("/pelanggan");
+  await logActivity("login");
   redirect("/kasir");
 }
