@@ -20,7 +20,7 @@ export default async function KasirPage() {
     supabase
       .from("products")
       .select("id, sku, name, price, stock, min_stock, category_id")
-      .gt("stock", -1)
+      .eq("active", true)
       .order("name"),
     supabase
       .from("product_categories")
