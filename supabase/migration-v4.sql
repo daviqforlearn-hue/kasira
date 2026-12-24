@@ -11,7 +11,7 @@ create or replace function public.create_sale(
 returns uuid
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_sale uuid;
@@ -132,7 +132,7 @@ create or replace function public.create_sale(
 returns uuid
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_store_ids uuid[];
