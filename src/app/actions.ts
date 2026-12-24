@@ -818,11 +818,11 @@ export async function importProductsFromCsv(formData: FormData): Promise<CsvImpo
 
   const headers = matrix[0].map((value) => value.trim().toLowerCase());
   const missing = ["name", "price"].filter((header) => !headers.includes(header));
-  if (missing.length) return { error: \`Kolom wajib tidak ditemukan: \${missing.join(", ")}.\` };
+  if (missing.length) return { error: `Kolom wajib tidak ditemukan: ${missing.join(", ")}.` };
   if (new Set(headers).size !== headers.length) return { error: "Nama kolom tidak boleh duplikat." };
   const allowed = new Set(["sku", "name", "price", "cost", "stock", "min_stock", "category"]);
   const unknown = headers.filter((header) => !allowed.has(header));
-  if (unknown.length) return { error: \`Kolom tidak dikenal: \${unknown.join(", ")}.\` };
+  if (unknown.length) return { error: `Kolom tidak dikenal: ${unknown.join(", ")}.` };
   const index = (name: string) => headers.indexOf(name);
   const cell = (cells: string[], name: string) => index(name) < 0 ? "" : String(cells[index(name)] ?? "").trim();
 
@@ -855,9 +855,9 @@ export async function importProductsFromCsv(formData: FormData): Promise<CsvImpo
     const normalizedSku = skuInput.toLocaleLowerCase("id-ID");
     if (!message && normalizedSku && (usedSkus.has(normalizedSku) || batchSkus.has(normalizedSku))) message = "SKU sudah digunakan atau duplikat dalam file.";
     const categoryId = categoryName ? categoryMap.get(categoryName.toLocaleLowerCase("id-ID")) : null;
-    if (!message && categoryName && !categoryId) message = \`Kategori "\${categoryName}" belum dibuat di toko.\`;
+    if (!message && categoryName && !categoryId) message = `Kategori "${categoryName}" belum dibuat di toko.`;
     if (message) { rowErrors.push({ row: rowNumber, message }); continue; }
-    const sku = skuInput || \`AUTO-\${crypto.randomUUID()}\`;
+    const sku = skuInput || `AUTO-${crypto.randomUUID()}`;
     batchSkus.add(sku.toLocaleLowerCase("id-ID"));
     valid.push({ row: rowNumber, payload: { store_id: me.storeId, sku, name, price, cost, stock, min_stock: minStock, category_id: categoryId ?? null } });
   }
