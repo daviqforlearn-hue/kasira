@@ -197,6 +197,7 @@ export default function PosClient({ products, categories, customers, pricing, st
     }
 
     let cancelled = false;
+    setServerProducts(null);
     setSearching(true);
     setSearchError("");
     const timer = window.setTimeout(async () => {
