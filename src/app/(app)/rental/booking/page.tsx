@@ -7,6 +7,19 @@ const input = "w-full rounded-xl border border-forest/15 bg-white px-3 py-2.5 te
 const money = (value: number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(value);
 const statusLabel: Record<string,string> = { pending: "Menunggu konfirmasi", confirmed: "Dikonfirmasi", ongoing: "Sedang disewa", completed: "Selesai", cancelled: "Dibatalkan" };
 const dateLabel = (value: string) => new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" }).format(new Date(value));
+const calendarStamp = (value: string) => new Date(value).toISOString().replace(/[-:]/g, "").replace(/\\.\\d{3}/, "");
+const calendarUrl = (booking: { booking_code: string; customer_name: string; starts_at: string; ends_at: string; notes: string }) => {
+  const dates = `${calendarStamp(booking.starts_at)}/${calendarStamp(booking.ends_at)}`;
+  const details = `Booking Kasira Rental untuk ${booking.customer_name}. ${booking.notes || ""}`;
+  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent("Rental " + booking.booking_code)}&dates=${dates}&details=${encodeURIComponent(details)}`;
+};
+const whatsappUrl = (booking: { booking_code: string; customer_name: string; customer_phone: string; starts_at: string; ends_at: string; rental_total: number }) => {
+  const raw = booking.customer_phone.replace(/\\D/g, "");
+  const phone = raw.startsWith("0") ? "62" + raw.slice(1) : raw.startsWith("8") ? "62" + raw : raw;
+  if (!/^62[0-9]{8,13}$/.test(phone)) return null;
+  const message = `Halo ${booking.customer_name}, kami menghubungi terkait booking ${booking.booking_code}. Jadwal: ${dateLabel(booking.starts_at)} sampai ${dateLabel(booking.ends_at)}. Biaya sewa: ${money(Number(booking.rental_total))}. Terima kasih.`;
+  return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+};
 
 export default async function RentalBookingPage() {
   const me = await requireManager();
@@ -36,6 +49,10 @@ export default async function RentalBookingPage() {
       const due = Math.max(0,Number(booking.rental_total)+Number(booking.deposit_snapshot)-paid);
       return <article key={booking.id} className="rounded-2xl border border-forest/10 bg-white p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-bold tracking-wider text-forest/60">{booking.booking_code}</p><h3 className="mt-1 text-lg font-semibold">{booking.customer_name}</h3><p className="mt-1 text-sm text-ink/60">{dateLabel(booking.starts_at)} — {dateLabel(booking.ends_at)}</p><p className="mt-1 text-xs text-ink/50">{booking.customer_phone || "Tanpa nomor telepon"}</p></div><span className="rounded-full bg-sand px-3 py-1.5 text-xs font-semibold">{statusLabel[booking.status] ?? booking.status}</span></div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {whatsappUrl({ booking_code: booking.booking_code, customer_name: booking.customer_name, customer_phone: booking.customer_phone ?? "", starts_at: booking.starts_at, ends_at: booking.ends_at, rental_total: Number(booking.rental_total) }) ? <a href={whatsappUrl({ booking_code: booking.booking_code, customer_name: booking.customer_name, customer_phone: booking.customer_phone ?? "", starts_at: booking.starts_at, ends_at: booking.ends_at, rental_total: Number(booking.rental_total) })!} target="_blank" rel="noreferrer" className="rounded-full border border-forest/20 px-4 py-2 text-xs font-semibold text-forest">Hubungi via WhatsApp</a> : <span className="rounded-full bg-sand px-4 py-2 text-xs text-ink/50">Nomor WhatsApp belum valid</span>}
+          <a href={calendarUrl({ booking_code: booking.booking_code, customer_name: booking.customer_name, starts_at: booking.starts_at, ends_at: booking.ends_at, notes: booking.notes ?? "" })} target="_blank" rel="noreferrer" className="rounded-full border border-forest/20 px-4 py-2 text-xs font-semibold text-forest">Tambahkan ke Google Calendar</a>
+        </div>
         <div className="mt-4 grid gap-2 border-t border-forest/10 pt-4 text-sm sm:grid-cols-3"><p>Biaya sewa <strong className="block">{money(Number(booking.rental_total))}</strong></p><p>Deposit <strong className="block">{money(Number(booking.deposit_snapshot))}</strong></p><p>Sisa tagihan <strong className="block">{money(due)}</strong></p></div>
         {booking.notes ? <p className="mt-3 text-xs text-ink/60">Catatan: {booking.notes}</p> : null}
         <div className="mt-4 flex flex-wrap gap-2">
