@@ -8,6 +8,8 @@ import BarcodeScanner from "@/components/barcode-scanner";
 import { rupiah } from "@/lib/format";
 
 type Product = { id: string; sku: string; name: string; price: number; stock: number; category_id?: string | null };
+type Customer = { id: string; name: string; member_code: string; discount_percent: number };
+type Pricing = { taxEnabled: boolean; taxRate: number; roundingIncrement: number; roundingMode: "nearest" | "up" | "down" };
 type PendingSale = {
   id: string;
   total: number;
@@ -25,15 +27,18 @@ type PosDraft = {
   products: Record<string, Product>;
   paid: string;
   method: string;
+  customerId?: string;
   request: { signature: string; id: string } | null;
 };
 
 const draftLifetimeMs = 15 * 60 * 1000;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export default function PosClient({ products, categories, storeId, userId, pendingSales }: {
+export default function PosClient({ products, categories, customers, pricing, storeId, userId, pendingSales }: {
   products: Product[];
   categories: { id: string; name: string }[];
+  customers: Customer[];
+  pricing: Pricing;
   storeId: string;
   userId: string;
   pendingSales: PendingSale[];
@@ -46,6 +51,7 @@ export default function PosClient({ products, categories, storeId, userId, pendi
   const [draftProducts, setDraftProducts] = useState<Record<string, Product>>({});
   const [paid, setPaid] = useState("");
   const [method, setMethod] = useState("tunai");
+  const [selectedCustomerId, setSelectedCustomerId] = useState("");
   const [paymentConfirmed, setPaymentConfirmed] = useState(false);
   const requestRef = useRef<{ signature: string; id: string } | null>(null);
   const draftCreatedAtRef = useRef<number | null>(null);
@@ -103,6 +109,7 @@ export default function PosClient({ products, categories, storeId, userId, pendi
       setCart(restoredCart);
       setPaid(typeof draft.paid === "string" ? draft.paid : "");
       setMethod(["tunai", "transfer", "qris", "kartu"].includes(draft.method) ? draft.method : "tunai");
+      setSelectedCustomerId(typeof draft.customerId === "string" && customers.some((customer) => customer.id === draft.customerId) ? draft.customerId : "");
       if (draft.request && uuidPattern.test(draft.request.id) && typeof draft.request.signature === "string") {
         requestRef.current = draft.request;
       }
@@ -112,7 +119,7 @@ export default function PosClient({ products, categories, storeId, userId, pendi
     } finally {
       setDraftReady(true);
     }
-  }, [draftKey, byId, draftReady]);
+  }, [draftKey, byId, draftReady, customers]);
 
   useEffect(() => {
     if (!draftReady) return;
@@ -134,6 +141,7 @@ export default function PosClient({ products, categories, storeId, userId, pendi
       products: productSnapshots,
       paid,
       method,
+      customerId: selectedCustomerId,
       request: requestRef.current,
     };
     try {
@@ -141,13 +149,31 @@ export default function PosClient({ products, categories, storeId, userId, pendi
     } catch {
       setMsg({ type: "err", text: "Transaksi tetap berjalan, tetapi penyimpanan sementara di perangkat tidak tersedia." });
     }
-  }, [draftReady, cart, draftProducts, byId, paid, method, draftKey]);
+  }, [draftReady, cart, draftProducts, byId, paid, method, selectedCustomerId, draftKey]);
 
   const lines = Object.entries(cart)
     .map(([id, qty]) => ({ product: byId.get(id)!, qty }))
     .filter((l) => l.product);
 
-  const total = lines.reduce((sum, l) => sum + l.product.price * l.qty, 0);
+  const roundMoney = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
+  const selectedCustomer = customers.find((customer) => customer.id === selectedCustomerId);
+  const subtotal = roundMoney(lines.reduce((sum, line) => sum + line.product.price * line.qty, 0));
+  const discountPercent = selectedCustomer?.discount_percent ?? 0;
+  const discountAmount = roundMoney(lines.reduce((sum, line) => {
+    const lineSubtotal = roundMoney(line.product.price * line.qty);
+    return sum + roundMoney(lineSubtotal * discountPercent / 100);
+  }, 0));
+  const effectiveTaxRate = pricing.taxEnabled ? pricing.taxRate : 0;
+  const taxAmount = roundMoney((subtotal - discountAmount) * effectiveTaxRate / 100);
+  const beforeRounding = roundMoney(subtotal - discountAmount + taxAmount);
+  const increment = Math.max(1, pricing.roundingIncrement || 1);
+  const rounded = pricing.roundingMode === "up"
+    ? Math.ceil(beforeRounding / increment - 1e-10) * increment
+    : pricing.roundingMode === "down"
+      ? Math.floor(beforeRounding / increment + 1e-10) * increment
+      : Math.round(beforeRounding / increment) * increment;
+  const total = roundMoney(rounded);
+  const roundingAdjustment = roundMoney(total - beforeRounding);
   const paidNum = Number(paid) || 0;
   const change = method === "tunai" ? paidNum - total : 0;
 
@@ -218,7 +244,7 @@ export default function PosClient({ products, categories, storeId, userId, pendi
   function savePending() {
     if (lines.length === 0) return;
     const items = lines.map((l) => ({ product_id: l.product.id, qty: l.qty }));
-    const payloadSignature = `pending:${JSON.stringify(items)}`;
+    const payloadSignature = `pending:${JSON.stringify({ items, customerId: selectedCustomerId || null })}`;
     if (!requestRef.current || requestRef.current.signature !== payloadSignature) {
       requestRef.current = { signature: payloadSignature, id: crypto.randomUUID() };
     }
@@ -234,13 +260,14 @@ export default function PosClient({ products, categories, storeId, userId, pendi
         })),
         paid,
         method,
+        customerId: selectedCustomerId,
         request: requestRef.current,
       } satisfies PosDraft));
     } catch {}
 
     setMsg(null);
     start(async () => {
-      const res = await createPendingSale(items, requestId);
+      const res = await createPendingSale(items, requestId, selectedCustomerId || null);
       if ("error" in res) {
         setMsg({ type: "err", text: res.error });
         return;
@@ -271,6 +298,7 @@ export default function PosClient({ products, categories, storeId, userId, pendi
       items: lines.map((l) => ({ product_id: l.product.id, qty: l.qty })),
       paid: paidAmount,
       method,
+      customerId: selectedCustomerId || null,
     });
     if (!requestRef.current || requestRef.current.signature !== payloadSignature) {
       requestRef.current = { signature: payloadSignature, id: crypto.randomUUID() };
@@ -296,7 +324,8 @@ export default function PosClient({ products, categories, storeId, userId, pendi
         lines.map((l) => ({ product_id: l.product.id, qty: l.qty })),
         paidAmount,
         method,
-        requestId
+        requestId,
+        selectedCustomerId || null
       );
       if ("error" in res) {
         setMsg({ type: "err", text: res.error });
@@ -378,6 +407,22 @@ export default function PosClient({ products, categories, storeId, userId, pendi
       <aside className="h-fit rounded-2xl border border-forest/10 bg-white p-5 lg:sticky lg:top-6">
         <h2 className="font-semibold">Keranjang</h2>
 
+        <label className="mt-4 block text-sm">
+          <span className="mb-1 block text-ink/70">Pelanggan / member</span>
+          <select
+            value={selectedCustomerId}
+            onChange={(e) => setSelectedCustomerId(e.target.value)}
+            className="w-full rounded-lg border border-forest/15 bg-white px-3 py-2"
+          >
+            <option value="">Tanpa pelanggan</option>
+            {customers.map((customer) => (
+              <option key={customer.id} value={customer.id}>
+                {customer.name} · {customer.member_code} · diskon {customer.discount_percent}%
+              </option>
+            ))}
+          </select>
+        </label>
+
         <ul className="mt-4 max-h-72 space-y-3 overflow-y-auto">
           {lines.length === 0 && <li className="text-sm text-ink/50">Keranjang masih kosong</li>}
           {lines.map((l) => (
@@ -396,7 +441,29 @@ export default function PosClient({ products, categories, storeId, userId, pendi
         </ul>
 
         <div className="mt-5 space-y-2 border-t border-forest/10 pt-4 text-sm">
-          <div className="flex justify-between text-base font-semibold">
+          <div className="flex justify-between">
+            <span>Subtotal</span>
+            <span>{rupiah(subtotal)}</span>
+          </div>
+          {selectedCustomer && (
+            <div className="flex justify-between text-forest">
+              <span>Diskon member ({discountPercent}%)</span>
+              <span>-{rupiah(discountAmount)}</span>
+            </div>
+          )}
+          {pricing.taxEnabled && (
+            <div className="flex justify-between">
+              <span>Pajak ({effectiveTaxRate}%)</span>
+              <span>{rupiah(taxAmount)}</span>
+            </div>
+          )}
+          {roundingAdjustment !== 0 && (
+            <div className="flex justify-between text-ink/70">
+              <span>Penyesuaian pembulatan</span>
+              <span>{roundingAdjustment > 0 ? "+" : ""}{rupiah(roundingAdjustment)}</span>
+            </div>
+          )}
+          <div className="flex justify-between border-t border-forest/10 pt-2 text-base font-semibold">
             <span>Total</span>
             <span>{rupiah(total)}</span>
           </div>
