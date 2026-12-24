@@ -55,7 +55,6 @@ export default function DemoPage() {
   const change = Math.max(0, received - total);
   const todaySales = sales.reduce((sum, s) => sum + s.total, 0);
   const cashSales = sales.filter(s => s.method === "Tunai" || s.method === "Tunai saat di toko").reduce((sum, s) => sum + s.total, 0);
-  const soldItems = sales.reduce((sum, s) => sum + s.items, 0);
   const grossProfit = sales.reduce((sum, s) => sum + s.total - s.cost, 0);
   const lowStock = products.filter(p => p.stock <= 10).length;
   const filtered = products.filter(p => (p.name + p.sku + p.category).toLowerCase().includes(query.toLowerCase()));
@@ -98,7 +97,7 @@ export default function DemoPage() {
   }
   function finishOrder(id: string) { setOrders(current => current.map(o => o.id === id ? { ...o, status: "selesai" } : o)); setNotice(`Pesanan ${id} selesai.`); }
   function updateStock(product: Product) {
-    const next = Number(stockDraft[product.id]);
+    const next = Number(stockDraft[product.id] ?? product.stock);
     if (!Number.isInteger(next) || next < 0) { setNotice("Masukkan stok berupa bilangan bulat 0 atau lebih."); return; }
     setProducts(current => current.map(p => p.id === product.id ? { ...p, stock: next } : p));
     setNotice(`Stok ${product.name} diperbarui menjadi ${next}.`);
