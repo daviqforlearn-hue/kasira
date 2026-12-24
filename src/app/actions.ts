@@ -767,6 +767,7 @@ export async function deleteCategory(formData: FormData) {
 }
 
 
+
 type CsvImportResult = {
   error?: string;
   inserted?: number;
@@ -782,28 +783,18 @@ function parseProductCsv(input: string): string[][] {
   for (let i = 0; i < input.length; i++) {
     const char = input[i];
     if (quoted) {
-      if (char === '"' && input[i + 1] === '"') {
-        field += '"';
-        i++;
-      } else if (char === '"') {
-        quoted = false;
-      } else {
-        field += char;
-      }
-    } else if (char === '"' && field.length === 0) {
-      quoted = true;
-    } else if (char === ",") {
-      row.push(field);
-      field = "";
-    } else if (char === "\n" || char === "\r") {
+      if (char === '"' && input[i + 1] === '"') { field += '"'; i++; }
+      else if (char === '"') quoted = false;
+      else field += char;
+    } else if (char === '"' && field.length === 0) quoted = true;
+    else if (char === ",") { row.push(field); field = ""; }
+    else if (char === "\n" || char === "\r") {
       if (char === "\r" && input[i + 1] === "\n") i++;
       row.push(field);
       if (row.some((value) => value.trim() !== "")) rows.push(row);
       row = [];
       field = "";
-    } else {
-      field += char;
-    }
+    } else field += char;
   }
   if (quoted) throw new Error("CSV memiliki tanda kutip yang tidak berpasangan.");
   row.push(field);
@@ -813,27 +804,20 @@ function parseProductCsv(input: string): string[][] {
 
 export async function importProductsFromCsv(formData: FormData): Promise<CsvImportResult> {
   const me = await getCurrentRole();
-  if (!me || me.role === "kasir" || me.role === "pelanggan") {
-    return { error: "Hanya pemilik atau admin yang dapat mengimpor produk." };
-  }
+  if (!me || me.role === "kasir" || me.role === "pelanggan") return { error: "Hanya pemilik atau admin yang dapat mengimpor produk." };
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) return { error: "Pilih file CSV terlebih dahulu." };
   if (file.size > 2 * 1024 * 1024) return { error: "Ukuran file maksimal 2 MB." };
-  if (!file.name.toLowerCase().endsWith(".csv")) return { error: "Format belum didukung. Unggah file .csv (Excel dapat disimpan sebagai CSV UTF-8)." };
+  if (!file.name.toLowerCase().endsWith(".csv")) return { error: "Format belum didukung. Simpan file Excel sebagai CSV UTF-8 terlebih dahulu." };
 
   let matrix: string[][];
-  try {
-    const text = (await file.text()).replace(/^\uFEFF/, "");
-    matrix = parseProductCsv(text);
-  } catch (error) {
-    return { error: error instanceof Error ? error.message : "File CSV tidak dapat dibaca." };
-  }
+  try { matrix = parseProductCsv((await file.text()).replace(/^\uFEFF/, "")); }
+  catch (error) { return { error: error instanceof Error ? error.message : "File CSV tidak dapat dibaca." }; }
   if (matrix.length < 2) return { error: "CSV harus berisi header dan minimal satu baris produk." };
   if (matrix.length > 1001) return { error: "Maksimal 1.000 baris produk per impor." };
 
   const headers = matrix[0].map((value) => value.trim().toLowerCase());
-  const required = ["name", "price"];
-  const missing = required.filter((header) => !headers.includes(header));
+  const missing = ["name", "price"].filter((header) => !headers.includes(header));
   if (missing.length) return { error: \`Kolom wajib tidak ditemukan: \${missing.join(", ")}.\` };
   if (new Set(headers).size !== headers.length) return { error: "Nama kolom tidak boleh duplikat." };
   const allowed = new Set(["sku", "name", "price", "cost", "stock", "min_stock", "category"]);
@@ -851,72 +835,46 @@ export async function importProductsFromCsv(formData: FormData): Promise<CsvImpo
   const categoryMap = new Map((categories ?? []).map((category) => [category.name.trim().toLocaleLowerCase("id-ID"), category.id]));
   const usedSkus = new Set((existing ?? []).map((product) => String(product.sku ?? "").trim().toLocaleLowerCase("id-ID")).filter(Boolean));
   const batchSkus = new Set<string>();
-  const valid: Array<Record<string, unknown>> = [];
+  const valid: Array<{ row: number; payload: Record<string, unknown> }> = [];
   const rowErrors: Array<{ row: number; message: string }> = [];
 
   for (let i = 1; i < matrix.length; i++) {
-    const cells = matrix[i];
-    const rowNumber = i + 1;
-    const name = cell(cells, "name");
-    const skuInput = cell(cells, "sku");
-    const priceRaw = cell(cells, "price");
-    const costRaw = cell(cells, "cost");
-    const stockRaw = cell(cells, "stock");
-    const minRaw = cell(cells, "min_stock");
+    const cells = matrix[i], rowNumber = i + 1;
+    const name = cell(cells, "name"), skuInput = cell(cells, "sku"), priceRaw = cell(cells, "price");
+    const costRaw = cell(cells, "cost"), stockRaw = cell(cells, "stock"), minRaw = cell(cells, "min_stock");
     const categoryName = cell(cells, "category");
-    const price = Number(priceRaw);
-    const cost = costRaw === "" ? 0 : Number(costRaw);
-    const stock = stockRaw === "" ? 0 : Number(stockRaw);
-    const minStock = minRaw === "" ? 0 : Number(minRaw);
+    const price = Number(priceRaw), cost = costRaw === "" ? 0 : Number(costRaw);
+    const stock = stockRaw === "" ? 0 : Number(stockRaw), minStock = minRaw === "" ? 0 : Number(minRaw);
     let message = "";
     if (!name || name.length > 150) message = "Nama wajib diisi dan maksimal 150 karakter.";
-    else if (!priceRaw || !Number.isFinite(price) || price < 0) message = "Harga jual harus berupa angka nol atau lebih.";
+    else if (!priceRaw || !Number.isFinite(price) || price < 0) message = "Harga jual harus angka nol atau lebih.";
     else if (!Number.isFinite(cost) || cost < 0) message = "Harga modal tidak valid.";
     else if (!Number.isSafeInteger(stock) || stock < 0) message = "Stok harus bilangan bulat nol atau lebih.";
     else if (!Number.isSafeInteger(minStock) || minStock < 0 || minStock > 1000000000) message = "Stok minimum harus bilangan bulat 0–1.000.000.000.";
     else if (skuInput.length > 64) message = "SKU maksimal 64 karakter.";
     const normalizedSku = skuInput.toLocaleLowerCase("id-ID");
-    if (!message && normalizedSku && (usedSkus.has(normalizedSku) || batchSkus.has(normalizedSku))) {
-      message = "SKU sudah digunakan atau duplikat dalam file.";
-    }
+    if (!message && normalizedSku && (usedSkus.has(normalizedSku) || batchSkus.has(normalizedSku))) message = "SKU sudah digunakan atau duplikat dalam file.";
     const categoryId = categoryName ? categoryMap.get(categoryName.toLocaleLowerCase("id-ID")) : null;
     if (!message && categoryName && !categoryId) message = \`Kategori "\${categoryName}" belum dibuat di toko.\`;
-    if (message) {
-      rowErrors.push({ row: rowNumber, message });
-      continue;
-    }
+    if (message) { rowErrors.push({ row: rowNumber, message }); continue; }
     const sku = skuInput || \`AUTO-\${crypto.randomUUID()}\`;
     batchSkus.add(sku.toLocaleLowerCase("id-ID"));
-    valid.push({
-      store_id: me.storeId,
-      sku,
-      name,
-      price,
-      cost,
-      stock,
-      min_stock: minStock,
-      category_id: categoryId ?? null,
-    });
+    valid.push({ row: rowNumber, payload: { store_id: me.storeId, sku, name, price, cost, stock, min_stock: minStock, category_id: categoryId ?? null } });
   }
 
+  let inserted = 0;
   if (valid.length) {
-    const { error } = await supabase.from("products").insert(valid);
-    if (error) {
-      // Fallback per baris agar konflik database tetap menghasilkan laporan baris yang akurat.
-      for (let i = 0; i < valid.length; i++) {
-        const { error: rowError } = await supabase.from("products").insert(valid[i]);
-        if (rowError) rowErrors.push({ row: matrix.findIndex((cells, idx) => idx > 0 && cell(cells, "name") === valid[i].name && cell(cells, "sku") === String(valid[i].sku)) + 1, message: rowError.code === "23505" ? "SKU sudah digunakan." : "Gagal menyimpan baris ini." });
+    const { error } = await supabase.from("products").insert(valid.map((entry) => entry.payload));
+    if (!error) inserted = valid.length;
+    else {
+      for (const entry of valid) {
+        const { error: rowError } = await supabase.from("products").insert(entry.payload);
+        if (rowError) rowErrors.push({ row: entry.row, message: rowError.code === "23505" ? "SKU sudah digunakan." : "Gagal menyimpan baris ini." });
+        else inserted++;
       }
     }
   }
-
-  const inserted = valid.length - (rowErrors.filter((entry) => entry.row > 1).length - (matrix.length - 1 - valid.length));
-  const safeInserted = Math.max(0, Math.min(valid.length, inserted));
-  try {
-    await logActivity("impor_produk_csv", { jumlah: safeInserted, ditolak: rowErrors.length });
-  } catch {}
-  revalidatePath("/produk");
-  revalidatePath("/kasir");
-  revalidatePath("/stok");
-  return { inserted: safeInserted, rejected: rowErrors.length, rows: rowErrors.slice(0, 100) };
+  try { await logActivity("impor_produk_csv", { jumlah: inserted, ditolak: rowErrors.length }); } catch {}
+  revalidatePath("/produk"); revalidatePath("/kasir"); revalidatePath("/stok");
+  return { inserted, rejected: rowErrors.length, rows: rowErrors.slice(0, 100) };
 }
