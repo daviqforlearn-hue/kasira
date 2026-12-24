@@ -9,7 +9,7 @@ function csvCell(v: unknown) {
 // Unduh daftar barang toko (FR-025)
 export async function GET() {
   const me = await getCurrentRole();
-  if (!me || me.role === "kasir") return new Response("Forbidden", { status: 403 });
+  if (!me || me.role === "kasir" || me.role === "pelanggan") return new Response("Forbidden", { status: 403 });
   const supabase = createClient();
   const { data } = await supabase
     .from("products")
