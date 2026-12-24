@@ -5,7 +5,10 @@ begin;
 do $fr021$
 declare
   v_user uuid := gen_random_uuid();
+  v_user_two uuid := gen_random_uuid();
   v_store uuid;
+  v_store_two uuid;
+  v_product_two uuid;
   v_customer uuid;
   v_product uuid;
   v_sale uuid;
@@ -146,6 +149,43 @@ begin
     raise exception 'Invalid member should have been rejected';
   exception when others then
     if sqlerrm = 'Invalid member should have been rejected' then raise; end if;
+  end;
+
+  -- The same authenticated cashier can be a member of a second store. Reusing
+  -- an idempotency key across tenants must be rejected, never return the first store's sale.
+  insert into auth.users(
+    id,aud,role,email,encrypted_password,email_confirmed_at,
+    raw_app_meta_data,raw_user_meta_data,created_at,updated_at
+  ) values (
+    v_user_two,'authenticated','authenticated',
+    'fr021-second-'||v_user_two||'@example.invalid','',now(),'{}'::jsonb,
+    '{"account_type":"pemilik","nama_toko":"FR021 Second Store"}'::jsonb,now(),now()
+  );
+  select id into v_store_two from public.stores where owner_id=v_user_two;
+  insert into public.store_members(store_id,user_id,email,role,active)
+  values(v_store_two,v_user,'fr021-second-store@example.invalid','kasir',true);
+  insert into public.products(store_id,sku,name,price,cost,stock,min_stock,active)
+  values(v_store_two,'FR021-SECOND-'||substr(v_user::text,1,8),'Second Store Product',1000,500,10,0,true)
+  returning id into v_product_two;
+
+  begin
+    perform public.create_sale(
+      jsonb_build_array(jsonb_build_object('product_id',v_product_two,'qty',1)),
+      15000,'tunai',v_store,v_request,null
+    );
+    raise exception 'Cross-store immediate idempotency should have been rejected';
+  exception when others then
+    if sqlerrm = 'Cross-store immediate idempotency should have been rejected' then raise; end if;
+  end;
+
+  begin
+    perform public.create_pending_sale(
+      jsonb_build_array(jsonb_build_object('product_id',v_product_two,'qty',1)),
+      v_store_two,v_pending_request,null
+    );
+    raise exception 'Cross-store pending idempotency should have been rejected';
+  exception when others then
+    if sqlerrm = 'Cross-store pending idempotency should have been rejected' then raise; end if;
   end;
 end;
 $fr021$;
