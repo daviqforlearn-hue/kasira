@@ -1309,6 +1309,33 @@ export async function recordRentalRefund(formData: FormData) {
 }
 
 
+export async function updateRentalAsset(formData: FormData) {
+  const me = await getCurrentRole();
+  if (!me || !["pemilik", "admin"].includes(me.role)) throw new Error("Hanya pemilik atau admin yang dapat mengelola aset rental.");
+  const id = String(formData.get("id") ?? "");
+  const name = String(formData.get("name") ?? "").trim();
+  const code = String(formData.get("asset_code") ?? "").trim().toUpperCase();
+  const category = String(formData.get("category") ?? "").trim();
+  const billingUnit = String(formData.get("billing_unit") ?? "daily");
+  const hourlyRate = Number(formData.get("hourly_rate") ?? 0);
+  const dailyRate = Number(formData.get("daily_rate") ?? 0);
+  const deposit = Number(formData.get("deposit_amount") ?? 0);
+  if (!RENTAL_ID.test(id)) throw new Error("Aset rental tidak valid.");
+  if (!name || name.length > 120 || !code || code.length > 40 || category.length > 80) throw new Error("Nama, kode, atau kategori aset tidak valid.");
+  if (!["hourly", "daily"].includes(billingUnit)) throw new Error("Satuan sewa tidak valid.");
+  if (![hourlyRate, dailyRate, deposit].every((n) => Number.isFinite(n) && n >= 0 && n <= 100000000000)) throw new Error("Tarif dan deposit harus berupa angka yang valid.");
+  const supabase = createClient();
+  const { error } = await supabase.from("rental_assets").update({
+    name, asset_code: code, category, billing_unit: billingUnit,
+    hourly_rate: hourlyRate, daily_rate: dailyRate, deposit_amount: deposit,
+  }).eq("id", id).eq("store_id", me.storeId);
+  if (error?.code === "23505") throw new Error("Kode aset sudah digunakan oleh unit lain.");
+  if (error) throw new Error(error.message);
+  await logActivity("ubah_detail_aset_rental", { aset_id: id, kode: code, nama: name });
+  revalidatePath("/rental");
+  revalidatePath("/rental/booking");
+}
+
 export async function updateRentalAssetStatus(formData: FormData) {
   const me = await getCurrentRole();
   if (!me || !["pemilik", "admin"].includes(me.role)) throw new Error("Hanya pemilik atau admin yang dapat mengubah status aset.");
