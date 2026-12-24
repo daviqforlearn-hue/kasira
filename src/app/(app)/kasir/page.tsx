@@ -16,11 +16,15 @@ export default async function KasirPage() {
     .eq("status", "menunggu_pembayaran");
   if (me.role === "kasir") pendingQuery = pendingQuery.eq("cashier_id", me.userId);
 
-  const [{ data: products }, { data: shift }, { data: pendingSales }] = await Promise.all([
+  const [{ data: products }, { data: categories }, { data: shift }, { data: pendingSales }] = await Promise.all([
     supabase
       .from("products")
-      .select("id, sku, name, price, stock, min_stock")
+      .select("id, sku, name, price, stock, min_stock, category_id")
       .gt("stock", -1)
+      .order("name"),
+    supabase
+      .from("product_categories")
+      .select("id, name")
       .order("name"),
     supabase
       .from("cashier_shifts")
@@ -91,6 +95,7 @@ export default async function KasirPage() {
         <PosClient
           key={`${me.storeId}:${me.userId}`}
           products={products ?? []}
+          categories={categories ?? []}
           storeId={me.storeId}
           userId={me.userId}
           pendingSales={(pendingSales ?? []).map((sale) => ({
