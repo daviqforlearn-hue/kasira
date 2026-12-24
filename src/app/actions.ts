@@ -75,13 +75,24 @@ export async function createProduct(formData: FormData) {
   const store = { id: me.storeId };
 
   const name = String(formData.get("name") ?? "").trim();
+  const skuInput = String(formData.get("sku") ?? "").trim();
+  const price = Number(formData.get("price") ?? 0);
+  const cost = Number(formData.get("cost") ?? 0);
+  const stock = Number(formData.get("stock") ?? 0);
+  if (!name) throw new Error("Nama produk wajib diisi");
+  if (!Number.isFinite(price) || price < 0 || !Number.isFinite(cost) || cost < 0) {
+    throw new Error("Harga jual dan modal harus angka positif atau nol");
+  }
+  if (!Number.isSafeInteger(stock) || stock < 0) throw new Error("Stok awal harus bilangan bulat nol atau lebih");
+  // SKU kosong dibuat unik agar produk tanpa barcode tidak bentrok dengan produk lain.
+  const sku = skuInput || `AUTO-${crypto.randomUUID()}`;
   const { error } = await supabase.from("products").insert({
     store_id: store.id,
-    sku: String(formData.get("sku") ?? "").trim(),
+    sku,
     name,
-    price: Number(formData.get("price") ?? 0),
-    cost: Number(formData.get("cost") ?? 0),
-    stock: Number(formData.get("stock") ?? 0),
+    price,
+    cost,
+    stock,
   });
   if (error) throw new Error(error.message);
   await logActivity("tambah_produk", { barang: name });
@@ -226,8 +237,9 @@ export async function changePlan(formData: FormData) {
   if (!me || me.role !== "pemilik") throw new Error("Hanya pemilik yang dapat mengubah paket");
   const plan = String(formData.get("plan") ?? "");
   if (!["gratis", "toko", "multi"].includes(plan)) throw new Error("Paket tidak valid");
+  // Gunakan storeId dari sesi terverifikasi, bukan ID kosong atau nilai dari form.
   const supabase = createClient();
-  const { error } = await supabase.from("stores").update({ plan }).eq("id", String(formData.get("id")));
+  const { error } = await supabase.from("stores").update({ plan }).eq("id", me.storeId);
   if (error) throw new Error(error.message);
   await logActivity("ganti_paket", { paket: plan });
   revalidatePath("/pengaturan");
