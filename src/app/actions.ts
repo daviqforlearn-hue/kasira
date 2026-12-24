@@ -710,6 +710,7 @@ export async function createCategory(formData: FormData) {
   if (!name || name.length > 80) throw new Error("Nama kategori wajib diisi (maksimal 80 karakter)");
   const supabase = createClient();
   const { error } = await supabase.from("product_categories").insert({ store_id: me.storeId, name });
+  if (error?.code === "23505") throw new Error("Kategori dengan nama tersebut sudah ada.");
   if (error) throw new Error(error.message);
   try { await logActivity("tambah_kategori", { kategori: name }); } catch {}
   revalidatePath("/produk");
@@ -725,6 +726,7 @@ export async function updateCategory(formData: FormData) {
   if (!name || name.length > 80) throw new Error("Nama kategori wajib diisi (maksimal 80 karakter)");
   const supabase = createClient();
   const { error } = await supabase.from("product_categories").update({ name }).eq("id", id).eq("store_id", me.storeId);
+  if (error?.code === "23505") throw new Error("Kategori dengan nama tersebut sudah ada.");
   if (error) throw new Error(error.message);
   try { await logActivity("ubah_kategori", { kategori: name }); } catch {}
   revalidatePath("/produk");
