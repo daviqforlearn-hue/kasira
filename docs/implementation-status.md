@@ -22,7 +22,7 @@ This tracker follows the 30 requirements in the project SRS. A requirement is no
 | FR-002 | Admin manages users | In progress | Add staff, change role, reset password and deactivate are implemented; complete invite/deactivation end-to-end tests. |
 | FR-013 | Sales, top products, stock and shift reports | In progress | Sales totals, top-product quantities/omzet, and CSV export now exclude unpaid transactions and subtract approved partial returns; add shift reconciliation, cashier/hour/product filters, gross profit and CSV/Excel acceptance tests. |
 | FR-011 | Print and reprint receipts | In progress | Added 58 mm print stylesheet, store logo/name, cashier email, payment summary, server-side print counter and COPY marker for reprints; verify on browser and a real thermal printer. |
-| FR-003 | Product and category management | In progress | Product CRUD and validation exist; add categories, duplicate barcode checks and inactive products. |
+| FR-003 | Product and category management | In progress | Added tenant-scoped category CRUD, case-insensitive unique names, product assignment, cross-store category guard and POS category filtering. Deleting a category clears product assignments without deleting products. Product CRUD validation exists; duplicate barcode policy and inactive products remain. |
 | FR-017 | Store registration | In progress | Staging SQL verifies owner signup creates a store and customer signup does not; address and payment-method setup remain. |
 | FR-018 | Subscription plans and limits | In progress | Plan selection exists; enforce limits, 14-day trial and non-destructive plan changes. |
 | FR-022 | Digital receipt and store logo | Not started | Add shareable receipt and include store name/logo. |
