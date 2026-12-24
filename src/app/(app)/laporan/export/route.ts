@@ -29,7 +29,7 @@ export async function GET(req: Request) {
     for (const it of items) {
       rows.push([
         s.id.slice(0, 8).toUpperCase(),
-        new Date(s.paid_at).toLocaleString("id-ID"),
+        s.paid_at ? new Date(s.paid_at).toLocaleString("id-ID") : "",
         s.method,
         it.name,
         it.qty,
