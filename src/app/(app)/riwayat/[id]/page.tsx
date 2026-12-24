@@ -3,6 +3,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { rupiah } from "@/lib/format";
 import PrintButton from "@/components/print-button";
+import ReceiptShareButton from "@/components/receipt-share-button";
 
 const methodLabel: Record<string, string> = {
   tunai: "Tunai",
@@ -29,8 +30,12 @@ export default async function StrukPage({ params }: { params: { id: string } }) 
 
   return (
     <div className="mx-auto max-w-sm space-y-4">
-      <div className="receipt-controls">
+      <div className="receipt-controls flex flex-wrap items-center justify-between gap-3">
         <Link href="/riwayat" className="text-sm text-forest underline underline-offset-4">Kembali ke riwayat</Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <ReceiptShareButton saleId={sale.id} />
+          <PrintButton saleId={sale.id} />
+        </div>
       </div>
 
       <article className="receipt-paper mx-auto w-full rounded-2xl border border-forest/10 bg-white p-6 font-mono text-sm">
