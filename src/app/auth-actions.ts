@@ -40,7 +40,12 @@ export async function signupAccount(formData: FormData): Promise<AuthResult> {
     return { info: "Akun berhasil dibuat. Silakan cek email untuk konfirmasi sebelum masuk." };
   }
 
-  if (accountType === "pelanggan") redirect("/pelanggan");
+  const me = await getCurrentRole();
+  if (!me) {
+    await supabase.auth.signOut();
+    return { error: "Akun dibuat, tetapi perannya belum dapat diverifikasi. Hubungi dukungan." };
+  }
+  if (me.role === "pelanggan") redirect("/pelanggan");
   redirect("/kasir");
 }
 
@@ -57,8 +62,9 @@ export async function loginAccount(formData: FormData): Promise<AuthResult> {
 
   const me = await getCurrentRole();
   if (!me) {
-    // No store membership means a non-privileged customer account.
-    redirect("/pelanggan");
+    await supabase.auth.signOut();
+    return { error: "Akun belum memiliki peran atau toko aktif. Hubungi pemilik toko." };
   }
+  if (me.role === "pelanggan") redirect("/pelanggan");
   redirect("/kasir");
 }
