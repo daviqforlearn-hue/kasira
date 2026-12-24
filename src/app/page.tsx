@@ -79,6 +79,7 @@ export default function Home() {
         <span className="text-xl font-semibold text-forest">Kasira</span>
         <nav className="flex items-center gap-5 text-sm">
           <a href="#fitur" className="hidden text-ink/70 hover:text-ink sm:inline">Fitur</a>
+          <Link href="/demo" className="font-semibold text-forest hover:underline">Lihat Demo</Link>
           <a href="#harga" className="hidden text-ink/70 hover:text-ink sm:inline">Harga</a>
           <a href="#tanya" className="hidden text-ink/70 hover:text-ink sm:inline">Tanya</a>
           <Link href="/login" className="text-ink/70 hover:text-ink">Masuk</Link>
@@ -100,9 +101,10 @@ export default function Home() {
           dan laporan harian siap saat toko tutup.
         </p>
         <div className="mt-8 flex flex-col items-center gap-3">
-          <Link href="/daftar" className="rounded-full bg-forest px-6 py-3 font-medium text-white hover:bg-forest/90">
-            Coba gratis
-          </Link>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <Link href="/daftar" className="rounded-full bg-forest px-6 py-3 font-medium text-white hover:bg-forest/90">Coba gratis</Link>
+            <Link href="/demo" className="rounded-full border border-forest px-6 py-3 font-medium text-forest hover:bg-sage">Coba Demo Interaktif</Link>
+          </div>
           <a href="#fitur" className="text-sm text-forest underline underline-offset-4">Lihat fitur</a>
           <p className="text-xs text-ink/50">Tanpa kartu kredit. Mulai dalam satu menit.</p>
         </div>
