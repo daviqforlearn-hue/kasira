@@ -11,9 +11,10 @@ export type AuthResult = { error?: string; info?: string };
 
 // Dipakai hanya untuk pencatatan lockout; autentikasi tetap melalui signInWithPassword.
 function lockoutClient() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!key) return null;
-  return createAdminClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, key, {
+  if (!url || !key) return null;
+  return createAdminClient(url, key, {
     auth: { persistSession: false },
   });
 }
@@ -109,11 +110,22 @@ export async function loginAccount(formData: FormData): Promise<AuthResult> {
   const supabase = createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) {
-    if (admin) await admin.rpc("login_record_failure", { p_email: email });
+    if (admin) {
+      const { error: recordError } = await admin.rpc("login_record_failure", { p_email: email });
+      if (recordError) {
+        return { error: "Layanan keamanan login sedang bermasalah. Coba lagi beberapa saat." };
+      }
+    }
     return { error: "Email atau kata sandi salah. Jika belum punya akun, pilih Daftar." };
   }
 
-  if (admin) await admin.rpc("login_record_success", { p_email: email });
+  if (admin) {
+    const { error: clearError } = await admin.rpc("login_record_success", { p_email: email });
+    if (clearError) {
+      await supabase.auth.signOut();
+      return { error: "Sesi login belum dapat diamankan. Coba lagi beberapa saat." };
+    }
+  }
   const me = await getCurrentRole();
   if (!me) {
     await supabase.auth.signOut();
