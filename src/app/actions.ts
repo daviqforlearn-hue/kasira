@@ -39,7 +39,8 @@ export async function createProduct(formData: FormData) {
   const price = Number(formData.get("price") ?? 0);
   const cost = Number(formData.get("cost") ?? 0);
   const stock = Number(formData.get("stock") ?? 0);
-  if (!name) throw new Error("Nama produk wajib diisi");
+  if (!name || name.length > 150) throw new Error("Nama produk wajib diisi (maksimal 150 karakter)");
+  if (skuInput.length > 64) throw new Error("SKU maksimal 64 karakter");
   if (!Number.isFinite(price) || price < 0 || !Number.isFinite(cost) || cost < 0) {
     throw new Error("Harga jual dan modal harus angka positif atau nol");
   }
@@ -295,7 +296,11 @@ export async function updateStaff(formData: FormData) {
   if (!["kasir", "admin"].includes(role)) throw new Error("Peran tidak valid");
 
   const { data: cur } = await supabase.from("store_members").select("role").eq("id", id).maybeSingle();
-  if (role === "admin" && cur?.role !== "admin" && me.role !== "pemilik") {
+  if (!cur) throw new Error("Anggota tidak ditemukan");
+  if (me.role !== "pemilik" && cur.role === "admin") {
+    throw new Error("Hanya pemilik yang dapat mengubah akun admin");
+  }
+  if (role === "admin" && me.role !== "pemilik") {
     throw new Error("Hanya pemilik yang bisa menjadikan admin");
   }
 
@@ -313,8 +318,11 @@ export async function resetStaffPassword(formData: FormData) {
   const password = String(formData.get("password") ?? "");
   if (password.length < 8) throw new Error("Kata sandi minimal 8 karakter");
 
-  const { data: m } = await supabase.from("store_members").select("user_id").eq("id", id).maybeSingle();
+  const { data: m } = await supabase.from("store_members").select("user_id, role").eq("id", id).maybeSingle();
   if (!m) throw new Error("Anggota tidak ditemukan");
+  if (me.role !== "pemilik" && m.role === "admin") {
+    throw new Error("Hanya pemilik yang dapat mereset kata sandi admin");
+  }
 
   const { error } = await adminClient().auth.admin.updateUserById(m.user_id, { password });
   if (error) throw new Error(error.message);
