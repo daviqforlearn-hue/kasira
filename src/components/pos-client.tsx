@@ -44,6 +44,13 @@ export default function PosClient({ products }: { products: Product[] }) {
   }
 
   function setQty(id: string, qty: number) {
+    const product = byId.get(id);
+    if (!product) return;
+    if (qty > product.stock) {
+      setMsg({ type: "err", text: `Stok ${product.name} hanya ${product.stock}` });
+      return;
+    }
+    setMsg(null);
     setCart((c) => {
       const next = { ...c };
       if (qty <= 0) delete next[id];
@@ -155,6 +162,7 @@ export default function PosClient({ products }: { products: Product[] }) {
               <option value="tunai">Tunai</option>
               <option value="transfer">Transfer</option>
               <option value="qris">QRIS</option>
+              <option value="kartu">Kartu</option>
             </select>
           </div>
 
