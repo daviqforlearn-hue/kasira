@@ -19,6 +19,12 @@ export default async function RentalPage() {
   }
   return <div className="space-y-8">
     <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[.18em] text-forest/60">Operasional rental</p><h1 className="mt-2 text-3xl font-semibold tracking-tight">Aset rental</h1><p className="mt-2 text-sm text-ink/60">Kelola unit, tarif, deposit, dan kesiapan aset.</p></div><Link href="/rental/booking" className="rounded-full bg-forest px-5 py-3 text-sm font-semibold text-white">Lihat booking ({bookings?.length ?? 0})</Link></header>
+    <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="rounded-2xl border border-forest/10 bg-white p-5"><p className="text-xs font-medium text-ink/50">Total unit</p><p className="mt-2 text-3xl font-semibold tabular-nums">{assets?.length ?? 0}</p><p className="mt-1 text-xs text-ink/50">Seluruh aset terdaftar</p></div>
+      <div className="rounded-2xl border border-forest/10 bg-white p-5"><p className="text-xs font-medium text-ink/50">Siap disewakan</p><p className="mt-2 text-3xl font-semibold tabular-nums">{(assets ?? []).filter((asset) => asset.status === "available").length}</p><p className="mt-1 text-xs text-ink/50">Status tersedia</p></div>
+      <div className="rounded-2xl border border-forest/10 bg-white p-5"><p className="text-xs font-medium text-ink/50">Perawatan</p><p className="mt-2 text-3xl font-semibold tabular-nums">{(assets ?? []).filter((asset) => asset.status === "maintenance").length}</p><p className="mt-1 text-xs text-ink/50">Tidak dapat dibooking</p></div>
+      <div className="rounded-2xl border border-forest/10 bg-white p-5"><p className="text-xs font-medium text-ink/50">Booking berjalan</p><p className="mt-2 text-3xl font-semibold tabular-nums">{bookings?.length ?? 0}</p><p className="mt-1 text-xs text-ink/50">Menunggu, dikonfirmasi, atau disewa</p></div>
+    </section>
     <section className="rounded-2xl border border-forest/10 bg-white p-6"><h2 className="font-semibold">Tambah aset atau unit</h2><form action={createRentalAsset} className="mt-4 grid gap-4 sm:grid-cols-2">
       <label className="text-sm">Nama aset<input name="name" required maxLength={120} placeholder="Contoh: Toyota Avanza Veloz" className={input + " mt-1"}/></label>
       <label className="text-sm">Kode aset / nomor unit<input name="asset_code" required maxLength={40} placeholder="AVZ-001" className={input + " mt-1"}/></label>
