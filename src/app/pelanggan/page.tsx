@@ -16,7 +16,6 @@ export default async function CustomerPage() {
         <p className="mt-3 text-sm leading-6 text-ink/70">
           Akun pelanggan tidak memiliki akses untuk mengelola toko, produk, stok, kasir, atau laporan usaha.
         </p>
-        <p className="mt-4 text-xs text-ink/50">{me.userId}</p>
         <div className="mt-7 flex flex-col gap-3">
           <Link href="/" className="rounded-full bg-forest px-5 py-3 text-sm font-medium text-white">
             Kembali ke beranda
