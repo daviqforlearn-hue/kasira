@@ -41,6 +41,26 @@ begin
   exception when check_violation then v_rejected:=true;
   end;
   if not v_rejected then raise exception 'Overpayment was not rejected'; end if;
+  -- A future booking prevents an asset from being marked unavailable.
+  v_rejected:=false;
+  begin
+    update public.rental_assets set status='maintenance' where id=v_asset;
+  exception when check_violation then v_rejected:=true;
+  end;
+  if not v_rejected then raise exception 'Asset with active future booking entered maintenance'; end if;
+
+  -- Status changes must follow the allowed lifecycle.
+  v_rejected:=false;
+  begin
+    update public.rental_bookings set status='completed' where id=v_booking;
+  exception when check_violation then v_rejected:=true;
+  end;
+  if not v_rejected then raise exception 'Invalid booking status transition was accepted'; end if;
+
+  if has_table_privilege('authenticated','public.rental_payments','update')
+    or has_table_privilege('authenticated','public.rental_payments','delete') then
+    raise exception 'Rental payment ledger is not append-only';
+  end if;
 
   if not (select relrowsecurity from pg_class where oid='public.rental_assets'::regclass)
     or not (select relrowsecurity from pg_class where oid='public.rental_bookings'::regclass)
