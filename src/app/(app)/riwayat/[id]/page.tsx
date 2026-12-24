@@ -25,9 +25,8 @@ export default async function StrukPage({ params }: { params: { id: string } }) 
 
   return (
     <div className="mx-auto max-w-sm space-y-4">
-      <div className="receipt-controls flex items-center justify-between">
+      <div className="receipt-controls">
         <Link href="/riwayat" className="text-sm text-forest underline underline-offset-4">Kembali ke riwayat</Link>
-        <PrintButton saleId={sale.id} initialCopy={Number(sale.print_count ?? 0) > 0} />
       </div>
 
       <article className="receipt-paper mx-auto w-full rounded-2xl border border-forest/10 bg-white p-6 font-mono text-sm">
@@ -42,6 +41,9 @@ export default async function StrukPage({ params }: { params: { id: string } }) 
           {new Date(sale.created_at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}
         </p>
         <p className="text-center text-xs text-ink/60">Struk #{sale.id.slice(0, 8).toUpperCase()}</p>
+        <div className="my-3 flex justify-center">
+          <PrintButton saleId={sale.id} initialCopy={Number(sale.print_count ?? 0) > 0} />
+        </div>
         {sale.status === "dibatalkan" && (
           <p className="my-2 text-center font-bold tracking-widest">*** DIBATALKAN ***</p>
         )}
