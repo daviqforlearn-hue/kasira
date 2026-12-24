@@ -11,29 +11,51 @@ export default async function LaporanPage() {
 
   const { data: sales } = await supabase
     .from("sales")
-    .select("total, paid_at, cashier_id")
+    .select("id, total, paid_at, cashier_id")
     .gte("paid_at", since.toISOString())
     .eq("status", "selesai");
 
   const { data: items } = await supabase
     .from("sale_items")
-    .select("name, qty, subtotal, sales!inner(paid_at, status)")
+    .select("id, name, qty, subtotal, sales!inner(paid_at, status)")
     .gte("sales.paid_at", since.toISOString())
     .eq("sales.status", "selesai");
+
+  const all = sales ?? [];
+  const { data: returnRows } = all.length
+    ? await supabase
+        .from("sale_returns")
+        .select("sale_id, refund_amount, status, sale_return_items(sale_item_id, quantity, subtotal)")
+        .in("sale_id", all.map((sale) => sale.id))
+    : { data: [] };
+
+  const refundsBySale = new Map<string, number>();
+  const returnedByLine = new Map<string, { qty: number; subtotal: number }>();
+  for (const ret of returnRows ?? []) {
+    if (ret.status !== "disetujui") continue;
+    refundsBySale.set(ret.sale_id, (refundsBySale.get(ret.sale_id) ?? 0) + Number(ret.refund_amount));
+    for (const line of ret.sale_return_items ?? []) {
+      const current = returnedByLine.get(line.sale_item_id) ?? { qty: 0, subtotal: 0 };
+      current.qty += Number(line.quantity);
+      current.subtotal += Number(line.subtotal);
+      returnedByLine.set(line.sale_item_id, current);
+    }
+  }
 
   const startToday = new Date();
   startToday.setHours(0, 0, 0, 0);
 
-  const all = sales ?? [];
   const today = all.filter((s) => s.paid_at ? new Date(s.paid_at) >= startToday : false);
-  const sumToday = today.reduce((a, s) => a + Number(s.total), 0);
-  const sum30 = all.reduce((a, s) => a + Number(s.total), 0);
+  const netSale = (sale: (typeof all)[number]) => Number(sale.total) - (refundsBySale.get(sale.id) ?? 0);
+  const sumToday = today.reduce((a, sale) => a + netSale(sale), 0);
+  const sum30 = all.reduce((a, sale) => a + netSale(sale), 0);
 
   const topMap = new Map<string, { qty: number; omzet: number }>();
   for (const it of items ?? []) {
     const cur = topMap.get(it.name) ?? { qty: 0, omzet: 0 };
-    cur.qty += it.qty;
-    cur.omzet += Number(it.subtotal);
+    const returned = returnedByLine.get(it.id) ?? { qty: 0, subtotal: 0 };
+    cur.qty += Math.max(0, Number(it.qty) - returned.qty);
+    cur.omzet += Math.max(0, Number(it.subtotal) - returned.subtotal);
     topMap.set(it.name, cur);
   }
   const top = [...topMap.entries()].sort((a, b) => b[1].omzet - a[1].omzet).slice(0, 10);
@@ -43,7 +65,7 @@ export default async function LaporanPage() {
     const key = s.cashier_id ?? "-";
     const cur = perKasir.get(key) ?? { count: 0, total: 0 };
     cur.count += 1;
-    cur.total += Number(s.total);
+    cur.total += netSale(s);
     perKasir.set(key, cur);
   }
   const kasirRows = [...perKasir.entries()].sort((a, b) => b[1].total - a[1].total);
