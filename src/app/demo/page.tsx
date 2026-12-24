@@ -69,12 +69,21 @@ export default function DemoPage() {
     setNotice("");
   }
   function setQty(id: number, qty: number) {
-    setCart(current => { const next = { ...current }; if (qty <= 0) delete next[id]; else next[id] = Math.min(qty, products.find(p => p.id === id)?.stock || qty); return next; });
+    setCart(current => {
+      const next = { ...current };
+      const available = products.find(p => p.id === id)?.stock ?? 0;
+      if (qty <= 0 || available <= 0) delete next[id];
+      else next[id] = Math.min(qty, available);
+      return next;
+    });
   }
   function clearCart() { setCart({}); }
   function checkoutPOS() {
+    if (!shiftOpen) return setNotice("Buka shift terlebih dahulu sebelum membuat transaksi.");
     if (!cartRows.length) return setNotice("Pilih produk terlebih dahulu.");
-    if (method === "Tunai" && received < total) return setNotice("Uang diterima masih kurang.");
+    const unavailable = cartRows.find(p => p.stock < p.qty);
+    if (unavailable) return setNotice(`Stok ${unavailable.name} berubah dan tidak mencukupi. Perbarui keranjang.`);
+    if (method === "Tunai" && (!Number.isSafeInteger(received) || received < total)) return setNotice("Uang diterima harus berupa angka rupiah bulat dan mencukupi.");
     const sale: Sale = { id: `KS-${1049 + sales.length - initialSales.length}`, time: clock(), items: cartRows.reduce((n, p) => n + p.qty, 0), total, cost: cartRows.reduce((n, p) => n + p.cost * p.qty, 0), method, cashier: "Ayu (Demo)" };
     setSales(current => [sale, ...current]);
     setProducts(current => current.map(p => ({ ...p, stock: p.stock - (cart[p.id] || 0) })));
@@ -82,20 +91,28 @@ export default function DemoPage() {
   }
   function placeCustomerOrder() {
     if (!cartRows.length) return setNotice("Keranjang masih kosong.");
+    const unavailable = cartRows.find(p => p.stock < p.qty);
+    if (unavailable) return setNotice(`Stok ${unavailable.name} berubah dan tidak mencukupi. Perbarui keranjang.`);
     const order: Order = { id: `ORD-${2002 + orders.length - 1}`, customer: customerName.trim() || "Pelanggan Demo", items: cartRows.map(p => ({ productId: p.id, name: p.name, qty: p.qty, price: p.price })), total, method, status: "menunggu", time: clock() };
     setOrders(current => [order, ...current]);
     clearCart(); setNotice(`Pesanan ${order.id} dibuat. Silakan lihat status pesanan.`);
   }
   function processOrder(order: Order) {
+    if (order.status !== "menunggu") { setNotice(`Pesanan ${order.id} sudah diproses atau selesai.`); return; }
     if (!shiftOpen) { setNotice("Buka shift terlebih dahulu sebelum memproses pesanan."); return; }
-    const insufficient = order.items.some(item => (products.find(p => p.id === item.productId)?.stock || 0) < item.qty);
+    const insufficient = order.items.some(item => (products.find(p => p.id === item.productId)?.stock ?? 0) < item.qty);
     if (insufficient) { setNotice(`Stok tidak cukup untuk pesanan ${order.id}. Periksa persediaan.`); return; }
     setProducts(current => current.map(p => { const item = order.items.find(i => i.productId === p.id); return item ? { ...p, stock: p.stock - item.qty } : p; }));
     setSales(current => [{ id: `KS-${1049 + current.length - initialSales.length}`, time: clock(), items: order.items.reduce((n, i) => n + i.qty, 0), total: order.total, cost: order.items.reduce((n, item) => n + (products.find(p => p.id === item.productId)?.cost || 0) * item.qty, 0), method: order.method === "Tunai saat di toko" ? "Tunai" : order.method, cashier: "Ayu (Demo)" }, ...current]);
     setOrders(current => current.map(o => o.id === order.id ? { ...o, status: "diproses" } : o));
     setNotice(`Pesanan ${order.id} diterima staf. Stok dan laporan pemilik ikut diperbarui.`);
   }
-  function finishOrder(id: string) { setOrders(current => current.map(o => o.id === id ? { ...o, status: "selesai" } : o)); setNotice(`Pesanan ${id} selesai.`); }
+  function finishOrder(id: string) {
+    const order = orders.find(o => o.id === id);
+    if (!order || order.status !== "diproses") { setNotice("Hanya pesanan yang sedang diproses yang bisa diselesaikan."); return; }
+    setOrders(current => current.map(o => o.id === id ? { ...o, status: "selesai" } : o));
+    setNotice(`Pesanan ${id} selesai.`);
+  }
   function updateStock(product: Product) {
     const next = Number(stockDraft[product.id] ?? product.stock);
     if (!Number.isInteger(next) || next < 0) { setNotice("Masukkan stok berupa bilangan bulat 0 atau lebih."); return; }
@@ -144,7 +161,7 @@ export default function DemoPage() {
 
         {role === "staff" && <div className="space-y-5">
           <div><p className="text-sm font-semibold text-emerald-800">Workspace staf</p><h2 className="text-2xl font-extrabold">Kasir & pemenuhan pesanan</h2><p className="text-sm text-slate-500">Layani transaksi langsung dan pesanan yang masuk dari pelanggan.</p></div>
-          <div className="flex flex-wrap items-end justify-between gap-3 rounded-xl border bg-white p-4"><div><p className="text-sm font-bold">Shift Ayu · Kasir 01</p><p className="text-xs text-slate-500">Modal awal {money(openingCash)} · {shiftOpen ? "Shift sedang berjalan" : "Shift ditutup"}</p><p className="mt-1 text-xs text-slate-500">Kas seharusnya: {money(expectedCash)}</p></div><div className="flex flex-wrap items-end gap-2"><label className="text-xs font-semibold">Uang fisik saat tutup<input type="number" min="0" value={closingCash} onChange={e => setClosingCash(e.target.value)} disabled={!shiftOpen} className="mt-1 block w-36 rounded-lg border px-3 py-2 text-sm" /></label><button onClick={() => { if (shiftOpen) { const counted = Number(closingCash); if (!Number.isFinite(counted) || counted < 0) { setNotice("Masukkan jumlah uang fisik yang valid."); return; } const diff = counted - expectedCash; setShiftOpen(false); setNotice("Shift ditutup. Selisih kas: " + money(diff) + " (" + (diff > 0 ? "lebih" : diff < 0 ? "kurang" : "sesuai") + ")."); } else { setShiftOpen(true); setNotice("Shift demo dibuka kembali."); } }} className="rounded-lg border border-emerald-800 px-4 py-2 text-sm font-bold text-emerald-900">{shiftOpen ? "Tutup & hitung kas" : "Buka shift demo"}</button></div></div>
+          <div className="flex flex-wrap items-end justify-between gap-3 rounded-xl border bg-white p-4"><div><p className="text-sm font-bold">Shift Ayu · Kasir 01</p><p className="text-xs text-slate-500">Modal awal {money(openingCash)} · {shiftOpen ? "Shift sedang berjalan" : "Shift ditutup"}</p><p className="mt-1 text-xs text-slate-500">Kas seharusnya: {money(expectedCash)}</p></div><div className="flex flex-wrap items-end gap-2"><label className="text-xs font-semibold">Uang fisik saat tutup<input type="number" min="0" value={closingCash} onChange={e => setClosingCash(e.target.value)} disabled={!shiftOpen} className="mt-1 block w-36 rounded-lg border px-3 py-2 text-sm" /></label><button onClick={() => { if (shiftOpen) { const counted = Number(closingCash); if (closingCash.trim() === "" || !Number.isSafeInteger(counted) || counted < 0) { setNotice("Masukkan jumlah uang fisik berupa angka rupiah bulat 0 atau lebih."); return; } const diff = counted - expectedCash; setShiftOpen(false); setNotice("Shift ditutup. Selisih kas: " + money(diff) + " (" + (diff > 0 ? "lebih" : diff < 0 ? "kurang" : "sesuai") + ")."); } else { setShiftOpen(true); setNotice("Shift demo dibuka kembali."); } }} className="rounded-lg border border-emerald-800 px-4 py-2 text-sm font-bold text-emerald-900">{shiftOpen ? "Tutup & hitung kas" : "Buka shift demo"}</button></div></div>
           <section className="grid gap-5 lg:grid-cols-[1fr_370px]"><div className="rounded-2xl border bg-white p-4 shadow-sm"><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h3 className="font-bold">Pilih produk untuk transaksi</h3><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Cari produk / SKU..." className="w-full rounded-lg border px-3 py-2 text-sm sm:w-60" /></div><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{filtered.map(p => <button key={p.id} onClick={() => addToCart(p.id)} disabled={!shiftOpen || p.stock === 0} className="rounded-xl border p-3 text-left hover:border-emerald-600 hover:bg-emerald-50 disabled:opacity-40"><span className="text-[11px] text-slate-400">{p.category} · {p.sku}</span><strong className="mt-2 block">{p.name}</strong><span className="mt-2 block text-sm font-bold text-emerald-900">{money(p.price)}</span><span className="text-xs text-slate-500">Stok {p.stock}</span></button>)}</div></div>
             <aside className="h-fit rounded-2xl border bg-white p-4 shadow-sm"><h3 className="font-bold">Keranjang kasir</h3><div className="mt-3 space-y-3">{cartRows.map(p => <div key={p.id} className="border-b pb-3 text-sm"><div className="flex justify-between gap-2"><strong>{p.name}</strong><span>{money(p.price*p.qty)}</span></div><div className="mt-2 flex items-center gap-2"><button onClick={() => setQty(p.id,p.qty-1)} className="rounded border px-2">−</button>{p.qty}<button onClick={() => setQty(p.id,p.qty+1)} className="rounded border px-2">+</button></div></div>)}</div>{!cartRows.length && <p className="py-6 text-center text-sm text-slate-400">Keranjang kosong.</p>}<div className="mt-3 border-t pt-3"><div className="flex justify-between font-bold"><span>Total</span><span>{money(total)}</span></div><label className="mt-3 block text-xs font-semibold">Pembayaran</label><select value={method} onChange={e => setMethod(e.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm"><option>Tunai</option><option>Transfer</option><option>QRIS</option></select>{method === "Tunai" && <><label className="mt-3 block text-xs font-semibold">Uang diterima</label><input type="number" min="0" value={cash} onChange={e => setCash(e.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" /><p className="mt-2 flex justify-between text-sm"><span>Kembalian</span><strong>{money(change)}</strong></p></>}<button onClick={checkoutPOS} disabled={!shiftOpen || !cartRows.length} className="mt-4 w-full rounded-lg bg-emerald-900 py-3 text-sm font-bold text-white disabled:opacity-40">Selesaikan transaksi</button></div></aside></section>
           <section className="rounded-2xl border bg-white p-4 shadow-sm"><h3 className="font-bold">Pesanan dari pelanggan</h3><p className="mt-1 text-xs text-slate-500">Pesanan yang diterima di sisi pelanggan muncul di sini.</p><div className="mt-4 space-y-3">{orders.map(o => <div key={o.id} className="rounded-xl border p-4"><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-bold">{o.id} · {o.customer}</p><p className="text-xs text-slate-500">{o.time} · {o.method} · {o.status}</p></div><strong>{money(o.total)}</strong></div><ul className="my-3 list-disc pl-5 text-sm text-slate-600">{o.items.map(i => <li key={i.productId}>{i.name} × {i.qty}</li>)}</ul>{o.status === "menunggu" && <button onClick={() => processOrder(o)} className="rounded-lg bg-emerald-900 px-4 py-2 text-xs font-bold text-white">Terima & proses pesanan</button>}{o.status === "diproses" && <button onClick={() => finishOrder(o.id)} className="rounded-lg border border-emerald-800 px-4 py-2 text-xs font-bold text-emerald-900">Tandai selesai</button>}</div>)}{!orders.length && <p className="text-sm text-slate-500">Belum ada pesanan masuk.</p>}</div></section>
