@@ -396,6 +396,71 @@ export async function checkout(
   return { id: data as string };
 }
 
+function parsePromotionDate(value: string): Date {
+  if (!/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$/.test(value)) throw new Error("Tanggal event tidak valid.");
+  const date = new Date(`${value}:00+07:00`);
+  if (!Number.isFinite(date.getTime())) throw new Error("Tanggal event tidak valid.");
+  return date;
+}
+
+export async function createPromotionEvent(formData: FormData) {
+  const me = await getCurrentRole();
+  if (!me || me.role === "kasir" || me.role === "pelanggan") throw new Error("Tidak punya akses.");
+  const name = String(formData.get("name") ?? "").trim();
+  const code = String(formData.get("code") ?? "").trim().toUpperCase();
+  const percentRaw = String(formData.get("discount_percent") ?? "").trim();
+  const percent = Number(percentRaw);
+  const startsRaw = String(formData.get("starts_at") ?? "");
+  const endsRaw = String(formData.get("ends_at") ?? "");
+  const maxRaw = String(formData.get("max_redemptions") ?? "").trim();
+  const maxRedemptions = maxRaw ? Number(maxRaw) : null;
+  if (!name || name.length > 100) throw new Error("Nama event wajib diisi (maksimal 100 karakter).");
+  if (!/^[A-Z0-9-]{3,20}$/.test(code)) throw new Error("Kode promo harus 3–20 karakter berupa huruf, angka, atau tanda hubung.");
+  if (!percentRaw || !Number.isFinite(percent) || percent <= 0 || percent > 100) throw new Error("Diskon harus lebih dari 0 sampai 100 persen.");
+  if (maxRedemptions !== null && (!Number.isSafeInteger(maxRedemptions) || maxRedemptions <= 0 || maxRedemptions > 10000000)) throw new Error("Batas penggunaan harus bilangan bulat positif.");
+  const startsAt = parsePromotionDate(startsRaw);
+  const endsAt = parsePromotionDate(endsRaw);
+  if (endsAt <= startsAt) throw new Error("Waktu selesai harus setelah waktu mulai.");
+  const supabase = createClient();
+  const { error } = await supabase.from("promotion_events").insert({
+    store_id: me.storeId, name, code, discount_percent: percent,
+    starts_at: startsAt.toISOString(), ends_at: endsAt.toISOString(),
+    max_redemptions: maxRedemptions, created_by: me.userId,
+  });
+  if (error?.code === "23505") throw new Error("Kode promo sudah digunakan di usaha ini.");
+  if (error) throw new Error(error.message);
+  try { await logActivity("buat_event_diskon", { nama: name, kode: code, diskon: percent }); } catch {}
+  revalidatePath("/promosi");
+  revalidatePath("/kasir");
+}
+
+export async function updatePromotionEvent(formData: FormData) {
+  const me = await getCurrentRole();
+  if (!me || me.role === "kasir" || me.role === "pelanggan") throw new Error("Tidak punya akses.");
+  const id = String(formData.get("id") ?? "");
+  const active = String(formData.get("active") ?? "") === "1";
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) throw new Error("Event tidak valid.");
+  const supabase = createClient();
+  const { error } = await supabase.from("promotion_events").update({ active }).eq("id", id).eq("store_id", me.storeId);
+  if (error) throw new Error(error.message);
+  try { await logActivity(active ? "aktifkan_event_diskon" : "nonaktifkan_event_diskon", { event_id: id }); } catch {}
+  revalidatePath("/promosi");
+  revalidatePath("/kasir");
+}
+
+export async function deletePromotionEvent(formData: FormData) {
+  const me = await getCurrentRole();
+  if (!me || me.role === "kasir" || me.role === "pelanggan") throw new Error("Tidak punya akses.");
+  const id = String(formData.get("id") ?? "");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) throw new Error("Event tidak valid.");
+  const supabase = createClient();
+  const { error } = await supabase.from("promotion_events").delete().eq("id", id).eq("store_id", me.storeId);
+  if (error) throw new Error(error.message);
+  try { await logActivity("hapus_event_diskon", { event_id: id }); } catch {}
+  revalidatePath("/promosi");
+  revalidatePath("/kasir");
+}
+
 export async function updateStore(formData: FormData) {
   const me = await getCurrentRole();
   if (!me || me.role === "kasir" || me.role === "pelanggan") throw new Error("Tidak punya akses");
