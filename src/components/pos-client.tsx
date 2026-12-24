@@ -12,10 +12,17 @@ type Customer = { id: string; name: string; member_code: string; discount_percen
 type Pricing = { taxEnabled: boolean; taxRate: number; roundingIncrement: number; roundingMode: "nearest" | "up" | "down" };
 type PendingSale = {
   id: string;
+  subtotal: number;
+  discount_amount: number;
+  tax_rate: number;
+  tax_amount: number;
+  rounding_adjustment: number;
+  customer_name: string;
+  member_discount_percent: number;
   total: number;
   created_at: string;
   expires_at: string;
-  sale_items: { name: string; qty: number; price: number; subtotal: number }[];
+  sale_items: { name: string; qty: number; price: number; subtotal: number; discount_amount: number; line_total: number }[];
 };
 type Msg = { type: "ok" | "err"; text: string } | null;
 
