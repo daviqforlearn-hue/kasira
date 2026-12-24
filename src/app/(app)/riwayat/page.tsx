@@ -23,7 +23,7 @@ export default async function RiwayatPage() {
   const supabase = createClient();
   const { data: sales } = await supabase
     .from("sales")
-    .select("id, total, paid, change_amount, method, status, alasan_batal, created_at, paid_at, sale_items(id, product_id, name, qty, price, subtotal), sale_returns(id, status, reason, refund_amount, refund_method, created_at, sale_return_items(sale_item_id, product_name, quantity, condition, subtotal))")
+    .select("id, total, paid, change_amount, method, status, alasan_batal, created_at, paid_at, sale_items(id, product_id, name, qty, price, subtotal), sale_returns(id, status, reason, refund_amount, refund_method, refund_confirmed_at, created_at, sale_return_items(sale_item_id, product_name, quantity, condition, subtotal))")
     .gte("created_at", since.toISOString())
     .order("created_at", { ascending: false })
     .limit(100);
@@ -45,7 +45,7 @@ export default async function RiwayatPage() {
         const st = statusInfo[s.status] ?? statusInfo.selesai;
         type SaleLine = { id: string; product_id: string | null; name: string; qty: number; price: number; subtotal: number };
         type ReturnLine = { sale_item_id: string; product_name: string; quantity: number; condition: string; subtotal: number };
-        type ReturnRow = { id: string; status: string; reason: string; refund_amount: number; refund_method: string; created_at: string; sale_return_items?: ReturnLine[] };
+        type ReturnRow = { id: string; status: string; reason: string; refund_amount: number; refund_method: string; refund_confirmed_at: string | null; created_at: string; sale_return_items?: ReturnLine[] };
         const saleItems = (s.sale_items ?? []) as SaleLine[];
         const returns = (s.sale_returns ?? []) as ReturnRow[];
         const returnedByLine = new Map<string, number>();
@@ -150,10 +150,16 @@ export default async function RiwayatPage() {
                       ))}
                     </ul>
                     {ret.status === "menunggu" && isManager && (
-                      <div className="mt-3 flex gap-2">
-                        <form action={resolveSaleReturn}>
+                      <div className="mt-3 flex flex-wrap items-end gap-3">
+                        <form action={resolveSaleReturn} className="space-y-2">
                           <input type="hidden" name="return_id" value={ret.id} />
                           <input type="hidden" name="approve" value="1" />
+                          {ret.refund_method !== "tunai" && (
+                            <label className="flex max-w-md items-start gap-2 text-xs text-ink/70">
+                              <input type="checkbox" name="refund_confirmed" value="1" required className="mt-0.5" />
+                              Saya sudah memastikan dana {methodLabel[ret.refund_method] ?? ret.refund_method} sebesar {rupiah(Number(ret.refund_amount))} dikembalikan kepada pelanggan.
+                            </label>
+                          )}
                           <button className="rounded-full bg-forest px-3 py-1.5 text-xs text-white">Setujui retur</button>
                         </form>
                         <form action={resolveSaleReturn}>
@@ -162,6 +168,9 @@ export default async function RiwayatPage() {
                           <button className="rounded-full border border-forest px-3 py-1.5 text-xs text-forest">Tolak</button>
                         </form>
                       </div>
+                    )}
+                    {ret.status === "disetujui" && ret.refund_confirmed_at && (
+                      <p className="mt-2 text-xs text-ink/50">Pengembalian dana dikonfirmasi {new Date(ret.refund_confirmed_at).toLocaleString("id-ID")}.</p>
                     )}
                   </div>
                 ))}
