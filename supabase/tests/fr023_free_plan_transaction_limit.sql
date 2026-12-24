@@ -14,6 +14,11 @@ begin
     if position('pg_advisory_xact_lock' in v_definition) = 0 then
       raise exception 'Missing per-store checkout lock in %', v_signature;
     end if;
+    if position('recheck idempotency after waiting for the per-store lock' in v_definition)
+      < position('pg_advisory_xact_lock' in v_definition)
+      or position('select id into v_sale' in substring(v_definition from position('pg_advisory_xact_lock' in v_definition))) = 0 then
+      raise exception 'Idempotency is not rechecked after the per-store lock in %', v_signature;
+    end if;
     if position('v_monthly_transactions >= 300' in v_definition) = 0 then
       raise exception 'Missing 300-transaction cap in %', v_signature;
     end if;
