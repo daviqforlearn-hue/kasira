@@ -1,22 +1,22 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentRole } from "@/lib/auth-role";
-import { updateStore, changePlan } from "@/app/actions";
+import { updateStore } from "@/app/actions";
 import ChangePasswordForm from "@/components/change-password-form";
 import DeleteAccountForm from "@/components/delete-account-form";
 
 const planInfo: Record<string, { label: string; items: string[] }> = {
   gratis: {
     label: "Gratis",
-    items: ["1 kasir", "Sampai 100 produk", "Laporan harian", "Riwayat 30 hari"],
+    items: ["1 kasir", "1 cabang", "Maksimal 300 transaksi per bulan"],
   },
   toko: {
     label: "Toko",
-    items: ["Kasir tanpa batas", "Produk tanpa batas", "Laporan lengkap", "Riwayat tanpa batas", "Ekspor ke Excel"],
+    items: ["Kasir tanpa batas", "1 cabang", "Laporan operasional", "Ekspor data yang tersedia"],
   },
   multi: {
     label: "Multi-cabang",
-    items: ["Semua fitur Toko", "Sampai 5 cabang", "Stok antar cabang", "Akses sesuai peran"],
+    items: ["Sampai 5 cabang (belum tersedia)", "Pengelolaan stok lintas cabang belum aktif"],
   },
 };
 
@@ -156,20 +156,15 @@ export default async function PengaturanPage() {
               ))}
             </ul>
             <div className="space-y-3 border-t border-forest/10 pt-4">
-              <p className="text-xs text-ink/50">Mode demo: ganti paket langsung aktif tanpa pembayaran.</p>
-              <div className="flex flex-wrap gap-2">
-                {Object.entries(planInfo)
-                  .filter(([key]) => key !== (store?.plan ?? "gratis"))
-                  .map(([key, info]) => (
-                    <form key={key} action={changePlan}>
-                      <input type="hidden" name="id" value={store?.id ?? ""} />
-                      <input type="hidden" name="plan" value={key} />
-                      <button className="rounded-full border border-forest px-4 py-1.5 text-sm text-forest">
-                        Pilih {info.label}
-                      </button>
-                    </form>
-                  ))}
-              </div>
+              {store?.plan === "gratis" ? (
+                <p className="text-sm text-ink/60">Paket Gratis aktif. Untuk meminta aktivasi paket berbayar, hubungi tim Kasira melalui halaman kontak. Paket tidak akan berubah sebelum aktivasi dikonfirmasi.</p>
+              ) : store?.plan === "multi" ? (
+                <p className="text-sm text-amber-800">Paket Multi-cabang tercatat pada akun, tetapi pengelolaan cabang belum tersedia. Jangan gunakan paket ini untuk operasional beberapa lokasi sebelum fitur cabang diaktifkan.</p>
+              ) : (
+                <p className="text-sm text-ink/60">Paket berbayar diaktifkan melalui konfirmasi tim Kasira. Tidak ada pembayaran otomatis di dalam aplikasi saat ini.</p>
+              )}
+              <Link href="/kontak" className="inline-flex rounded-full border border-forest px-4 py-2 text-sm font-semibold text-forest">Hubungi tim Kasira</Link>
+            </div>
             </div>
           </section>
 
