@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { logout } from "@/app/actions";
 import { getCurrentRole } from "@/lib/auth-role";
 import IdleLogout from "@/components/idle-logout";
@@ -15,8 +16,11 @@ const links = [
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const me = await getCurrentRole();
-  const isKasir = me?.role === "kasir";
-  const visible = links.filter((l) => !(isKasir && l.managerOnly));
+  if (!me) redirect("/login");
+  if (me.role === "pelanggan") redirect("/pelanggan");
+
+  const isKasir = me.role === "kasir";
+  const visible = links.filter((link) => !(isKasir && link.managerOnly));
 
   return (
     <div className="min-h-screen">
