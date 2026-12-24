@@ -6,7 +6,10 @@ type BarcodeResult = { rawValue: string };
 type BarcodeDetectorLike = {
   detect: (source: ImageBitmapSource) => Promise<BarcodeResult[]>;
 };
-type BarcodeDetectorConstructor = new (options?: { formats?: string[] }) => BarcodeDetectorLike;
+type BarcodeDetectorConstructor = {
+  new (options?: { formats?: string[] }): BarcodeDetectorLike;
+  getSupportedFormats?: () => Promise<string[]>;
+};
 
 export default function BarcodeScanner({
   onDetected,
@@ -50,9 +53,16 @@ export default function BarcodeScanner({
       }
 
       try {
-        const detector = new Detector({
-          formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf", "qr_code"],
-        });
+        const requestedFormats = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf", "qr_code"];
+        const supportedFormats = Detector.getSupportedFormats
+          ? await Detector.getSupportedFormats()
+          : requestedFormats;
+        const formats = requestedFormats.filter((format) => supportedFormats.includes(format));
+        if (formats.length === 0) {
+          setError("Browser tidak menyediakan format barcode yang didukung. Gunakan kolom pencarian manual.");
+          return;
+        }
+        const detector = new Detector({ formats });
         stream = await navigator.mediaDevices.getUserMedia({
           audio: false,
           video: { facingMode: { ideal: "environment" } },
