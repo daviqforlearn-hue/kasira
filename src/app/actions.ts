@@ -203,7 +203,8 @@ export async function closeShift(formData: FormData): Promise<ShiftActionResult>
 export async function checkout(
   items: CheckoutItem[],
   paid: number,
-  method: string
+  method: string,
+  requestId: string
 ): Promise<{ error: string } | { id: string }> {
   const me = await getCurrentRole();
   if (!me || me.role === "pelanggan") return { error: "Akun ini tidak memiliki akses kasir." };
