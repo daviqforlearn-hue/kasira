@@ -15,7 +15,7 @@ export default async function StrukPage({ params }: { params: { id: string } }) 
   const supabase = createClient();
   const { data: sale } = await supabase
     .from("sales")
-    .select("id, store_id, shift_id, total, paid, change_amount, method, status, created_at, paid_at, print_count, sale_items(name, qty, price, subtotal)")
+    .select("id, store_id, shift_id, subtotal, discount_amount, tax_rate, tax_amount, rounding_adjustment, customer_name, member_discount_percent, total, paid, change_amount, method, status, created_at, paid_at, print_count, sale_items(name, qty, price, subtotal, discount_amount, line_total)")
     .eq("id", params.id)
     .maybeSingle();
   if (!sale || sale.status === "menunggu_pembayaran") notFound();
@@ -54,19 +54,32 @@ export default async function StrukPage({ params }: { params: { id: string } }) 
         )}
 
         <ul className="my-4 space-y-2 border-y border-dashed border-ink/20 py-4">
-          {(sale.sale_items ?? []).map((it: { name: string; qty: number; price: number; subtotal: number }, i: number) => (
+          {(sale.sale_items ?? []).map((it: { name: string; qty: number; price: number; subtotal: number; discount_amount: number; line_total: number }, i: number) => (
             <li key={i}>
               <p>{it.name}</p>
               <p className="flex justify-between text-xs text-ink/70">
                 <span>{it.qty} x {rupiah(Number(it.price))}</span>
                 <span>{rupiah(Number(it.subtotal))}</span>
               </p>
+              {Number(it.discount_amount) > 0 && (
+                <p className="flex justify-between text-xs text-forest">
+                  <span>Diskon barang</span><span>-{rupiah(Number(it.discount_amount))}</span>
+                </p>
+              )}
+              <p className="flex justify-between text-xs font-semibold">
+                <span>Nilai setelah diskon</span><span>{rupiah(Number(it.line_total))}</span>
+              </p>
             </li>
           ))}
         </ul>
 
         <div className="space-y-1">
-          <p className="flex justify-between font-bold"><span>Total</span><span>{rupiah(Number(sale.total))}</span></p>
+          {sale.customer_name && <p className="mb-2">Member: {sale.customer_name} ({Number(sale.member_discount_percent)}%)</p>}
+          <p className="flex justify-between"><span>Subtotal</span><span>{rupiah(Number(sale.subtotal))}</span></p>
+          {Number(sale.discount_amount) > 0 && <p className="flex justify-between"><span>Diskon member</span><span>-{rupiah(Number(sale.discount_amount))}</span></p>}
+          {Number(sale.tax_amount) > 0 && <p className="flex justify-between"><span>Pajak ({Number(sale.tax_rate)}%)</span><span>{rupiah(Number(sale.tax_amount))}</span></p>}
+          {Number(sale.rounding_adjustment) !== 0 && <p className="flex justify-between"><span>Pembulatan</span><span>{rupiah(Number(sale.rounding_adjustment))}</span></p>}
+          <p className="flex justify-between border-t border-dashed border-ink/20 pt-2 font-bold"><span>Total</span><span>{rupiah(Number(sale.total))}</span></p>
           <p className="flex justify-between"><span>{methodLabel[sale.method] ?? sale.method}</span><span>{rupiah(Number(sale.paid))}</span></p>
           <p className="flex justify-between"><span>Kembalian</span><span>{rupiah(Number(sale.change_amount))}</span></p>
         </div>
