@@ -34,7 +34,7 @@ export default function PosClient({ products, storeId, userId }: {
   const [paymentConfirmed, setPaymentConfirmed] = useState(false);
   const requestRef = useRef<{ signature: string; id: string } | null>(null);
   const draftCreatedAtRef = useRef<number | null>(null);
-  const restoredRef = useRef(false);
+  const [draftReady, setDraftReady] = useState(false);
   const draftKey = `kasira:pos-draft:${storeId}:${userId}`;
   const [msg, setMsg] = useState<Msg>(null);
   const [pending, start] = useTransition();
@@ -42,13 +42,12 @@ export default function PosClient({ products, storeId, userId }: {
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
 
   useEffect(() => {
-    if (restoredRef.current) return;
-    restoredRef.current = true;
+    if (draftReady) return;
     try {
       const raw = localStorage.getItem(draftKey);
       if (!raw) return;
       const draft = JSON.parse(raw) as PosDraft;
-      if (!draft.createdAt || Date.now() - draft.createdAt > draftLifetimeMs) {
+      if (typeof draft.createdAt !== "number" || !Number.isFinite(draft.createdAt) || Date.now() - draft.createdAt > draftLifetimeMs) {
         localStorage.removeItem(draftKey);
         setMsg({ type: "err", text: "Transaksi sementara sudah melewati batas 15 menit dan dihapus." });
         return;
@@ -76,11 +75,13 @@ export default function PosClient({ products, storeId, userId }: {
       setMsg({ type: "ok", text: "Transaksi sementara dipulihkan. Periksa kembali barang dan stok sebelum membayar." });
     } catch {
       localStorage.removeItem(draftKey);
+    } finally {
+      setDraftReady(true);
     }
-  }, [draftKey, byId]);
+  }, [draftKey, byId, draftReady]);
 
   useEffect(() => {
-    if (!restoredRef.current) return;
+    if (!draftReady) return;
     if (Object.keys(cart).length === 0) {
       localStorage.removeItem(draftKey);
       draftCreatedAtRef.current = null;
@@ -99,7 +100,7 @@ export default function PosClient({ products, storeId, userId }: {
     } catch {
       setMsg({ type: "err", text: "Transaksi tetap berjalan, tetapi penyimpanan sementara di perangkat tidak tersedia." });
     }
-  }, [cart, paid, method, draftKey]);
+  }, [draftReady, cart, paid, method, draftKey]);
 
   const lines = Object.entries(cart)
     .map(([id, qty]) => ({ product: byId.get(id)!, qty }))
