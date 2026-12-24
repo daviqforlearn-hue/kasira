@@ -138,6 +138,32 @@ export async function restock(formData: FormData) {
   revalidatePath("/stok");
 }
 
+export async function recordReceiptPrint(saleId: string): Promise<{ error?: string; isCopy?: boolean }> {
+  const me = await getCurrentRole();
+  if (!me || me.role === "pelanggan") return { error: "Akun ini tidak memiliki akses ke struk toko." };
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(saleId)) {
+    return { error: "Nomor transaksi tidak valid." };
+  }
+
+  const supabase = createClient();
+  const { data: sale, error: readError } = await supabase
+    .from("sales")
+    .select("id")
+    .eq("id", saleId)
+    .maybeSingle();
+  if (readError || !sale) return { error: "Transaksi tidak ditemukan atau akses ditolak." };
+
+  try {
+    const { data, error } = await adminClient().rpc("record_receipt_print", {
+      p_sale_id: saleId,
+    });
+    if (error) return { error: "Status cetak struk belum dapat dicatat. Coba lagi." };
+    return { isCopy: Number(data) > 1 };
+  } catch {
+    return { error: "Konfigurasi layanan cetak belum lengkap." };
+  }
+}
+
 export async function openShift(formData: FormData): Promise<ShiftActionResult> {
   const me = await getCurrentRole();
   if (!me || me.role === "pelanggan") return { error: "Akun ini tidak memiliki akses shift toko." };
