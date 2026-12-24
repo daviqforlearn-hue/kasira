@@ -1,10 +1,33 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentRole } from "@/lib/auth-role";
 
 export type AuthResult = { error?: string; info?: string };
+
+function authCallbackUrl(next: string): string | undefined {
+  const origin = headers().get("origin") ?? process.env.NEXT_PUBLIC_SITE_URL;
+  if (!origin) return undefined;
+  const url = new URL("/auth/callback", origin);
+  url.searchParams.set("next", next);
+  return url.toString();
+}
+
+export async function forgotPassword(formData: FormData): Promise<AuthResult> {
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  if (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+    return { error: "Masukkan alamat email yang valid." };
+  }
+  const redirectTo = authCallbackUrl("/atur-sandi");
+  if (!redirectTo) return { error: "Konfigurasi alamat aplikasi belum lengkap." };
+
+  const supabase = createClient();
+  await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+  // Pesan sengaja sama, baik email ditemukan maupun tidak, untuk mencegah enumerasi akun.
+  return { info: "Jika email terdaftar, tautan pemulihan akan dikirim. Periksa kotak masuk dan folder spam." };
+}
 
 export async function signupAccount(formData: FormData): Promise<AuthResult> {
   const accountType = String(formData.get("account_type") ?? "");
@@ -24,10 +47,12 @@ export async function signupAccount(formData: FormData): Promise<AuthResult> {
   }
 
   const supabase = createClient();
+  const emailRedirectTo = authCallbackUrl(accountType === "pelanggan" ? "/pelanggan" : "/kasir");
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
     options: {
+      ...(emailRedirectTo ? { emailRedirectTo } : {}),
       data: {
         account_type: accountType,
         ...(accountType === "pemilik" ? { nama_toko: storeName } : {}),
