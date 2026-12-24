@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { checkout } from "@/app/actions";
 import { rupiah } from "@/lib/format";
@@ -16,6 +16,8 @@ export default function PosClient({ products }: { products: Product[] }) {
   const [cart, setCart] = useState<Record<string, number>>({});
   const [paid, setPaid] = useState("");
   const [method, setMethod] = useState("tunai");
+  const [paymentConfirmed, setPaymentConfirmed] = useState(false);
+  const requestRef = useRef<{ signature: string; id: string } | null>(null);
   const [msg, setMsg] = useState<Msg>(null);
   const [pending, start] = useTransition();
 
@@ -27,7 +29,7 @@ export default function PosClient({ products }: { products: Product[] }) {
 
   const total = lines.reduce((sum, l) => sum + l.product.price * l.qty, 0);
   const paidNum = Number(paid) || 0;
-  const change = paidNum - total;
+  const change = method === "tunai" ? paidNum - total : 0;
 
   const filtered = products.filter((p) =>
     `${p.name} ${p.sku}`.toLowerCase().includes(query.trim().toLowerCase())
@@ -76,23 +78,42 @@ export default function PosClient({ products }: { products: Product[] }) {
 
   function pay() {
     if (lines.length === 0) return;
-    if (paidNum < total) {
+    if (method === "tunai" && paidNum < total) {
       setMsg({ type: "err", text: "Nominal bayar masih kurang" });
       return;
     }
+    if (method !== "tunai" && !paymentConfirmed) {
+      setMsg({ type: "err", text: "Konfirmasi bahwa pembayaran non-tunai sudah masuk." });
+      return;
+    }
+
+    const paidAmount = method === "tunai" ? paidNum : total;
+    const payloadSignature = JSON.stringify({
+      items: lines.map((l) => ({ product_id: l.product.id, qty: l.qty })),
+      paid: paidAmount,
+      method,
+    });
+    if (!requestRef.current || requestRef.current.signature !== payloadSignature) {
+      requestRef.current = { signature: payloadSignature, id: crypto.randomUUID() };
+    }
+    const requestId = requestRef.current.id;
+
     start(async () => {
       const res = await checkout(
         lines.map((l) => ({ product_id: l.product.id, qty: l.qty })),
-        paidNum,
-        method
+        paidAmount,
+        method,
+        requestId
       );
       if ("error" in res) {
         setMsg({ type: "err", text: res.error });
         return;
       }
+      requestRef.current = null;
       setMsg({ type: "ok", text: `Transaksi berhasil. Kembalian ${rupiah(change)}` });
       setCart({});
       setPaid("");
+      setPaymentConfirmed(false);
       router.refresh();
     });
   }
@@ -158,7 +179,7 @@ export default function PosClient({ products }: { products: Product[] }) {
 
           <div className="pt-3">
             <label className="mb-1 block text-ink/70">Metode</label>
-            <select value={method} onChange={(e) => setMethod(e.target.value)} className="w-full rounded-lg border border-forest/15 bg-white px-3 py-2">
+            <select value={method} onChange={(e) => { setMethod(e.target.value); setPaymentConfirmed(false); }} className="w-full rounded-lg border border-forest/15 bg-white px-3 py-2">
               <option value="tunai">Tunai</option>
               <option value="transfer">Transfer</option>
               <option value="qris">QRIS</option>
@@ -166,24 +187,39 @@ export default function PosClient({ products }: { products: Product[] }) {
             </select>
           </div>
 
-          <label className="block pt-2">
-            <span className="mb-1 block text-ink/70">Dibayar</span>
-            <input
-              type="number"
-              inputMode="numeric"
-              value={paid}
-              onChange={(e) => setPaid(e.target.value)}
-              className="w-full rounded-lg border border-forest/15 px-3 py-2 outline-none focus:border-forest"
-            />
-          </label>
-
-          <div className="flex flex-wrap gap-2 pt-1">
-            {quick.map((q) => (
-              <button key={q} onClick={() => setPaid(String(q))} className="rounded-full bg-sage px-3 py-1 text-xs text-forest">
-                {rupiah(q)}
-              </button>
-            ))}
-          </div>
+          {method === "tunai" ? (
+            <>
+              <label className="block pt-2">
+                <span className="mb-1 block text-ink/70">Dibayar</span>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  inputMode="decimal"
+                  value={paid}
+                  onChange={(e) => setPaid(e.target.value)}
+                  className="w-full rounded-lg border border-forest/15 px-3 py-2 outline-none focus:border-forest"
+                />
+              </label>
+              <div className="flex flex-wrap gap-2 pt-1">
+                {quick.map((q) => (
+                  <button key={q} onClick={() => setPaid(String(q))} className="rounded-full bg-sage px-3 py-1 text-xs text-forest">
+                    {rupiah(q)}
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : (
+            <label className="flex items-start gap-2 pt-3 text-xs leading-5 text-ink/70">
+              <input
+                type="checkbox"
+                checked={paymentConfirmed}
+                onChange={(e) => setPaymentConfirmed(e.target.checked)}
+                className="mt-1"
+              />
+              Saya sudah memeriksa bukti dan memastikan pembayaran {method.toUpperCase()} masuk.
+            </label>
+          )}
 
           <div className="flex justify-between pt-2 text-ink/70">
             <span>Kembalian</span>
@@ -197,7 +233,7 @@ export default function PosClient({ products }: { products: Product[] }) {
 
         <button
           onClick={pay}
-          disabled={pending || lines.length === 0}
+          disabled={pending || lines.length === 0 || (method !== "tunai" && !paymentConfirmed)}
           className="mt-5 w-full rounded-full bg-forest py-3 font-medium text-white disabled:opacity-50"
         >
           {pending ? "Menyimpan..." : "Bayar"}
