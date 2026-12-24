@@ -7,14 +7,15 @@ type NavLink = { href: string; label: string };
 
 export default function AppNav({ links }: { links: NavLink[] }) {
   const pathname = usePathname();
+  const matching = links
+    .filter((link) => pathname === link.href || (link.href !== "/kasir" && pathname.startsWith(`${link.href}/`)))
+    .sort((a, b) => b.href.length - a.href.length);
+  const activeHref = matching[0]?.href;
 
   return (
-    <nav aria-label="Navigasi utama" className="flex min-w-0 gap-1 overflow-x-auto text-sm">
+    <nav aria-label="Navigasi utama" className="flex min-w-0 max-w-full gap-1 overflow-x-auto pb-1 text-sm md:flex-wrap md:overflow-visible md:pb-0">
       {links.map((link) => {
-        const active =
-          pathname === link.href ||
-          (link.href !== "/kasir" && pathname.startsWith(`${link.href}/`));
-
+        const active = activeHref === link.href;
         return (
           <Link
             key={link.href}
