@@ -48,9 +48,10 @@ export default async function ProdukPage() {
                 <td className="px-4 py-3">{rupiah(Number(p.price))}</td>
                 <td className={`px-4 py-3 ${p.stock <= 5 ? "font-semibold text-red-700" : ""}`}>{p.stock}</td>
                 <td className="px-4 py-3">
-                  <form action={restock} className="flex gap-2">
+                  <form action={restock} className="flex min-w-[290px] gap-2">
                     <input type="hidden" name="id" value={p.id} />
-                    <input name="qty" type="number" min="1" required className="w-20 rounded-lg border border-forest/15 px-2 py-1" />
+                    <input name="qty" type="number" min="1" max="1000000" step="1" required placeholder="Jumlah" className="w-20 rounded-lg border border-forest/15 px-2 py-1" />
+                    <input name="note" type="text" maxLength={250} placeholder="Alasan" className="min-w-0 flex-1 rounded-lg border border-forest/15 px-2 py-1" />
                     <button className="rounded-full border border-forest px-3 text-forest">Tambah</button>
                   </form>
                 </td>
