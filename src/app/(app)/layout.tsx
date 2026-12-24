@@ -12,6 +12,7 @@ const links = [
   { href: "/stok", label: "Stok", managerOnly: true },
   { href: "/stok/opname", label: "Stok opname", managerOnly: true },
   { href: "/laporan", label: "Laporan", managerOnly: true },
+  { href: "/promosi", label: "Event & diskon", managerOnly: true },
   { href: "/riwayat", label: "Riwayat", managerOnly: false },
   { href: "/pengaturan/pengguna", label: "Pengguna", managerOnly: true },
   { href: "/pengaturan/pelanggan", label: "Pelanggan", managerOnly: true },
