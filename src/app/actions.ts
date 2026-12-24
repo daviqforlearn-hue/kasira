@@ -1242,3 +1242,19 @@ export async function recordRentalRefund(formData: FormData) {
   await logActivity("pengembalian_dana_rental", { payment_id: paymentId, amount, method });
   revalidatePath("/rental/booking");
 }
+
+
+export async function updateRentalAssetStatus(formData: FormData) {
+  const me = await getCurrentRole();
+  if (!me || !["pemilik", "admin"].includes(me.role)) throw new Error("Hanya pemilik atau admin yang dapat mengubah status aset.");
+  const id = String(formData.get("id") ?? "");
+  const status = String(formData.get("status") ?? "");
+  if (!RENTAL_ID.test(id) || !["available", "maintenance", "inactive"].includes(status)) throw new Error("Data status aset tidak valid.");
+  const supabase = createClient();
+  const { error } = await supabase.from("rental_assets").update({ status }).eq("id", id);
+  if (error?.code === "23514") throw new Error(error.message);
+  if (error) throw new Error(error.message);
+  await logActivity("ubah_status_aset_rental", { aset_id: id, status });
+  revalidatePath("/rental");
+  revalidatePath("/rental/booking");
+}
