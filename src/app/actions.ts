@@ -24,25 +24,28 @@ function adminClient() {
 
 export async function login(formData: FormData): Promise<AuthResult> {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
-  const supabase = createClient();
+  const password = String(formData.get("password") ?? "");
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !password) {
+    return { error: "Masukkan email dan kata sandi yang valid" };
+  }
 
-  const { data: blocked } = await supabase.rpc("login_blocked", { p_email: email });
+  const supabase = createClient();
+  const admin = adminClient();
+  const { data: blocked, error: blockError } = await admin.rpc("login_blocked", { p_email: email });
+  if (blockError) return { error: "Layanan login sedang bermasalah. Coba lagi beberapa saat." };
   if (blocked) return { error: "Terlalu banyak percobaan gagal. Coba lagi dalam 15 menit" };
 
-  const { error } = await supabase.auth.signInWithPassword({
-    email,
-    password: String(formData.get("password") ?? ""),
-  });
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) {
-    await supabase.rpc("login_failed", { p_email: email });
+    await admin.rpc("login_failed", { p_email: email });
     return { error: "Email atau kata sandi salah" };
   }
-  await supabase.rpc("login_succeeded", { p_email: email });
+  await admin.rpc("login_succeeded", { p_email: email });
 
   const me = await getCurrentRole();
   if (!me) {
     await supabase.auth.signOut();
-    return { error: "Akun tidak aktif atau belum terhubung ke toko" };
+    return { error: "Akun berhasil masuk, tetapi belum memiliki toko aktif. Hubungi pemilik toko." };
   }
   await logActivity("login");
   redirect("/kasir");
@@ -70,9 +73,10 @@ export async function logout() {
 }
 
 export async function createProduct(formData: FormData) {
+  const me = await getCurrentRole();
+  if (!me || me.role === "kasir") throw new Error("Tidak punya akses");
   const supabase = createClient();
-  const { data: store } = await supabase.from("stores").select("id").single();
-  if (!store) throw new Error("Toko tidak ditemukan");
+  const store = { id: me.storeId };
 
   const name = String(formData.get("name") ?? "").trim();
   const { error } = await supabase.from("products").insert({
@@ -90,6 +94,8 @@ export async function createProduct(formData: FormData) {
 }
 
 export async function updateProduct(formData: FormData) {
+  const me = await getCurrentRole();
+  if (!me || me.role === "kasir") throw new Error("Tidak punya akses");
   const supabase = createClient();
   const id = String(formData.get("id"));
   const name = String(formData.get("name") ?? "").trim();
@@ -116,6 +122,8 @@ export async function updateProduct(formData: FormData) {
 }
 
 export async function deleteProduct(formData: FormData) {
+  const me = await getCurrentRole();
+  if (!me || me.role === "kasir") throw new Error("Tidak punya akses");
   const supabase = createClient();
   const id = String(formData.get("id"));
   const { data: old } = await supabase.from("products").select("name").eq("id", id).maybeSingle();
@@ -127,6 +135,8 @@ export async function deleteProduct(formData: FormData) {
 }
 
 export async function restock(formData: FormData) {
+  const me = await getCurrentRole();
+  if (!me || me.role === "kasir") throw new Error("Tidak punya akses");
   const supabase = createClient();
   const id = String(formData.get("id"));
   const add = Number(formData.get("qty") ?? 0);
@@ -150,11 +160,19 @@ export async function checkout(
   paid: number,
   method: string
 ): Promise<{ error: string } | { id: string }> {
+  const me = await getCurrentRole();
+  if (!me) return { error: "Sesi berakhir atau akun tidak aktif. Silakan masuk kembali." };
+  if (!Array.isArray(items) || items.length === 0 || items.length > 200) return { error: "Keranjang kosong atau terlalu banyak item." };
+  if (!Number.isFinite(paid) || paid < 0) return { error: "Nominal pembayaran tidak valid." };
+  if (!["tunai", "transfer", "qris", "kartu"].includes(method)) return { error: "Metode pembayaran tidak valid." };
+  if (items.some((item) => !item.product_id || !Number.isInteger(item.qty) || item.qty <= 0)) return { error: "Data barang di keranjang tidak valid." };
+
   const supabase = createClient();
   const { data, error } = await supabase.rpc("create_sale", {
     p_items: items,
     p_paid: paid,
     p_method: method,
+    p_store_id: me.storeId,
   });
   if (error) return { error: error.message };
   await logActivity("penjualan", { struk: String(data).slice(0, 8).toUpperCase(), metode: method, bayar: paid });
@@ -164,6 +182,8 @@ export async function checkout(
 }
 
 export async function updateStore(formData: FormData) {
+  const me = await getCurrentRole();
+  if (!me || me.role === "kasir") throw new Error("Tidak punya akses");
   const supabase = createClient();
   const patch: Record<string, unknown> = {
     name: String(formData.get("name") ?? "").trim(),
@@ -200,6 +220,8 @@ export async function changePassword(formData: FormData): Promise<AuthResult> {
 // pembuatan transaksi di layanan pembayaran, lalu aktifkan paket
 // setelah notifikasi pembayaran (webhook) diterima.
 export async function changePlan(formData: FormData) {
+  const me = await getCurrentRole();
+  if (!me || me.role !== "pemilik") throw new Error("Hanya pemilik yang dapat mengubah paket");
   const plan = String(formData.get("plan") ?? "");
   if (!["gratis", "toko", "multi"].includes(plan)) throw new Error("Paket tidak valid");
   const supabase = createClient();
@@ -314,6 +336,8 @@ export async function resetStaffPassword(formData: FormData) {
 
 // Kasir mengajukan pembatalan; pemilik/admin harus menyetujui
 export async function requestCancel(formData: FormData) {
+  const me = await getCurrentRole();
+  if (!me) throw new Error("Sesi berakhir atau akun tidak aktif");
   const supabase = createClient();
   const id = String(formData.get("id"));
   const alasan = String(formData.get("alasan") ?? "").trim();
