@@ -95,6 +95,9 @@ export async function loginAccount(formData: FormData): Promise<AuthResult> {
   }
 
   const admin = lockoutClient();
+  if (!admin && process.env.NODE_ENV === "production") {
+    return { error: "Konfigurasi keamanan login belum lengkap. Hubungi administrator." };
+  }
   if (admin) {
     const { data: locked, error: lockoutError } = await admin.rpc("login_lockout_check", {
       p_email: email,
