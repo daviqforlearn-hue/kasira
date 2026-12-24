@@ -401,8 +401,29 @@ export async function updateStore(formData: FormData) {
   const address = String(formData.get("address") ?? "").trim();
   if (!name || name.length > 100) throw new Error("Nama toko wajib diisi (maksimal 100 karakter)");
   if (address.length > 250) throw new Error("Alamat maksimal 250 karakter");
+  const taxEnabled = formData.get("tax_enabled") === "1";
+  const taxRateRaw = String(formData.get("tax_rate") ?? "0").trim();
+  const taxRate = Number(taxRateRaw);
+  const roundingIncrement = Number(formData.get("rounding_increment") ?? 1);
+  const roundingMode = String(formData.get("rounding_mode") ?? "nearest");
+  if (!taxRateRaw || !Number.isFinite(taxRate) || taxRate < 0 || taxRate > 100) {
+    throw new Error("Tarif pajak harus 0 sampai 100 persen");
+  }
+  if (![1, 10, 100, 500, 1000].includes(roundingIncrement)) {
+    throw new Error("Kelipatan pembulatan tidak valid");
+  }
+  if (!["nearest", "up", "down"].includes(roundingMode)) {
+    throw new Error("Mode pembulatan tidak valid");
+  }
+
   const supabase = createClient();
-  const patch: Record<string, unknown> = { name, address };
+  const patch: Record<string, unknown> = {
+    name, address,
+    tax_enabled: taxEnabled,
+    tax_rate: taxRate,
+    rounding_increment: roundingIncrement,
+    rounding_mode: roundingMode,
+  };
   if (formData.get("hapus_logo") === "1") patch.logo_url = null;
 
   const logo = formData.get("logo");
