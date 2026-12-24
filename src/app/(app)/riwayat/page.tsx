@@ -4,7 +4,7 @@ import { getCurrentRole } from "@/lib/auth-role";
 import { rupiah } from "@/lib/format";
 import { requestCancel, cancelSale, resolveCancel } from "@/app/actions";
 
-const methodLabel: Record<string, string> = { tunai: "Tunai", transfer: "Transfer", qris: "QRIS" };
+const methodLabel: Record<string, string> = { tunai: "Tunai", transfer: "Transfer", qris: "QRIS", kartu: "Kartu" };
 const statusInfo: Record<string, { text: string; cls: string }> = {
   selesai: { text: "Selesai", cls: "bg-sage text-forest" },
   menunggu_batal: { text: "Menunggu persetujuan batal", cls: "bg-amber-100 text-amber-800" },
@@ -82,7 +82,7 @@ export default async function RiwayatPage() {
               <div className="border-t border-forest/10 px-5 py-3">
                 <form action={isManager ? cancelSale : requestCancel} className="flex flex-wrap gap-2">
                   <input type="hidden" name="id" value={s.id} />
-                  <input name="alasan" required placeholder="Alasan pembatalan / retur" className={`${input} flex-1`} />
+                  <input name="alasan" required placeholder="Alasan pembatalan" className={`${input} flex-1`} />
                   <button className="rounded-full border border-red-700 px-4 py-1.5 text-sm text-red-700">
                     {isManager ? "Batalkan transaksi" : "Ajukan pembatalan"}
                   </button>
