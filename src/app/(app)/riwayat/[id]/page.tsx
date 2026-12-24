@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { rupiah } from "@/lib/format";
 import PrintButton from "@/components/print-button";
 import ReceiptShareButton from "@/components/receipt-share-button";
+import { getCurrentRole } from "@/lib/auth-role";
+import { adminClient } from "@/lib/supabase/admin";
 
 const methodLabel: Record<string, string> = {
   tunai: "Tunai",
@@ -28,12 +30,31 @@ export default async function StrukPage({ params }: { params: { id: string } }) 
       : Promise.resolve({ data: null }),
   ]);
 
+  const me = await getCurrentRole();
+  const admin = adminClient();
+  let sharesQuery = admin
+    .from("sale_receipt_shares")
+    .select("id, expires_at, created_at")
+    .eq("store_id", sale.store_id)
+    .eq("sale_id", sale.id)
+    .is("revoked_at", null)
+    .gt("expires_at", new Date().toISOString());
+  if (me?.role === "kasir") sharesQuery = sharesQuery.eq("created_by", me.userId);
+  const { data: activeShares } = await sharesQuery.order("created_at", { ascending: false });
+
   return (
     <div className="mx-auto max-w-sm space-y-4">
       <div className="receipt-controls flex flex-wrap items-center justify-between gap-3">
         <Link href="/riwayat" className="text-sm text-forest underline underline-offset-4">Kembali ke riwayat</Link>
         <div className="flex flex-wrap items-center gap-2">
-          <ReceiptShareButton saleId={sale.id} />
+          <ReceiptShareButton
+            saleId={sale.id}
+            initialShares={(activeShares ?? []).map((item) => ({
+              shareId: item.id,
+              expiresAt: item.expires_at,
+              createdAt: item.created_at,
+            }))}
+          />
           <PrintButton saleId={sale.id} />
         </div>
       </div>
