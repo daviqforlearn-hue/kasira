@@ -649,3 +649,45 @@ export async function resolveSaleReturn(formData: FormData) {
   revalidatePath("/stok");
   revalidatePath("/laporan");
 }
+
+
+export async function stocktakeProduct(formData: FormData) {
+  const me = await getCurrentRole();
+  if (!me || me.role === "kasir" || me.role === "pelanggan") {
+    throw new Error("Hanya pemilik atau admin yang dapat melakukan stok opname");
+  }
+  const productId = String(formData.get("product_id") ?? "");
+  const rawCount = String(formData.get("counted_stock") ?? "").trim();
+  const counted = Number(rawCount);
+  const note = String(formData.get("note") ?? "").trim() || "Stok opname";
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(productId)) {
+    throw new Error("Produk tidak valid");
+  }
+  if (!rawCount || !Number.isSafeInteger(counted) || counted < 0 || counted > 1000000000) {
+    throw new Error("Stok fisik harus bilangan bulat 0 sampai 1.000.000.000");
+  }
+  if (note.length > 250) throw new Error("Catatan maksimal 250 karakter");
+
+  const supabase = createClient();
+  const { data, error } = await supabase.rpc("stocktake_product", {
+    p_store_id: me.storeId,
+    p_product_id: productId,
+    p_counted: counted,
+    p_note: note,
+  });
+  if (error) throw new Error(error.message);
+  const result = data as { stock_before?: number; stock_after?: number; difference?: number; changed?: boolean };
+  try {
+    await logActivity("stok_opname", {
+      produk_id: productId,
+      stok_sistem: Number(result.stock_before ?? 0),
+      stok_fisik: Number(result.stock_after ?? counted),
+      selisih: Number(result.difference ?? 0),
+      catatan: note,
+    });
+  } catch {}
+  revalidatePath("/stok");
+  revalidatePath("/stok/opname");
+  revalidatePath("/produk");
+  revalidatePath("/kasir");
+}
