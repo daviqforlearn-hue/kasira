@@ -1000,36 +1000,27 @@ export async function createReceiptShare(saleId: string): Promise<ReceiptShareRe
 
   const admin = adminClient();
   const now = new Date();
-  const { count, error: countError } = await admin
-    .from("sale_receipt_shares")
-    .select("id", { count: "exact", head: true })
-    .eq("store_id", me.storeId)
-    .eq("sale_id", saleId)
-    .is("revoked_at", null)
-    .gt("expires_at", now.toISOString());
-  if (countError) return { error: "Tautan struk belum dapat diperiksa. Coba lagi." };
-  if ((count ?? 0) >= 5) return { error: "Maksimal 5 tautan aktif untuk satu struk. Cabut tautan lama terlebih dahulu." };
-
   const token = randomBytes(32).toString("base64url");
   const tokenHash = createHash("sha256").update(token).digest("hex");
   const expiresAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
-  const { data: share, error: insertError } = await admin
-    .from("sale_receipt_shares")
-    .insert({
-      store_id: me.storeId,
-      sale_id: saleId,
-      token_hash: tokenHash,
-      created_by: me.userId,
-      expires_at: expiresAt,
-    })
-    .select("id")
-    .single();
-  if (insertError || !share) return { error: "Tautan struk gagal dibuat. Coba lagi." };
+  const { data: shareId, error: shareError } = await admin.rpc("create_receipt_share_atomic", {
+    p_store_id: me.storeId,
+    p_sale_id: saleId,
+    p_created_by: me.userId,
+    p_token_hash: tokenHash,
+    p_expires_at: expiresAt,
+  });
+  if (shareError?.message?.includes("MAX_ACTIVE_RECEIPT_SHARES")) {
+    return { error: "Maksimal 5 tautan aktif untuk satu struk. Cabut tautan lama terlebih dahulu." };
+  }
+  if (shareError || typeof shareId !== "string") {
+    return { error: "Tautan struk gagal dibuat. Coba lagi." };
+  }
 
   try { await logActivity("buat_tautan_struk", { struk: saleId.slice(0, 8).toUpperCase(), kedaluwarsa: expiresAt }); } catch {}
   revalidatePath("/riwayat");
   return {
-    shareId: share.id,
+    shareId,
     url: new URL(`/r/${token}`, `${protocol}://${host}`).toString(),
     expiresAt,
   };
