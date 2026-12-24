@@ -7,6 +7,7 @@ import { loginAccount, signupAccount, type AuthResult } from "@/app/auth-actions
 
 function LoginForm() {
   const params = useSearchParams();
+  const callbackError = params.get("auth") === "callback_error";
   const [mode, setMode] = useState<"masuk" | "daftar">(
     params.get("mode") === "daftar" ? "daftar" : "masuk"
   );
@@ -48,6 +49,9 @@ function LoginForm() {
           ))}
         </div>
 
+        {callbackError && (
+          <p role="alert" className="mb-4 text-sm text-red-700">Tautan verifikasi atau pemulihan tidak valid atau sudah kedaluwarsa. Minta tautan baru.</p>
+        )}
         <form action={submit} className="space-y-4">
           {mode === "daftar" && (
             <>
