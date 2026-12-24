@@ -452,23 +452,7 @@ export async function changePassword(formData: FormData): Promise<AuthResult> {
   return { info: "Kata sandi berhasil diubah" };
 }
 
-// DEMO: pergantian paket langsung aktif tanpa pembayaran.
-// Saat pembayaran sudah tersambung, ganti isi fungsi ini dengan
-// pembuatan transaksi di layanan pembayaran, lalu aktifkan paket
-// setelah notifikasi pembayaran (webhook) diterima.
-export async function changePlan(formData: FormData) {
-  const me = await getCurrentRole();
-  if (!me || me.role !== "pemilik") throw new Error("Hanya pemilik yang dapat mengubah paket");
-  const plan = String(formData.get("plan") ?? "");
-  if (!["gratis", "toko", "multi"].includes(plan)) throw new Error("Paket tidak valid");
-  // Gunakan storeId dari sesi terverifikasi, bukan ID kosong atau nilai dari form.
-  const supabase = createClient();
-  const { error } = await supabase.from("stores").update({ plan }).eq("id", me.storeId);
-  if (error) throw new Error(error.message);
-  await logActivity("ganti_paket", { paket: plan });
-  revalidatePath("/pengaturan");
-}
-
+// Paid plan activation is intentionally not self-service until a verified billing workflow exists.
 // Hapus akun: menghapus user auth, lalu toko, produk, dan penjualan ikut terhapus (cascade).
 export async function deleteAccount(formData: FormData): Promise<AuthResult> {
   if (String(formData.get("confirm") ?? "") !== "HAPUS") {
