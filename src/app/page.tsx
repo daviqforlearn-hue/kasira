@@ -2,7 +2,7 @@ import Link from "next/link";
 import { rupiah } from "@/lib/format";
 
 const features = [
-  { number: "01", title: "Kasir yang gesit", desc: "Cari barang, scan barcode, atur jumlah, lalu selesaikan pembayaran tanpa langkah yang berbelit." },
+  { number: "01", title: "Kasir yang gesit", desc: "Cari barang, susun keranjang, dan selesaikan pembayaran dengan alur yang ringkas." },
   { number: "02", title: "Stok selalu tercatat", desc: "Setiap penjualan dan penyesuaian stok masuk ke riwayat, jadi angka persediaan lebih mudah ditelusuri." },
   { number: "03", title: "Pembayaran fleksibel", desc: "Catat pembayaran tunai, transfer, dan QRIS. Kembalian tunai dihitung otomatis." },
   { number: "04", title: "Laporan yang terbaca", desc: "Pantau omzet, produk terlaris, aktivitas kasir, dan posisi kas dari satu tempat." },
@@ -11,7 +11,7 @@ const features = [
 ];
 
 const plans: { name: string; price: number; desc: string; items: string[]; cta: string; href?: string; highlight?: boolean; available?: boolean }[] = [
-  { name: "Gratis", price: 0, desc: "Untuk mulai mengelola satu toko.", items: ["1 kasir", "1 cabang", "300 transaksi per bulan"], cta: "Mulai gratis", href: "/daftar" },
+  { name: "Gratis", price: 0, desc: "Untuk mulai mengelola satu usaha.", items: ["1 kasir", "1 cabang", "300 transaksi per bulan"], cta: "Mulai gratis", href: "/daftar" },
   { name: "Toko", price: 149000, desc: "Untuk toko dengan aktivitas harian yang terus berjalan.", items: ["Kasir tanpa batas", "1 cabang", "Fitur operasional toko"], cta: "Ajukan aktivasi", href: "/kontak", highlight: true },
   { name: "Multi-cabang", price: 349000, desc: "Paket untuk beberapa lokasi. Fitur cabang masih dalam pengembangan.", items: ["Rencana hingga 5 cabang", "Pengelolaan stok lintas cabang belum aktif"], cta: "Belum tersedia", available: false },
 ];
@@ -62,13 +62,13 @@ export default function Home() {
         <div className="pointer-events-none absolute -left-48 top-8 h-[460px] w-[460px] rounded-full bg-[#4c7410]/35 blur-3xl" />
         <div className="relative z-[1]">
           <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-2 text-[10px] font-bold uppercase tracking-[.17em] text-[#b9c7a8] sm:text-[11px]">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#b7f000]" /> Sistem operasional toko
+            <span className="h-1.5 w-1.5 rounded-full bg-[#b7f000]" /> Platform operasional usaha
           </div>
           <h1 className="max-w-[660px] text-[clamp(2.8rem,6vw,5.3rem)] font-extrabold leading-[.99] tracking-[-.075em] text-[#f6f7e9]">
-            Urusan toko,<br /><span className="font-medium italic text-[#b7f000]">lebih tertata.</span>
+            Operasional usaha,<br /><span className="font-medium italic text-[#b7f000]">lebih tertata.</span>
           </h1>
           <p className="mt-7 max-w-[490px] text-[15px] leading-7 text-[#c1cbb7] sm:text-[16px]">
-            Dari transaksi di meja kasir sampai laporan akhir hari. Kelola penjualan, stok, dan tim dalam satu alur yang terasa sederhana.
+            Dari penjualan retail, booking rental, sampai layanan jasa. Kelola pelanggan, aset, transaksi, dan tim dalam satu ruang kerja yang bisa berkembang mengikuti jenis usaha.
           </p>
           <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">
             <Link href="/daftar" className="inline-flex items-center justify-center gap-3 rounded-full bg-[#b7f000] px-7 py-4 text-[13px] font-extrabold text-[#172b0d] shadow-[0_12px_28px_rgba(183,240,0,.16)] transition hover:-translate-y-1 hover:bg-[#c9ff25]">Buat akun Kasira <ArrowUpRight /></Link>
@@ -85,7 +85,7 @@ export default function Home() {
           <div className="absolute -bottom-8 -left-8 h-28 w-28 rounded-full bg-[#b7f000]/10" />
           <div className="relative rounded-[28px] border border-white/15 bg-[#142b0d] p-3 shadow-[0_30px_90px_rgba(0,0,0,.42)] sm:rounded-[34px] sm:p-4">
             <div className="flex items-center justify-between border-b border-white/10 px-3 pb-4 pt-2">
-              <div className="flex items-center gap-2.5"><span className="grid h-8 w-8 place-items-center rounded-xl bg-[#b7f000] text-[10px] font-black text-[#172b0d]">K.</span><div><p className="text-[11px] font-extrabold tracking-tight text-[#f0f5e8]">Kasira workspace</p><p className="text-[9px] text-[#9eae8e]">Toko Contoh · Cabang utama</p></div></div>
+              <div className="flex items-center gap-2.5"><span className="grid h-8 w-8 place-items-center rounded-xl bg-[#b7f000] text-[10px] font-black text-[#172b0d]">K.</span><div><p className="text-[11px] font-extrabold tracking-tight text-[#f0f5e8]">Kasira workspace</p><p className="text-[9px] text-[#9eae8e]">Usaha Contoh · Operasional utama</p></div></div>
               <span className="rounded-full bg-[#263f13] px-3 py-1.5 text-[9px] font-bold text-[#c9e89a]">● Ringkasan hari ini</span>
             </div>
             <div className="grid grid-cols-2 gap-2.5 p-2 pt-4 sm:gap-3 sm:p-3">
@@ -99,7 +99,7 @@ export default function Home() {
                 <div className="mt-2 flex justify-between text-[8px] font-medium text-[#9eae8e]"><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span><span>Min</span></div>
               </div>
               <div className="col-span-2 flex items-center justify-between rounded-2xl bg-[#b7f000] px-4 py-4 text-[#172b0d] sm:px-5">
-                <div><p className="text-[10px] font-semibold text-[#31491f]">Satu ruang untuk operasional</p><p className="mt-1 text-[13px] font-bold">Kasir · Stok · Laporan</p></div>
+                <div><p className="text-[10px] font-semibold text-[#31491f]">Satu ruang untuk operasional</p><p className="mt-1 text-[13px] font-bold">Penjualan · Booking · Laporan</p></div>
                 <span className="grid h-9 w-9 place-items-center rounded-full border border-[#172b0d]/20 text-lg">↗</span>
               </div>
             </div>
@@ -116,7 +116,7 @@ export default function Home() {
 
       <section id="fitur" className="mx-auto max-w-[1240px] px-5 py-20 sm:px-8 lg:px-10 lg:py-28">
         <div className="grid gap-8 lg:grid-cols-[.75fr_1.25fr] lg:gap-20">
-          <div><p className="text-[10px] font-extrabold uppercase tracking-[.2em] text-[#4f8d24]">Dibuat untuk ritme toko</p><h2 className="mt-5 max-w-md text-4xl font-extrabold leading-[1.05] tracking-[-.065em] text-[#183b30] sm:text-5xl">Pekerjaan harian, tanpa banyak pindah layar.</h2><p className="mt-5 max-w-sm text-[14px] leading-7 text-[#6d796f]">Kasira menyatukan pekerjaan yang biasanya tersebar: mencatat penjualan, menjaga stok, dan memahami hasil usaha.</p></div>
+          <div><p className="text-[10px] font-extrabold uppercase tracking-[.2em] text-[#4f8d24]">Dirancang untuk berbagai jenis usaha</p><h2 className="mt-5 max-w-md text-4xl font-extrabold leading-[1.05] tracking-[-.065em] text-[#183b30] sm:text-5xl">Pekerjaan harian, tanpa banyak pindah layar.</h2><p className="mt-5 max-w-sm text-[14px] leading-7 text-[#6d796f]">Kasira menyatukan pekerjaan yang biasanya tersebar: mencatat penjualan, menjaga stok, dan memahami hasil usaha.</p></div>
           <div className="grid gap-x-8 sm:grid-cols-2">
             {features.map((f)=><article key={f.number} className="border-t border-[#d9dfd5] py-6"><span className="text-[10px] font-bold tracking-[.15em] text-[#4f8d24]">{f.number}</span><h3 className="mt-4 text-[17px] font-extrabold tracking-[-.035em] text-[#35463b]">{f.title}</h3><p className="mt-2 text-[12px] leading-6 text-[#758077]">{f.desc}</p></article>)}
           </div>
