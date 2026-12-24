@@ -11,7 +11,7 @@ export default async function KasirPage() {
   const supabase = createClient();
   let pendingQuery = supabase
     .from("sales")
-    .select("id, total, created_at, expires_at, cashier_id, sale_items(name, qty, price, subtotal)")
+    .select("id, subtotal, discount_amount, tax_rate, tax_amount, rounding_adjustment, customer_name, member_discount_percent, total, created_at, expires_at, cashier_id, sale_items(name, qty, price, subtotal, discount_amount, line_total)")
     .eq("store_id", me.storeId)
     .eq("status", "menunggu_pembayaran");
   if (me.role === "kasir") pendingQuery = pendingQuery.eq("cashier_id", me.userId);
@@ -87,14 +87,23 @@ export default async function KasirPage() {
                 key={sale.id}
                 sale={{
                   id: sale.id,
+                  subtotal: Number(sale.subtotal),
+                  discount_amount: Number(sale.discount_amount),
+                  tax_rate: Number(sale.tax_rate),
+                  tax_amount: Number(sale.tax_amount),
+                  rounding_adjustment: Number(sale.rounding_adjustment),
+                  customer_name: sale.customer_name,
+                  member_discount_percent: Number(sale.member_discount_percent),
                   total: Number(sale.total),
                   created_at: sale.created_at,
                   expires_at: sale.expires_at ?? sale.created_at,
-                  sale_items: (sale.sale_items ?? []).map((item: { name: string; qty: number; price: number; subtotal: number }) => ({
+                  sale_items: (sale.sale_items ?? []).map((item: { name: string; qty: number; price: number; subtotal: number; discount_amount: number; line_total: number }) => ({
                     name: item.name,
                     qty: Number(item.qty),
                     price: Number(item.price),
                     subtotal: Number(item.subtotal),
+                    discount_amount: Number(item.discount_amount),
+                    line_total: Number(item.line_total),
                   })),
                 }}
               />
