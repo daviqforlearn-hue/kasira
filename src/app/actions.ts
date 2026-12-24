@@ -1085,9 +1085,9 @@ export async function searchProducts(term: string): Promise<ProductSearchResult>
   if (!me || me.role === "pelanggan") return { error: "Akun ini tidak memiliki akses kasir." };
   const normalized = String(term ?? "")
     .normalize("NFKC")
-    .replace(/[^\\p{L}\\p{N}\\s-]/gu, " ")
+    .replace(/[^\p{L}\p{N}\s-]/gu, " ")
     .trim()
-    .replace(/\\s+/g, " ")
+    .replace(/\s+/g, " ")
     .slice(0, 64);
   if (normalized.length < 2) return { products: [] };
 
