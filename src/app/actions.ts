@@ -281,9 +281,12 @@ export async function addStaff(formData: FormData): Promise<AuthResult> {
   const admin = adminClient();
   let userId: string;
   if (undang) {
-    const origin = headers().get("origin") ?? process.env.NEXT_PUBLIC_SITE_URL ?? "";
+    const origin = headers().get("origin") ?? process.env.NEXT_PUBLIC_SITE_URL;
+    if (!origin) return { error: "Alamat aplikasi belum dikonfigurasi." };
+    const callbackUrl = new URL("/auth/callback", origin);
+    callbackUrl.searchParams.set("next", "/atur-sandi");
     const { data, error } = await admin.auth.admin.inviteUserByEmail(email, {
-      redirectTo: `${origin}/atur-sandi`,
+      redirectTo: callbackUrl.toString(),
       data: { staff: true },
     });
     if (error || !data.user) return { error: error?.message ?? "Gagal mengirim undangan" };
