@@ -1,6 +1,6 @@
 import { requireManager } from "@/lib/auth-role";
 import { createClient } from "@/lib/supabase/server";
-import { createRentalBooking, updateRentalBookingStatus, recordRentalPayment } from "@/app/actions";
+import { createRentalBooking, updateRentalBookingStatus, recordRentalPayment, recordRentalRefund } from "@/app/actions";
 import Link from "next/link";
 
 const input = "w-full rounded-xl border border-forest/15 bg-white px-3 py-2.5 text-sm outline-none focus:border-forest";
@@ -14,7 +14,7 @@ export default async function RentalBookingPage() {
   const [{ data: store }, { data: assets }, { data: bookings }] = await Promise.all([
     supabase.from("stores").select("business_type").eq("id", me.storeId).single(),
     supabase.from("rental_assets").select("id,asset_code,name").eq("store_id", me.storeId).eq("status","available").order("name"),
-    supabase.from("rental_bookings").select("id,booking_code,asset_id,customer_name,customer_phone,starts_at,ends_at,status,rental_total,deposit_snapshot,notes,rental_payments(amount,status,method,reference)").eq("store_id", me.storeId).order("starts_at", { ascending: false }).limit(100),
+    supabase.from("rental_bookings").select("id,booking_code,asset_id,customer_name,customer_phone,starts_at,ends_at,status,rental_total,deposit_snapshot,notes,rental_payments(id,amount,status,method,reference,rental_refunds(amount))").eq("store_id", me.storeId).order("starts_at", { ascending: false }).limit(100),
   ]);
   if (store?.business_type !== "rental") return <section className="rounded-3xl border border-forest/10 bg-white p-7"><h1 className="text-2xl font-semibold">Mode rental belum aktif</h1><Link href="/pengaturan" className="mt-4 inline-flex text-sm font-semibold text-forest underline">Aktifkan di Pengaturan</Link></section>;
   const available = assets ?? [];
@@ -44,6 +44,11 @@ export default async function RentalBookingPage() {
           {booking.status==="ongoing" ? <form action={updateRentalBookingStatus}><input type="hidden" name="id" value={booking.id}/><input type="hidden" name="status" value="completed"/><button className="rounded-full bg-forest px-4 py-2 text-xs font-semibold text-white">Selesaikan sewa</button></form> : null}
           {["pending","confirmed"].includes(booking.status) ? <form action={updateRentalBookingStatus}><input type="hidden" name="id" value={booking.id}/><input type="hidden" name="status" value="cancelled"/><button className="rounded-full border border-red-200 px-4 py-2 text-xs font-semibold text-red-700">Batalkan</button></form> : null}
         </div>
+        {payments.length ? <div className="mt-4 border-t border-forest/10 pt-4"><p className="mb-2 text-xs font-semibold text-ink/60">Riwayat pembayaran</p><div className="space-y-2">{payments.map((payment) => {
+          const refunded = Array.isArray(payment.rental_refunds) ? payment.rental_refunds.reduce((sum, refund) => sum + Number(refund.amount), 0) : 0;
+          const refundable = Math.max(0, Number(payment.amount) - refunded);
+          return <div key={payment.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-sand/40 px-3 py-2 text-xs"><span>{money(Number(payment.amount))} · {payment.method.toUpperCase()} · Dikembalikan {money(refunded)}</span>{refundable > 0 && payment.status === "confirmed" ? <form action={recordRentalRefund} className="flex flex-wrap items-center gap-2"><input type="hidden" name="payment_id" value={payment.id}/><input name="amount" type="number" min="1" max={Math.floor(refundable)} defaultValue={Math.floor(refundable)} required aria-label="Nominal pengembalian" className="w-28 rounded-lg border border-forest/15 bg-white px-2 py-1.5"/><select name="method" className="rounded-lg border border-forest/15 bg-white px-2 py-1.5"><option value="cash">Tunai</option><option value="transfer">Transfer</option><option value="other">Lainnya</option></select><input name="reason" maxLength={250} placeholder="Alasan (opsional)" className="w-36 rounded-lg border border-forest/15 bg-white px-2 py-1.5"/><button className="rounded-full border border-forest px-3 py-1.5 font-semibold text-forest">Catat refund</button></form> : <span className="text-ink/50">Tidak ada sisa refund</span>}</div>;
+        })}</div></div> : null}
         {due>0 && !["cancelled","completed"].includes(booking.status) ? <form action={recordRentalPayment} className="mt-4 grid gap-2 rounded-xl bg-sand/40 p-3 sm:grid-cols-[1fr_150px_130px_auto]"><input type="hidden" name="booking_id" value={booking.id}/><label className="text-xs">Nominal pembayaran<input name="amount" type="number" min="1" max={Math.floor(due)} required className={input + " mt-1"}/></label><label className="text-xs">Metode<select name="method" className={input + " mt-1"}><option value="cash">Tunai</option><option value="transfer">Transfer</option><option value="qris">QRIS manual</option><option value="card">Kartu</option><option value="other">Lainnya</option></select></label><label className="text-xs">Referensi<input name="reference" maxLength={120} className={input + " mt-1"}/></label><button className="self-end rounded-full border border-forest px-4 py-2.5 text-xs font-semibold text-forest">Catat pembayaran</button></form> : null}
       </article>;
     }) : <div className="rounded-2xl border border-dashed border-forest/20 bg-white p-10 text-center text-sm text-ink/50">Belum ada booking.</div>}</section>
