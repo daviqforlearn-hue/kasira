@@ -4,14 +4,16 @@ import Link from "next/link";
 import { useState } from "react";
 import type { FormEvent } from "react";
 
-const supportEmail = process.env.NEXT_PUBLIC_SUPPORT_EMAIL ?? "";
+const supportEmail = "daviq9229@gmail.com";
+const supportPhone = "081533465250";
+const whatsappLink = "https://wa.me/628153365250";
 
 export default function ContactPage() {
   const [sent, setSent] = useState(false);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!supportEmail) return;
+
     const data = new FormData(event.currentTarget);
     const name = String(data.get("name") ?? "").trim();
     const email = String(data.get("email") ?? "").trim();
@@ -32,14 +34,14 @@ export default function ContactPage() {
     <section className="mx-auto grid max-w-6xl gap-12 px-5 py-14 sm:px-8 sm:py-20 md:grid-cols-[.8fr_1.2fr]">
       <div><p className="text-[10px] font-extrabold uppercase tracking-[.2em] text-[#4f8d24]">Sampaikan kebutuhan</p><h2 className="mt-4 text-3xl font-extrabold tracking-[-.055em] text-[#183b30]">Biar kami memahami konteks toko Anda.</h2><p className="mt-5 text-sm leading-7 text-[#6d796f]">Pilih jenis usaha dan jelaskan pertanyaan secara singkat. Jangan kirim kata sandi atau informasi pembayaran sensitif melalui formulir ini.</p><div className="mt-8 border-t border-[#ded5c7] pt-5"><p className="text-xs font-bold uppercase tracking-wider text-[#4f8d24]">Butuh melihat produk?</p><Link href="/demo" className="mt-3 inline-flex text-sm font-bold text-[#183b30] underline decoration-[#b7f000] decoration-2 underline-offset-4">Jelajahi demo Kasira ↗</Link></div></div>
       <div className="rounded-[26px] border border-[#e0d6c6] bg-[#fffaf1] p-6 shadow-[0_18px_50px_rgba(20,45,35,.06)] sm:p-8">
-        {!supportEmail ? <div role="status" className="rounded-2xl border border-[#e5d8c4] bg-[#f5ead8] p-5"><h2 className="font-bold text-[#183b30]">Kanal kontak belum dikonfigurasi</h2><p className="mt-2 text-sm leading-6 text-[#6d796f]">Formulir akan aktif setelah alamat email resmi dukungan Kasira ditambahkan ke pengaturan deployment. Kami tidak menampilkan alamat contoh agar pesan tidak terkirim ke pihak yang salah.</p></div> : <form onSubmit={submit} className="space-y-5">
+        <div className="mb-6 grid gap-3 sm:grid-cols-2"><a href={"mailto:" + supportEmail} className="rounded-xl border border-[#ded5c7] bg-white p-4 text-sm font-semibold text-[#183b30] hover:border-[#4f8d24]"><span className="block text-[10px] uppercase tracking-wider text-[#7b877b]">Email</span>{supportEmail}</a><a href={whatsappLink} target="_blank" rel="noreferrer" className="rounded-xl border border-[#ded5c7] bg-white p-4 text-sm font-semibold text-[#183b30] hover:border-[#4f8d24]"><span className="block text-[10px] uppercase tracking-wider text-[#7b877b]">WhatsApp</span>{supportPhone}</a></div><form onSubmit={submit} className="space-y-5">
           <label className="block text-sm font-semibold text-[#33483a]">Nama<input name="name" required maxLength={100} className="mt-2 w-full rounded-xl border border-[#ded5c7] bg-white px-4 py-3 font-normal outline-none focus:border-[#4f8d24]" /></label>
           <label className="block text-sm font-semibold text-[#33483a]">Email<input name="email" type="email" required maxLength={160} className="mt-2 w-full rounded-xl border border-[#ded5c7] bg-white px-4 py-3 font-normal outline-none focus:border-[#4f8d24]" /></label>
           <label className="block text-sm font-semibold text-[#33483a]">Jenis toko<select name="store_type" required className="mt-2 w-full rounded-xl border border-[#ded5c7] bg-white px-4 py-3 font-normal outline-none focus:border-[#4f8d24]"><option value="">Pilih jenis toko</option><option>Warung / kelontong</option><option>Fashion / aksesori</option><option>Elektronik</option><option>Apotek / toko obat</option><option>Lainnya</option></select></label>
           <label className="block text-sm font-semibold text-[#33483a]">Pertanyaan atau kebutuhan<textarea name="message" required minLength={10} maxLength={2000} rows={5} className="mt-2 w-full resize-y rounded-xl border border-[#ded5c7] bg-white px-4 py-3 font-normal outline-none focus:border-[#4f8d24]" /></label>
           <button type="submit" className="w-full rounded-full bg-[#0b4f3f] px-6 py-3.5 text-sm font-extrabold text-white transition hover:bg-[#073e32]">Buka email untuk mengirim</button>
           {sent && <p role="status" className="text-xs leading-5 text-[#4f6b45]">Aplikasi email dibuka. Periksa kembali pesan lalu tekan Kirim di aplikasi email Anda.</p>}
-        </form>}
+        </form>
       </div>
     </section>
     <footer className="bg-[#142d23] px-5 py-8 text-xs text-white/60 sm:px-8"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4"><Link href="/" className="text-lg font-extrabold text-white">kasira<span className="text-[#b7f000]">.</span></Link><div className="flex gap-5"><Link href="/fitur">Fitur</Link><Link href="/harga">Harga</Link><Link href="/kontak">Kontak</Link></div><span>© {new Date().getFullYear()} Kasira</span></div></footer>
