@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useState } from "react";
+import { useState } from "react";
+import type { FormEvent } from "react";
 
 const supportEmail = process.env.NEXT_PUBLIC_SUPPORT_EMAIL ?? "";
 
