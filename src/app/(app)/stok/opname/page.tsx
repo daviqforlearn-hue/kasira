@@ -11,8 +11,6 @@ export default async function StokOpnamePage() {
     .select("id, sku, name, stock")
     .order("name");
 
-  const input = "w-full rounded-lg border border-forest/15 bg-white px-3 py-2 text-sm outline-none focus:border-forest";
-
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
