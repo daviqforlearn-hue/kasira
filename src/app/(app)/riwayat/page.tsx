@@ -6,6 +6,7 @@ import { requestCancel, cancelSale, resolveCancel } from "@/app/actions";
 
 const methodLabel: Record<string, string> = { tunai: "Tunai", transfer: "Transfer", qris: "QRIS", kartu: "Kartu" };
 const statusInfo: Record<string, { text: string; cls: string }> = {
+  menunggu_pembayaran: { text: "Menunggu pembayaran", cls: "bg-amber-100 text-amber-800" },
   selesai: { text: "Selesai", cls: "bg-sage text-forest" },
   menunggu_batal: { text: "Menunggu persetujuan batal", cls: "bg-amber-100 text-amber-800" },
   dibatalkan: { text: "Dibatalkan", cls: "bg-red-100 text-red-700" },
@@ -55,7 +56,11 @@ export default async function RiwayatPage() {
                 <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs ${st.cls}`}>{st.text}</span>
               </div>
               <div className="flex items-center gap-4">
-                <Link href={`/riwayat/${s.id}`} className="text-sm text-forest underline underline-offset-4">Lihat struk</Link>
+                {s.status === "menunggu_pembayaran" ? (
+                  <Link href="/kasir" className="text-sm text-forest underline underline-offset-4">Lanjutkan di kasir</Link>
+                ) : (
+                  <Link href={`/riwayat/${s.id}`} className="text-sm text-forest underline underline-offset-4">Lihat struk</Link>
+                )}
                 <p className={`text-base font-semibold ${s.status === "dibatalkan" ? "line-through text-ink/40" : ""}`}>
                   {rupiah(Number(s.total))}
                 </p>
