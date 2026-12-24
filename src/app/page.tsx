@@ -11,9 +11,9 @@ const features = [
 ];
 
 const plans = [
-  { name: "Gratis", price: 0, desc: "Untuk mulai mengelola satu toko.", items: ["1 kasir", "1 cabang", "300 transaksi per bulan"], cta: "Mulai gratis" },
-  { name: "Toko", price: 149000, desc: "Untuk toko dengan aktivitas harian yang terus berjalan.", items: ["Kasir tanpa batas", "1 cabang", "Fitur operasional toko"], cta: "Pilih paket Toko", highlight: true },
-  { name: "Multi-cabang", price: 349000, desc: "Pantau beberapa lokasi dari satu akun.", items: ["Semua fitur paket Toko", "Sampai 5 cabang", "Laporan gabungan antar cabang"], cta: "Pilih paket Multi-cabang" },
+  { name: "Gratis", price: 0, desc: "Untuk mulai mengelola satu toko.", items: ["1 kasir", "1 cabang", "300 transaksi per bulan"], cta: "Mulai gratis", href: "/daftar" },
+  { name: "Toko", price: 149000, desc: "Untuk toko dengan aktivitas harian yang terus berjalan.", items: ["Kasir tanpa batas", "1 cabang", "Fitur operasional toko"], cta: "Ajukan aktivasi", href: "/kontak", highlight: true },
+  { name: "Multi-cabang", price: 349000, desc: "Paket untuk beberapa lokasi. Fitur cabang masih dalam pengembangan.", items: ["Rencana hingga 5 cabang", "Pengelolaan stok lintas cabang belum aktif"], cta: "Belum tersedia", available: false },
 ];
 
 const faqs = [
@@ -138,7 +138,7 @@ export default function Home() {
             <p className="mt-2 min-h-10 text-[11px] leading-5 text-[#7b857c]">{p.desc}</p>
             <p className="mt-6 text-3xl font-extrabold tracking-[-.06em] text-[#183b30]">{p.price===0?"Gratis":rupiah(p.price)}{p.price>0&&<span className="ml-1 text-[10px] font-semibold tracking-normal text-[#879188]">/ bulan</span>}</p>
             <ul className="mt-7 flex-1 space-y-3 border-t border-[#dce1d8] pt-6 text-[11px] font-medium text-[#56645a]">{p.items.map(it=><li key={it} className="flex items-center gap-2.5"><span className="text-[#4f8d24]"><Check /></span>{it}</li>)}</ul>
-            <Link href="/daftar" className={`mt-8 inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-[11px] font-extrabold transition hover:-translate-y-0.5 ${p.highlight?"bg-[#0b4f3f] text-white hover:bg-[#073e32]":"border border-[#cbd4c9] text-[#174b3b] hover:border-[#174b38]"}`}>{p.cta} <ArrowUpRight /></Link>
+            {p.available === false ? <span aria-disabled="true" className="mt-8 inline-flex cursor-not-allowed items-center justify-center rounded-full border border-[#d8d1c4] px-5 py-3 text-[11px] font-bold text-[#8b8a7d]">{p.cta}</span> : <Link href={p.href ?? "/kontak"} className={`mt-8 inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-[11px] font-extrabold transition hover:-translate-y-0.5 ${p.highlight?"bg-[#0b4f3f] text-white hover:bg-[#073e32]":"border border-[#cbd4c9] text-[#174b3b] hover:border-[#174b38]"}`}>{p.cta} <ArrowUpRight /></Link>}
           </article>)}
         </div>
       </section>
