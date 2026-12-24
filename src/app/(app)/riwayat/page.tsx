@@ -48,6 +48,11 @@ export default async function RiwayatPage() {
         type ReturnRow = { id: string; status: string; reason: string; refund_amount: number; refund_method: string; refund_confirmed_at: string | null; created_at: string; sale_return_items?: ReturnLine[] };
         const saleItems = (s.sale_items ?? []) as SaleLine[];
         const returns = (s.sale_returns ?? []) as ReturnRow[];
+        const canReturn = saleItems.some((line) => Number(line.qty) > (returns
+          .filter((r) => r.status === "menunggu" || r.status === "disetujui")
+          .flatMap((r) => r.sale_return_items ?? [])
+          .filter((ri) => ri.sale_item_id === line.id)
+          .reduce((total, ri) => total + Number(ri.quantity), 0)));
         const returnedByLine = new Map<string, number>();
         for (const r of returns) {
           if (r.status === "menunggu" || r.status === "disetujui") {
@@ -177,7 +182,7 @@ export default async function RiwayatPage() {
               </div>
             )}
 
-            {s.status === "selesai" && (
+            {s.status === "selesai" && canReturn && (
               <form action={requestSaleReturn} className="space-y-3 border-t border-forest/10 px-5 py-3">
                 <input type="hidden" name="sale_id" value={s.id} />
                 <div>
