@@ -68,7 +68,7 @@ export default function Home() {
             Operasional usaha,<br /><span className="font-medium italic text-[#b7f000]">lebih tertata.</span>
           </h1>
           <p className="mt-7 max-w-[490px] text-[15px] leading-7 text-[#c1cbb7] sm:text-[16px]">
-            Dari penjualan retail, booking rental, sampai layanan jasa. Kelola pelanggan, aset, transaksi, dan tim dalam satu ruang kerja yang bisa berkembang mengikuti jenis usaha.
+            Kelola penjualan retail atau booking rental dalam satu ruang kerja. Atur produk, aset, pelanggan, transaksi, dan tim sesuai kebutuhan operasional usaha.
           </p>
           <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">
             <Link href="/daftar" className="inline-flex items-center justify-center gap-3 rounded-full bg-[#b7f000] px-7 py-4 text-[13px] font-extrabold text-[#172b0d] shadow-[0_12px_28px_rgba(183,240,0,.16)] transition hover:-translate-y-1 hover:bg-[#c9ff25]">Buat akun Kasira <ArrowUpRight /></Link>
