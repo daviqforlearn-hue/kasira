@@ -4,6 +4,7 @@ import { logout } from "@/app/actions";
 import { getCurrentRole } from "@/lib/auth-role";
 import IdleLogout from "@/components/idle-logout";
 import AppNav from "@/components/app-nav";
+import { createClient } from "@/lib/supabase/server";
 
 const links = [
   { href: "/kasir", label: "Kasir", managerOnly: false },
@@ -23,8 +24,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (!me) redirect("/login");
   if (me.role === "pelanggan") redirect("/pelanggan");
 
+  const supabase = createClient();
+  const { data: store } = await supabase.from("stores").select("business_type").eq("id", me.storeId).maybeSingle();
   const isKasir = me.role === "kasir";
   const visible = links.filter((link) => !(isKasir && link.managerOnly));
+  if (store?.business_type === "rental" && !isKasir) {
+    visible.splice(1, 0, { href: "/rental", label: "Aset rental", managerOnly: true }, { href: "/rental/booking", label: "Booking", managerOnly: true });
+  }
 
   return (
     <div className="min-h-screen">
