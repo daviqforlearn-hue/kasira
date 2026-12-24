@@ -36,9 +36,7 @@ export default async function StokOpnamePage() {
               <th className="px-4 py-3 font-medium">Produk</th>
               <th className="px-4 py-3 font-medium">SKU</th>
               <th className="px-4 py-3 text-right font-medium">Stok sistem</th>
-              <th className="px-4 py-3 font-medium">Stok fisik</th>
-              <th className="px-4 py-3 font-medium">Catatan</th>
-              <th className="px-4 py-3" />
+              <th className="px-4 py-3 font-medium">Stok fisik & catatan</th>
             </tr>
           </thead>
           <tbody>
@@ -55,11 +53,10 @@ export default async function StokOpnamePage() {
                     <button className="rounded-full bg-forest px-3 py-1.5 text-xs font-medium text-white">Simpan</button>
                   </form>
                 </td>
-                <td className="px-4 py-3 text-right text-xs text-ink/50"> </td>
               </tr>
             ))}
             {(!products || products.length === 0) && (
-              <tr><td colSpan={6} className="px-4 py-10 text-center text-ink/50">Belum ada produk.</td></tr>
+              <tr><td colSpan={5} className="px-4 py-10 text-center text-ink/50">Belum ada produk.</td></tr>
             )}
           </tbody>
         </table>
