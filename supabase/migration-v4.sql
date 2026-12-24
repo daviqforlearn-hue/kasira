@@ -176,11 +176,3 @@ drop policy if exists "pemilik toko" on public.stores;
 drop policy if exists "produk milik toko" on public.products;
 drop policy if exists "penjualan milik toko" on public.sales;
 drop policy if exists "item milik toko" on public.sale_items;
-
--- Login attempt hanya dipanggil server dengan service_role.
-revoke all on function public.login_blocked(text) from public, anon, authenticated;
-revoke all on function public.login_failed(text) from public, anon, authenticated;
-revoke all on function public.login_succeeded(text) from public, anon, authenticated;
-grant execute on function public.login_blocked(text) to service_role;
-grant execute on function public.login_failed(text) to service_role;
-grant execute on function public.login_succeeded(text) to service_role;
