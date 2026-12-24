@@ -51,7 +51,7 @@ export default async function RiwayatPage() {
                   {new Date(s.paid_at ?? s.created_at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}
                 </p>
                 <p className="text-xs text-ink/50">
-                  Struk #{s.id.slice(0, 8).toUpperCase()} · {methodLabel[s.method] ?? s.method}
+                  Struk #{s.id.slice(0, 8).toUpperCase()} · {s.status === "menunggu_pembayaran" ? "Metode belum dipilih" : methodLabel[s.method] ?? s.method}
                 </p>
                 <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs ${st.cls}`}>{st.text}</span>
               </div>
