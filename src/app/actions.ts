@@ -281,7 +281,7 @@ export async function addStaff(formData: FormData): Promise<AuthResult> {
   const admin = adminClient();
   let userId: string;
   if (undang) {
-    const origin = headers().get("origin") ?? process.env.NEXT_PUBLIC_SITE_URL;
+    const origin = process.env.NEXT_PUBLIC_SITE_URL ?? headers().get("origin");
     if (!origin) return { error: "Alamat aplikasi belum dikonfigurasi." };
     const callbackUrl = new URL("/auth/callback", origin);
     callbackUrl.searchParams.set("next", "/atur-sandi");
