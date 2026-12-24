@@ -171,7 +171,7 @@ begin
   begin
     perform public.create_sale(
       jsonb_build_array(jsonb_build_object('product_id',v_product_two,'qty',1)),
-      15000,'tunai',v_store,v_request,null
+      15000,'tunai',v_store_two,v_request,null
     );
     raise exception 'Cross-store immediate idempotency should have been rejected';
   exception when others then
