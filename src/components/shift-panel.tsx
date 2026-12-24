@@ -33,7 +33,7 @@ export default function ShiftPanel({ shift }: { shift: Shift | null }) {
     start(async () => {
       const result = await closeShift(formData);
       setMessage(result);
-      if (result.info) router.refresh();
+      if (result.info) { setClosingCash(""); setNote(""); router.refresh(); }
     });
   }
 
