@@ -1067,3 +1067,49 @@ export async function revokeReceiptShare(shareId: string): Promise<{ error?: str
   revalidatePath(`/riwayat/${share.sale_id}`);
   return { success: true };
 }
+
+
+export type ProductSearchItem = {
+  id: string;
+  sku: string;
+  name: string;
+  price: number;
+  stock: number;
+  min_stock: number;
+  category_id: string | null;
+};
+export type ProductSearchResult = { error: string } | { products: ProductSearchItem[] };
+
+export async function searchProducts(term: string): Promise<ProductSearchResult> {
+  const me = await getCurrentRole();
+  if (!me || me.role === "pelanggan") return { error: "Akun ini tidak memiliki akses kasir." };
+  const normalized = String(term ?? "")
+    .normalize("NFKC")
+    .replace(/[^\\p{L}\\p{N}\\s-]/gu, " ")
+    .trim()
+    .replace(/\\s+/g, " ")
+    .slice(0, 64);
+  if (normalized.length < 2) return { products: [] };
+
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("products")
+    .select("id, sku, name, price, stock, min_stock, category_id")
+    .eq("store_id", me.storeId)
+    .eq("active", true)
+    .or(`name.ilike.%${normalized}%,sku.ilike.%${normalized}%`)
+    .order("name")
+    .limit(100);
+  if (error) return { error: "Pencarian produk gagal. Coba lagi." };
+  return {
+    products: (data ?? []).map((product) => ({
+      id: product.id,
+      sku: product.sku,
+      name: product.name,
+      price: Number(product.price),
+      stock: Number(product.stock),
+      min_stock: Number(product.min_stock),
+      category_id: product.category_id,
+    })),
+  };
+}
