@@ -52,8 +52,6 @@ export default async function PengaturanPage() {
                 <select name="business_type" defaultValue={store.business_type ?? "retail"} className={input}>
                   <option value="retail">Toko / Retail</option>
                   <option value="rental">Rental kendaraan, alat, atau properti</option>
-                  <option value="service">Usaha jasa</option>
-                  <option value="general">Usaha umum</option>
                 </select>
               </label>
               <label className="block text-sm">
