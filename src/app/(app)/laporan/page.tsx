@@ -84,6 +84,14 @@ export default async function LaporanPage() {
   const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "0";
   const startToday = new Date(Date.UTC(Number(part("year")), Number(part("month")) - 1, Number(part("day"))) - 7 * 60 * 60 * 1000);
 
+  const { data: shiftRows, error: shiftError } = await supabase
+    .from("cashier_shifts")
+    .select("id, cashier_email, opened_at, closed_at, opening_cash, expected_cash, closing_cash, difference, status")
+    .eq("store_id", me.storeId)
+    .gte("opened_at", startToday.toISOString())
+    .order("opened_at", { ascending: false });
+  if (shiftError) throw new Error("Gagal memuat rekonsiliasi shift.");
+
   const today = all.filter((sale) => sale.paid_at ? new Date(sale.paid_at) >= startToday : false);
   const netSale = (sale: SaleRow) => Number(sale.total) - (refundsBySale.get(sale.id) ?? 0);
   const sumToday = today.reduce((sum, sale) => sum + netSale(sale), 0);
@@ -130,7 +138,34 @@ export default async function LaporanPage() {
       </div>
 
       <div className="rounded-2xl border border-forest/10 bg-white">
-        <div className="border-b border-forest/10 px-5 py-4 font-semibold">Tutup shift: penjualan per kasir hari ini</div>
+        <div className="border-b border-forest/10 px-5 py-4 font-semibold">Rekonsiliasi shift hari ini</div>
+        <div className="divide-y divide-forest/5">
+          {(!shiftRows || shiftRows.length === 0) && <p className="px-5 py-8 text-sm text-ink/50">Belum ada shift yang dibuka hari ini.</p>}
+          {(shiftRows ?? []).map((shift) => (
+            <div key={shift.id} className="space-y-3 px-5 py-4 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="font-medium">{shift.cashier_email}</p>
+                  <p className="text-xs text-ink/50">Dibuka {new Date(shift.opened_at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}</p>
+                </div>
+                <span className={shift.status === "closed" ? "rounded-full bg-sage px-3 py-1 text-xs font-semibold text-forest" : "rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800"}>
+                  {shift.status === "closed" ? "Ditutup" : "Masih berjalan"}
+                </span>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div><p className="text-xs text-ink/50">Modal awal</p><p className="mt-1 font-semibold">{rupiah(Number(shift.opening_cash))}</p></div>
+                <div><p className="text-xs text-ink/50">Kas seharusnya</p><p className="mt-1 font-semibold">{shift.expected_cash == null ? "Belum dihitung" : rupiah(Number(shift.expected_cash))}</p></div>
+                <div><p className="text-xs text-ink/50">Kas aktual</p><p className="mt-1 font-semibold">{shift.closing_cash == null ? "Belum ditutup" : rupiah(Number(shift.closing_cash))}</p></div>
+                <div><p className="text-xs text-ink/50">Selisih</p><p className={shift.difference == null ? "mt-1 font-semibold text-ink/50" : Number(shift.difference) === 0 ? "mt-1 font-semibold text-forest" : "mt-1 font-semibold text-red-700"}>{shift.difference == null ? "—" : rupiah(Number(shift.difference))}</p></div>
+              </div>
+              {shift.closed_at && <p className="text-xs text-ink/50">Ditutup {new Date(shift.closed_at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}</p>}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="rounded-2xl border border-forest/10 bg-white">
+        <div className="border-b border-forest/10 px-5 py-4 font-semibold">Penjualan per kasir hari ini</div>
         <ul className="divide-y divide-forest/5">
           {kasirRows.length === 0 && <li className="px-5 py-8 text-sm text-ink/50">Belum ada penjualan hari ini.</li>}
           {kasirRows.map(([id, value]) => (
