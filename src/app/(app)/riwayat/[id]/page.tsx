@@ -15,7 +15,7 @@ export default async function StrukPage({ params }: { params: { id: string } }) 
   const supabase = createClient();
   const { data: sale } = await supabase
     .from("sales")
-    .select("id, store_id, shift_id, total, paid, change_amount, method, status, created_at, print_count, sale_items(name, qty, price, subtotal)")
+    .select("id, store_id, shift_id, total, paid, change_amount, method, status, created_at, paid_at, print_count, sale_items(name, qty, price, subtotal)")
     .eq("id", params.id)
     .maybeSingle();
   if (!sale || sale.status === "menunggu_pembayaran") notFound();
@@ -42,7 +42,7 @@ export default async function StrukPage({ params }: { params: { id: string } }) 
           <h1 className="text-center text-lg font-bold">{store?.name ?? "Kasira"}</h1>
         </div>
         <p className="mt-2 text-center text-xs text-ink/60">
-          {new Date(sale.created_at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}
+          {new Date(sale.paid_at ?? sale.created_at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}
         </p>
         <p className="text-center text-xs text-ink/60">Struk #{sale.id.slice(0, 8).toUpperCase()}</p>
         <p className="text-center text-xs text-ink/60">Kasir: {shift?.cashier_email || "Kasir toko"}</p>
