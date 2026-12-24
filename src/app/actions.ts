@@ -70,7 +70,7 @@ export async function logout() {
 
 export async function createProduct(formData: FormData) {
   const me = await getCurrentRole();
-  if (!me || me.role === "kasir") throw new Error("Tidak punya akses");
+  if (!me || me.role === "kasir" || me.role === "pelanggan") throw new Error("Tidak punya akses");
   const supabase = createClient();
   const store = { id: me.storeId };
 
@@ -102,7 +102,7 @@ export async function createProduct(formData: FormData) {
 
 export async function updateProduct(formData: FormData) {
   const me = await getCurrentRole();
-  if (!me || me.role === "kasir") throw new Error("Tidak punya akses");
+  if (!me || me.role === "kasir" || me.role === "pelanggan") throw new Error("Tidak punya akses");
   const supabase = createClient();
   const id = String(formData.get("id"));
   const name = String(formData.get("name") ?? "").trim();
@@ -134,7 +134,7 @@ export async function updateProduct(formData: FormData) {
 
 export async function deleteProduct(formData: FormData) {
   const me = await getCurrentRole();
-  if (!me || me.role === "kasir") throw new Error("Tidak punya akses");
+  if (!me || me.role === "kasir" || me.role === "pelanggan") throw new Error("Tidak punya akses");
   const supabase = createClient();
   const id = String(formData.get("id"));
   const { data: old } = await supabase.from("products").select("name").eq("id", id).maybeSingle();
@@ -147,7 +147,7 @@ export async function deleteProduct(formData: FormData) {
 
 export async function restock(formData: FormData) {
   const me = await getCurrentRole();
-  if (!me || me.role === "kasir") throw new Error("Tidak punya akses");
+  if (!me || me.role === "kasir" || me.role === "pelanggan") throw new Error("Tidak punya akses");
 
   const id = String(formData.get("id") ?? "");
   const add = Number(formData.get("qty") ?? 0);
@@ -178,7 +178,7 @@ export async function checkout(
   method: string
 ): Promise<{ error: string } | { id: string }> {
   const me = await getCurrentRole();
-  if (!me) return { error: "Sesi berakhir atau akun tidak aktif. Silakan masuk kembali." };
+  if (!me || me.role === "pelanggan") return { error: "Akun ini tidak memiliki akses kasir." };
   if (!Array.isArray(items) || items.length === 0 || items.length > 200) return { error: "Keranjang kosong atau terlalu banyak item." };
   if (!Number.isFinite(paid) || paid < 0) return { error: "Nominal pembayaran tidak valid." };
   if (!["tunai", "transfer", "qris", "kartu"].includes(method)) return { error: "Metode pembayaran tidak valid." };
@@ -200,7 +200,7 @@ export async function checkout(
 
 export async function updateStore(formData: FormData) {
   const me = await getCurrentRole();
-  if (!me || me.role === "kasir") throw new Error("Tidak punya akses");
+  if (!me || me.role === "kasir" || me.role === "pelanggan") throw new Error("Tidak punya akses");
   const supabase = createClient();
   const patch: Record<string, unknown> = {
     name: String(formData.get("name") ?? "").trim(),
@@ -268,7 +268,7 @@ export async function deleteAccount(formData: FormData): Promise<AuthResult> {
 // Kelola pengguna: pemilik dan admin bisa menambah kasir; hanya pemilik bisa menambah admin.
 export async function addStaff(formData: FormData): Promise<AuthResult> {
   const me = await getCurrentRole();
-  if (!me || me.role === "kasir") return { error: "Tidak punya akses" };
+  if (!me || me.role === "kasir" || me.role === "pelanggan") return { error: "Tidak punya akses" };
 
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
@@ -317,7 +317,7 @@ export async function addStaff(formData: FormData): Promise<AuthResult> {
 
 export async function updateStaff(formData: FormData) {
   const me = await getCurrentRole();
-  if (!me || me.role === "kasir") throw new Error("Tidak punya akses");
+  if (!me || me.role === "kasir" || me.role === "pelanggan") throw new Error("Tidak punya akses");
   const supabase = createClient();
   const id = String(formData.get("id"));
   const role = String(formData.get("role"));
@@ -337,7 +337,7 @@ export async function updateStaff(formData: FormData) {
 
 export async function resetStaffPassword(formData: FormData) {
   const me = await getCurrentRole();
-  if (!me || me.role === "kasir") throw new Error("Tidak punya akses");
+  if (!me || me.role === "kasir" || me.role === "pelanggan") throw new Error("Tidak punya akses");
   const supabase = createClient();
   const id = String(formData.get("id"));
   const password = String(formData.get("password") ?? "");
@@ -355,7 +355,7 @@ export async function resetStaffPassword(formData: FormData) {
 // Kasir mengajukan pembatalan; pemilik/admin harus menyetujui
 export async function requestCancel(formData: FormData) {
   const me = await getCurrentRole();
-  if (!me) throw new Error("Sesi berakhir atau akun tidak aktif");
+  if (!me || me.role === "pelanggan") throw new Error("Akun ini tidak memiliki akses toko");
   const supabase = createClient();
   const id = String(formData.get("id"));
   const alasan = String(formData.get("alasan") ?? "").trim();
@@ -370,7 +370,7 @@ export async function requestCancel(formData: FormData) {
 // Pemilik/admin membatalkan langsung (diajukan lalu disetujui)
 export async function cancelSale(formData: FormData) {
   const me = await getCurrentRole();
-  if (!me || me.role === "kasir") throw new Error("Tidak punya akses");
+  if (!me || me.role === "kasir" || me.role === "pelanggan") throw new Error("Tidak punya akses");
   const supabase = createClient();
   const id = String(formData.get("id"));
   const alasan = String(formData.get("alasan") ?? "").trim();
@@ -387,7 +387,7 @@ export async function cancelSale(formData: FormData) {
 
 export async function resolveCancel(formData: FormData) {
   const me = await getCurrentRole();
-  if (!me || me.role === "kasir") throw new Error("Tidak punya akses");
+  if (!me || me.role === "kasir" || me.role === "pelanggan") throw new Error("Tidak punya akses");
   const supabase = createClient();
   const id = String(formData.get("id"));
   const setuju = formData.get("setuju") === "1";
