@@ -40,12 +40,14 @@ export async function createProduct(formData: FormData) {
   const price = Number(formData.get("price") ?? 0);
   const cost = Number(formData.get("cost") ?? 0);
   const stock = Number(formData.get("stock") ?? 0);
+  const minStock = Number(formData.get("min_stock") ?? 0);
   if (!name || name.length > 150) throw new Error("Nama produk wajib diisi (maksimal 150 karakter)");
   if (skuInput.length > 64) throw new Error("SKU maksimal 64 karakter");
   if (!Number.isFinite(price) || price < 0 || !Number.isFinite(cost) || cost < 0) {
     throw new Error("Harga jual dan modal harus angka positif atau nol");
   }
   if (!Number.isSafeInteger(stock) || stock < 0) throw new Error("Stok awal harus bilangan bulat nol atau lebih");
+  if (!Number.isSafeInteger(minStock) || minStock < 0 || minStock > 1000000000) throw new Error("Stok minimum harus bilangan bulat 0 sampai 1.000.000.000");
   // SKU kosong dibuat unik agar produk tanpa barcode tidak bentrok dengan produk lain.
   const sku = skuInput || `AUTO-${crypto.randomUUID()}`;
   const { error } = await supabase.from("products").insert({
@@ -55,6 +57,7 @@ export async function createProduct(formData: FormData) {
     price,
     cost,
     stock,
+    min_stock: minStock,
   });
   if (error) throw new Error(error.message);
   await logActivity("tambah_produk", { barang: name });
@@ -70,6 +73,7 @@ export async function updateProduct(formData: FormData) {
   const name = String(formData.get("name") ?? "").trim();
   const price = Number(formData.get("price") ?? 0);
   const cost = Number(formData.get("cost") ?? 0);
+  const minStock = Number(formData.get("min_stock") ?? 0);
   const skuInput = String(formData.get("sku") ?? "").trim();
   const sku = skuInput || `AUTO-${crypto.randomUUID()}`;
   if (!name || name.length > 150) throw new Error("Nama produk wajib diisi (maksimal 150 karakter)");
@@ -77,6 +81,7 @@ export async function updateProduct(formData: FormData) {
     throw new Error("Harga jual dan modal harus angka positif atau nol");
   }
   if (sku.length > 64) throw new Error("SKU maksimal 64 karakter");
+  if (!Number.isSafeInteger(minStock) || minStock < 0 || minStock > 1000000000) throw new Error("Stok minimum harus bilangan bulat 0 sampai 1.000.000.000");
 
   const { data: old } = await supabase.from("products").select("name, price").eq("id", id).maybeSingle();
   const { error } = await supabase
@@ -86,6 +91,7 @@ export async function updateProduct(formData: FormData) {
       name,
       price,
       cost,
+      min_stock: minStock,
     })
     .eq("id", id);
   if (error) throw new Error(error.message);
