@@ -17,7 +17,7 @@ export default async function LaporanPage() {
 
   const { data: items } = await supabase
     .from("sale_items")
-    .select("id, name, qty, subtotal, sales!inner(paid_at, status)")
+    .select("id, name, qty, line_total, sales!inner(paid_at, status)")
     .gte("sales.paid_at", since.toISOString())
     .eq("sales.status", "selesai");
 
@@ -55,7 +55,7 @@ export default async function LaporanPage() {
     const cur = topMap.get(it.name) ?? { qty: 0, omzet: 0 };
     const returned = returnedByLine.get(it.id) ?? { qty: 0, subtotal: 0 };
     cur.qty += Math.max(0, Number(it.qty) - returned.qty);
-    cur.omzet += Math.max(0, Number(it.subtotal) - returned.subtotal);
+    cur.omzet += Math.max(0, Number(it.line_total) - returned.subtotal);
     topMap.set(it.name, cur);
   }
   const top = [...topMap.entries()].sort((a, b) => b[1].omzet - a[1].omzet).slice(0, 10);
