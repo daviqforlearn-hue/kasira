@@ -46,17 +46,14 @@ export default async function StrukPage({ params }: { params: { id: string } }) 
     <div className="mx-auto max-w-sm space-y-4">
       <div className="receipt-controls flex flex-wrap items-center justify-between gap-3">
         <Link href="/riwayat" className="text-sm text-forest underline underline-offset-4">Kembali ke riwayat</Link>
-        <div className="flex flex-wrap items-center gap-2">
-          <ReceiptShareButton
-            saleId={sale.id}
-            initialShares={(activeShares ?? []).map((item) => ({
-              shareId: item.id,
-              expiresAt: item.expires_at,
-              createdAt: item.created_at,
-            }))}
-          />
-          <PrintButton saleId={sale.id} />
-        </div>
+        <ReceiptShareButton
+          saleId={sale.id}
+          initialShares={(activeShares ?? []).map((item) => ({
+            shareId: item.id,
+            expiresAt: item.expires_at,
+            createdAt: item.created_at,
+          }))}
+        />
       </div>
 
       <article className="receipt-paper mx-auto w-full rounded-2xl border border-forest/10 bg-white p-6 font-mono text-sm">
