@@ -42,9 +42,15 @@ export default function PosClient({ products, storeId, userId }: {
   const [pending, start] = useTransition();
 
   const byId = useMemo(
-    () => new Map([...Object.values(draftProducts), ...products].map((p) => [p.id, p])),
+    () => new Map<string, Product>(
+      [...Object.values(draftProducts), ...products].map((p) => [p.id, p] as const)
+    ),
     [products, draftProducts]
   );
+
+  function removeDraft() {
+    try { removeDraft(); } catch {}
+  }
 
   useEffect(() => {
     if (draftReady) return;
@@ -103,7 +109,7 @@ export default function PosClient({ products, storeId, userId }: {
       if (Object.keys(draftProducts).length > 0) setDraftProducts({});
       return;
     }
-    if (!draftCreatedAtRef.current) draftCreatedAtRef.current = Date.now();
+    draftCreatedAtRef.current = Date.now();
     const productSnapshots: Record<string, Product> = {};
     for (const id of Object.keys(cart)) {
       const product = byId.get(id);
