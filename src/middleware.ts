@@ -39,12 +39,6 @@ export async function middleware(request: NextRequest) {
   }
 
   if (path === "/login" && user) {
-    if (user.app_metadata?.account_type === "pelanggan") {
-      const url = request.nextUrl.clone();
-      url.pathname = "/pelanggan";
-      return NextResponse.redirect(url);
-    }
-
     // Resolve store access from database as well, so existing owners and
     // staff accounts continue to work even if their JWT predates metadata changes.
     const { data: owned } = await supabase
@@ -64,6 +58,12 @@ export async function middleware(request: NextRequest) {
     if (owned || member) {
       const url = request.nextUrl.clone();
       url.pathname = "/kasir";
+      return NextResponse.redirect(url);
+    }
+
+    if (user.app_metadata?.account_type === "pelanggan") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/pelanggan";
       return NextResponse.redirect(url);
     }
   }
