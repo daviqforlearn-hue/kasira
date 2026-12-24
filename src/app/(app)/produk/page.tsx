@@ -1,0 +1,73 @@
+import { createClient } from "@/lib/supabase/server";
+import { createProduct, deleteProduct, restock } from "@/app/actions";
+import { rupiah } from "@/lib/format";
+
+export default async function ProdukPage() {
+  const supabase = createClient();
+  const { data: products } = await supabase
+    .from("products")
+    .select("id, sku, name, price, cost, stock")
+    .order("name");
+
+  const input = "w-full rounded-lg border border-forest/15 bg-white px-3 py-2 text-sm outline-none focus:border-forest";
+
+  return (
+    <div className="space-y-8">
+      <h1 className="text-2xl font-semibold tracking-tight">Produk</h1>
+
+      <form action={createProduct} className="grid gap-3 rounded-2xl border border-forest/10 bg-white p-5 sm:grid-cols-2 lg:grid-cols-6">
+        <input name="sku" placeholder="Barcode / SKU" className={input} />
+        <input name="name" required placeholder="Nama barang" className={`${input} lg:col-span-2`} />
+        <input name="price" type="number" min="0" required placeholder="Harga jual" className={input} />
+        <input name="cost" type="number" min="0" placeholder="Harga modal" className={input} />
+        <input name="stock" type="number" min="0" placeholder="Stok awal" className={input} />
+        <button className="rounded-full bg-forest py-2 text-sm font-medium text-white sm:col-span-2 lg:col-span-6">
+          Tambah produk
+        </button>
+      </form>
+
+      <div className="overflow-x-auto rounded-2xl border border-forest/10 bg-white">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-forest/10 text-ink/60">
+            <tr>
+              <th className="px-4 py-3 font-medium">Barang</th>
+              <th className="px-4 py-3 font-medium">Barcode</th>
+              <th className="px-4 py-3 font-medium">Harga</th>
+              <th className="px-4 py-3 font-medium">Stok</th>
+              <th className="px-4 py-3 font-medium">Tambah stok</th>
+              <th className="px-4 py-3" />
+            </tr>
+          </thead>
+          <tbody>
+            {(products ?? []).map((p) => (
+              <tr key={p.id} className="border-b border-forest/5 last:border-0">
+                <td className="px-4 py-3 font-medium">{p.name}</td>
+                <td className="px-4 py-3 text-ink/60">{p.sku || "-"}</td>
+                <td className="px-4 py-3">{rupiah(Number(p.price))}</td>
+                <td className={`px-4 py-3 ${p.stock <= 5 ? "font-semibold text-red-700" : ""}`}>{p.stock}</td>
+                <td className="px-4 py-3">
+                  <form action={restock} className="flex gap-2">
+                    <input type="hidden" name="id" value={p.id} />
+                    <input name="qty" type="number" min="1" required className="w-20 rounded-lg border border-forest/15 px-2 py-1" />
+                    <button className="rounded-full border border-forest px-3 text-forest">Tambah</button>
+                  </form>
+                </td>
+                <td className="px-4 py-3 text-right">
+                  <form action={deleteProduct}>
+                    <input type="hidden" name="id" value={p.id} />
+                    <button className="text-ink/50 hover:text-red-700">Hapus</button>
+                  </form>
+                </td>
+              </tr>
+            ))}
+            {(!products || products.length === 0) && (
+              <tr>
+                <td colSpan={6} className="px-4 py-10 text-center text-ink/50">Belum ada produk.</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
