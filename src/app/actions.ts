@@ -1,10 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { createHash, randomBytes } from "node:crypto";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
-import { createClient as createAdminClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
+import { adminClient } from "@/lib/supabase/admin";
 import { getCurrentRole } from "@/lib/auth-role";
 import { logActivity } from "@/lib/log";
 
@@ -13,15 +14,6 @@ export type AuthResult = { error?: string; info?: string };
 export type ShiftActionResult = { error?: string; info?: string; needsNote?: boolean; expectedCash?: number; difference?: number };
 
 const LOGO_MAX_BYTES = 150 * 1024;
-
-// Hanya dipakai di server. SUPABASE_SERVICE_ROLE_KEY jangan pernah diekspos ke browser.
-function adminClient() {
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!key) throw new Error("SUPABASE_SERVICE_ROLE_KEY belum diisi di server");
-  return createAdminClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, key, {
-    auth: { persistSession: false },
-  });
-}
 
 export async function logout() {
   const supabase = createClient();
@@ -959,4 +951,115 @@ export async function updateCustomer(formData: FormData) {
   try { await logActivity("ubah_pelanggan", { pelanggan_id: id, aktif: active }); } catch {}
   revalidatePath("/pengaturan/pelanggan");
   revalidatePath("/kasir");
+}
+
+
+export type ReceiptShareResult =
+  | { error: string }
+  | { shareId: string; url: string; expiresAt: string };
+
+export async function createReceiptShare(saleId: string): Promise<ReceiptShareResult> {
+  const me = await getCurrentRole();
+  if (!me || me.role === "pelanggan") return { error: "Akun ini tidak dapat membagikan struk." };
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(saleId)) {
+    return { error: "Nomor transaksi tidak valid." };
+  }
+
+  const supabase = createClient();
+  const { data: sale, error: saleError } = await supabase
+    .from("sales")
+    .select("id, store_id, cashier_id, status")
+    .eq("id", saleId)
+    .eq("store_id", me.storeId)
+    .maybeSingle();
+  if (saleError || !sale || sale.status === "menunggu_pembayaran") {
+    return { error: "Struk tidak ditemukan atau belum dibayar." };
+  }
+  if (me.role === "kasir" && sale.cashier_id !== me.userId) {
+    return { error: "Kasir hanya dapat membagikan struk transaksi sendiri." };
+  }
+
+  const requestHeaders = headers();
+  const host = (requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host") ?? "").split(",")[0].trim();
+  const protocol = (requestHeaders.get("x-forwarded-proto") ?? "https").split(",")[0].trim();
+  if (!host || !["http", "https"].includes(protocol)) {
+    return { error: "Alamat aplikasi tidak dapat ditentukan." };
+  }
+  const originHeader = requestHeaders.get("origin");
+  if (originHeader) {
+    try {
+      if (new URL(originHeader).host !== host) return { error: "Asal permintaan tidak valid." };
+    } catch {
+      return { error: "Asal permintaan tidak valid." };
+    }
+  }
+
+  const admin = adminClient();
+  const now = new Date();
+  const { count, error: countError } = await admin
+    .from("sale_receipt_shares")
+    .select("id", { count: "exact", head: true })
+    .eq("store_id", me.storeId)
+    .eq("sale_id", saleId)
+    .is("revoked_at", null)
+    .gt("expires_at", now.toISOString());
+  if (countError) return { error: "Tautan struk belum dapat diperiksa. Coba lagi." };
+  if ((count ?? 0) >= 5) return { error: "Maksimal 5 tautan aktif untuk satu struk. Cabut tautan lama terlebih dahulu." };
+
+  const token = randomBytes(32).toString("base64url");
+  const tokenHash = createHash("sha256").update(token).digest("hex");
+  const expiresAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
+  const { data: share, error: insertError } = await admin
+    .from("sale_receipt_shares")
+    .insert({
+      store_id: me.storeId,
+      sale_id: saleId,
+      token_hash: tokenHash,
+      created_by: me.userId,
+      expires_at: expiresAt,
+    })
+    .select("id")
+    .single();
+  if (insertError || !share) return { error: "Tautan struk gagal dibuat. Coba lagi." };
+
+  try { await logActivity("buat_tautan_struk", { struk: saleId.slice(0, 8).toUpperCase(), kedaluwarsa: expiresAt }); } catch {}
+  revalidatePath("/riwayat");
+  return {
+    shareId: share.id,
+    url: new URL(`/r/${token}`, `${protocol}://${host}`).toString(),
+    expiresAt,
+  };
+}
+
+export async function revokeReceiptShare(shareId: string): Promise<{ error?: string; success?: boolean }> {
+  const me = await getCurrentRole();
+  if (!me || me.role === "pelanggan") return { error: "Akun ini tidak dapat mencabut tautan struk." };
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(shareId)) {
+    return { error: "Tautan struk tidak valid." };
+  }
+
+  const admin = adminClient();
+  const { data: share, error: readError } = await admin
+    .from("sale_receipt_shares")
+    .select("id, sale_id, store_id, created_by, revoked_at")
+    .eq("id", shareId)
+    .eq("store_id", me.storeId)
+    .maybeSingle();
+  if (readError || !share) return { error: "Tautan struk tidak ditemukan." };
+  if (me.role === "kasir" && share.created_by !== me.userId) {
+    return { error: "Kasir hanya dapat mencabut tautan yang dibuat sendiri." };
+  }
+  if (share.revoked_at) return { success: true };
+
+  const { error } = await admin
+    .from("sale_receipt_shares")
+    .update({ revoked_at: new Date().toISOString() })
+    .eq("id", shareId)
+    .eq("store_id", me.storeId)
+    .is("revoked_at", null);
+  if (error) return { error: "Tautan struk gagal dicabut. Coba lagi." };
+
+  try { await logActivity("cabut_tautan_struk", { struk: share.sale_id.slice(0, 8).toUpperCase() }); } catch {}
+  revalidatePath(`/riwayat/${share.sale_id}`);
+  return { success: true };
 }
