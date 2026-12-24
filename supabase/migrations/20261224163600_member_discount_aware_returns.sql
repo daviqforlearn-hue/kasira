@@ -147,8 +147,7 @@ begin
   update public.sale_returns set refund_amount=v_total where id=v_return_id;
   return v_return_id;
 end;
-$function$
-
+$function$;
 
 revoke all on function public.request_sale_return(uuid,jsonb,text) from public, anon, authenticated;
 grant execute on function public.request_sale_return(uuid,jsonb,text) to authenticated;
