@@ -274,7 +274,8 @@ export async function closeShift(formData: FormData): Promise<ShiftActionResult>
 
 export async function createPendingSale(
   items: CheckoutItem[],
-  requestId: string
+  requestId: string,
+  customerId?: string | null
 ): Promise<{ error: string } | { id: string }> {
   const me = await getCurrentRole();
   if (!me || me.role === "pelanggan") return { error: "Akun ini tidak memiliki akses kasir." };
@@ -289,12 +290,16 @@ export async function createPendingSale(
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId)) {
     return { error: "Identitas transaksi tidak valid." };
   }
+  if (customerId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(customerId)) {
+    return { error: "Data pelanggan tidak valid." };
+  }
 
   const supabase = createClient();
   const { data, error } = await supabase.rpc("create_pending_sale", {
     p_items: items,
     p_store_id: me.storeId,
     p_idempotency_key: requestId,
+    p_customer_id: customerId ?? null,
   });
   if (error) return { error: error.message };
   try { await logActivity("transaksi_menunggu_bayar", { struk: String(data).slice(0, 8).toUpperCase() }); } catch {}
@@ -367,7 +372,8 @@ export async function checkout(
   items: CheckoutItem[],
   paid: number,
   method: string,
-  requestId: string
+  requestId: string,
+  customerId?: string | null
 ): Promise<{ error: string } | { id: string }> {
   const me = await getCurrentRole();
   if (!me || me.role === "pelanggan") return { error: "Akun ini tidak memiliki akses kasir." };
@@ -379,6 +385,9 @@ export async function checkout(
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId)) {
     return { error: "Identitas transaksi tidak valid" };
   }
+  if (customerId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(customerId)) {
+    return { error: "Data pelanggan tidak valid." };
+  }
   const supabase = createClient();
   const { data, error } = await supabase.rpc("create_sale", {
     p_items: items,
@@ -386,6 +395,7 @@ export async function checkout(
     p_method: method,
     p_store_id: me.storeId,
     p_idempotency_key: requestId,
+    p_customer_id: customerId ?? null,
   });
   if (error) return { error: error.message };
   await logActivity("penjualan", { struk: String(data).slice(0, 8).toUpperCase(), metode: method, bayar: paid });
