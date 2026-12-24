@@ -2,8 +2,11 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
 export type Role = "pemilik" | "admin" | "kasir" | "pelanggan";
+type StoreRole = { role: "pemilik" | "admin" | "kasir"; userId: string; storeId: string };
+type CustomerRole = { role: "pelanggan"; userId: string; storeId: null };
+export type CurrentRole = StoreRole | CustomerRole;
 
-export async function getCurrentRole(): Promise<{ role: Role; userId: string; storeId: string | null } | null> {
+export async function getCurrentRole(): Promise<CurrentRole | null> {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
