@@ -51,7 +51,6 @@ export default async function SharedReceiptPage({ params }: { params: { token: s
     <main className="min-h-screen bg-sand/40 px-4 py-8">
       <div className="receipt-controls mx-auto mb-4 flex max-w-sm items-center justify-between gap-3">
         <span className="text-xs text-ink/60">Struk digital · Kasira</span>
-        <button type="button" onClick={undefined} className="hidden">Cetak</button>
       </div>
       <article className="receipt-paper mx-auto w-full max-w-sm rounded-2xl border border-forest/10 bg-white p-6 font-mono text-sm">
         <div className="flex flex-col items-center gap-2">
