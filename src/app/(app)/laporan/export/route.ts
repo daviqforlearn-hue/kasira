@@ -17,9 +17,11 @@ export async function GET(req: Request) {
   const since = new Date();
   since.setDate(since.getDate() - days);
   const rows: unknown[][] = [[
-    "struk", "tanggal", "metode", "barang", "qty_awal", "qty_retur",
-    "qty_bersih", "harga", "subtotal_awal", "subtotal_retur",
-    "subtotal_bersih", "total_struk_bersih",
+    "struk", "tanggal", "metode", "pelanggan", "diskon_member_persen",
+    "barang", "qty_awal", "qty_retur", "qty_bersih", "harga",
+    "subtotal_awal", "diskon_barang", "subtotal_bersih_sebelum_pajak",
+    "subtotal_struk", "diskon_member", "tarif_pajak", "nilai_pajak",
+    "penyesuaian_pembulatan", "total_struk", "nilai_retur", "total_struk_bersih",
   ]];
   const pageSize = 300;
   let exportedSales = 0;
@@ -27,7 +29,7 @@ export async function GET(req: Request) {
   for (let offset = 0; ; offset += pageSize) {
     let query = supabase
       .from("sales")
-      .select("id, paid_at, method, total, sale_items(id, name, qty, price, subtotal)")
+      .select("id, paid_at, method, subtotal, discount_amount, tax_rate, tax_amount, rounding_adjustment, customer_name, member_discount_percent, total, sale_items(id, name, qty, price, subtotal, discount_amount, line_total)")
       .eq("store_id", me.storeId)
       .eq("status", "selesai")
       .order("paid_at")
@@ -61,17 +63,20 @@ export async function GET(req: Request) {
     }
 
     for (const sale of sales) {
-      const items = (sale.sale_items ?? []) as { id: string; name: string; qty: number; price: number; subtotal: number }[];
+      const items = (sale.sale_items ?? []) as { id: string; name: string; qty: number; price: number; subtotal: number; discount_amount: number; line_total: number }[];
       const netTotal = Number(sale.total) - (refundsBySale.get(sale.id) ?? 0);
       for (const item of items) {
         const returned = returnedByLine.get(item.id) ?? { qty: 0, subtotal: 0 };
         rows.push([
           sale.id.slice(0, 8).toUpperCase(),
           sale.paid_at ? new Date(sale.paid_at).toLocaleString("id-ID") : "",
-          sale.method, item.name, item.qty, returned.qty,
+          sale.method, sale.customer_name, sale.member_discount_percent,
+          item.name, item.qty, returned.qty,
           Math.max(0, Number(item.qty) - returned.qty), item.price,
-          item.subtotal, returned.subtotal,
-          Math.max(0, Number(item.subtotal) - returned.subtotal), netTotal,
+          item.subtotal, item.discount_amount,
+          Math.max(0, Number(item.line_total) - returned.subtotal),
+          sale.subtotal, sale.discount_amount, sale.tax_rate, sale.tax_amount,
+          sale.rounding_adjustment, sale.total, refundsBySale.get(sale.id) ?? 0, netTotal,
         ]);
       }
     }
