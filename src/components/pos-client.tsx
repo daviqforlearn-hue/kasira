@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { checkout } from "@/app/actions";
 import { rupiah } from "@/lib/format";
@@ -10,7 +10,22 @@ type Msg = { type: "ok" | "err"; text: string } | null;
 
 const quick = [20000, 50000, 100000];
 
-export default function PosClient({ products }: { products: Product[] }) {
+type PosDraft = {
+  createdAt: number;
+  cart: Record<string, number>;
+  paid: string;
+  method: string;
+  request: { signature: string; id: string } | null;
+};
+
+const draftLifetimeMs = 15 * 60 * 1000;
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export default function PosClient({ products, storeId, userId }: {
+  products: Product[];
+  storeId: string;
+  userId: string;
+}) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [cart, setCart] = useState<Record<string, number>>({});
@@ -18,10 +33,73 @@ export default function PosClient({ products }: { products: Product[] }) {
   const [method, setMethod] = useState("tunai");
   const [paymentConfirmed, setPaymentConfirmed] = useState(false);
   const requestRef = useRef<{ signature: string; id: string } | null>(null);
+  const draftCreatedAtRef = useRef<number | null>(null);
+  const restoredRef = useRef(false);
+  const draftKey = `kasira:pos-draft:${storeId}:${userId}`;
   const [msg, setMsg] = useState<Msg>(null);
   const [pending, start] = useTransition();
 
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
+
+  useEffect(() => {
+    if (restoredRef.current) return;
+    restoredRef.current = true;
+    try {
+      const raw = localStorage.getItem(draftKey);
+      if (!raw) return;
+      const draft = JSON.parse(raw) as PosDraft;
+      if (!draft.createdAt || Date.now() - draft.createdAt > draftLifetimeMs) {
+        localStorage.removeItem(draftKey);
+        setMsg({ type: "err", text: "Transaksi sementara sudah melewati batas 15 menit dan dihapus." });
+        return;
+      }
+
+      const restoredCart: Record<string, number> = {};
+      for (const [id, quantity] of Object.entries(draft.cart ?? {})) {
+        const product = byId.get(id);
+        if (!product || !Number.isSafeInteger(quantity) || quantity <= 0) continue;
+        const available = Math.min(quantity, product.stock);
+        if (available > 0) restoredCart[id] = available;
+      }
+      if (Object.keys(restoredCart).length === 0) {
+        localStorage.removeItem(draftKey);
+        return;
+      }
+
+      draftCreatedAtRef.current = draft.createdAt;
+      setCart(restoredCart);
+      setPaid(typeof draft.paid === "string" ? draft.paid : "");
+      setMethod(["tunai", "transfer", "qris", "kartu"].includes(draft.method) ? draft.method : "tunai");
+      if (draft.request && uuidPattern.test(draft.request.id) && typeof draft.request.signature === "string") {
+        requestRef.current = draft.request;
+      }
+      setMsg({ type: "ok", text: "Transaksi sementara dipulihkan. Periksa kembali barang dan stok sebelum membayar." });
+    } catch {
+      localStorage.removeItem(draftKey);
+    }
+  }, [draftKey, byId]);
+
+  useEffect(() => {
+    if (!restoredRef.current) return;
+    if (Object.keys(cart).length === 0) {
+      localStorage.removeItem(draftKey);
+      draftCreatedAtRef.current = null;
+      return;
+    }
+    if (!draftCreatedAtRef.current) draftCreatedAtRef.current = Date.now();
+    const draft: PosDraft = {
+      createdAt: draftCreatedAtRef.current,
+      cart,
+      paid,
+      method,
+      request: requestRef.current,
+    };
+    try {
+      localStorage.setItem(draftKey, JSON.stringify(draft));
+    } catch {
+      setMsg({ type: "err", text: "Transaksi tetap berjalan, tetapi penyimpanan sementara di perangkat tidak tersedia." });
+    }
+  }, [cart, paid, method, draftKey]);
 
   const lines = Object.entries(cart)
     .map(([id, qty]) => ({ product: byId.get(id)!, qty }))
@@ -97,6 +175,16 @@ export default function PosClient({ products }: { products: Product[] }) {
       requestRef.current = { signature: payloadSignature, id: crypto.randomUUID() };
     }
     const requestId = requestRef.current.id;
+    if (!draftCreatedAtRef.current) draftCreatedAtRef.current = Date.now();
+    try {
+      localStorage.setItem(draftKey, JSON.stringify({
+        createdAt: draftCreatedAtRef.current,
+        cart,
+        paid,
+        method,
+        request: requestRef.current,
+      } satisfies PosDraft));
+    } catch {}
 
     start(async () => {
       const res = await checkout(
