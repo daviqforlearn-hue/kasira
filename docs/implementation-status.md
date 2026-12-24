@@ -10,13 +10,13 @@ This tracker follows the 30 requirements in the project SRS. A requirement is no
 | NFR-004 | Backup and restore | Not started | Configure daily backups, 7-day retention and complete a restore drill under four hours. |
 | FR-012 | Cancellation and returns with admin approval | In progress | Staging SQL acceptance passes for approval, stock restoration and cash refund; partial quantity returns and condition-based restocking remain. |
 | FR-008 | Cart and total calculation | In progress | SQL checkout and stock deduction are verified; complete browser cart editing, zero-quantity and over-stock UI tests. |
-| NFR-002 | Password, session and connection security | In progress | Supabase manages password hashing and HTTPS; verify 30-minute inactivity expiry and enable leaked-password protection. |
+| NFR-002 | Password, session and connection security | In progress | Added 30-minute idle logout with background-tab expiry checks; verify in browser and enable Supabase leaked-password protection. |
 | FR-006 | Minimum-stock alerts | Not started | Add minimum stock thresholds and low-stock warning list. |
 | NFR-003 | Stock consistency under concurrent sales | In progress | Atomic row locking and rollback are implemented; run the two-cashier last-unit concurrency test. |
 | FR-015 | Camera barcode scanning | Not started | Add camera scanning for phones/tablets and manual fallback. |
 | FR-009 | Cash, card, transfer and QRIS payments | In progress | SQL cash checkout and idempotent retry are verified; non-cash methods still need browser acceptance tests with manual proof confirmation. |
 | FR-005 | Stock-in and stocktaking | In progress | Stock adjustments and movement ledger exist; add a dedicated stocktaking workflow. |
-| FR-001 | Authentication and role permissions | In progress | Owner/customer/staff separation, server-side role checks, RLS and a private 5-failure/15-minute lockout are implemented in Staging; add the service-role environment variable to Production at release and verify Supabase built-in limits. |
+| FR-001 | Authentication and role permissions | In progress | Staging SQL tests verify the private 5-failure/15-minute lockout, successful-login reset, expired-lock reset and tenant access checks; complete browser auth and staff-invite tests. |
 | FR-014 | Important activity logs | In progress | Login, staff, sales, stock, shift and cancellation events are logged; verify coverage and immutability. |
 | FR-004 | Search by barcode or name | In progress | Name/SKU search and keyboard-wedge barcode entry exist; camera scanning remains separate. |
 | FR-002 | Admin manages users | In progress | Add staff, change role, reset password and deactivate are implemented; complete invite/deactivation end-to-end tests. |
@@ -30,7 +30,7 @@ This tracker follows the 30 requirements in the project SRS. A requirement is no
 | FR-025 | Download store data | In progress | Existing exports exist; complete product-list and full sales-history export coverage. |
 | FR-021 | Discounts, member pricing, VAT and rounding | Not started | Add item/order/customer discounts, tax and rounding rules to checkout and receipt. |
 | FR-024 | Variants, serials, warranty and expiry | Not started | Add variant-level stock, unique serial tracking, warranty and expiry alerts. |
-| NFR-005 | Tenant data isolation | In progress | RLS and role visibility tests pass in Staging; complete explicit two-store cross-tenant tests. |
+| NFR-005 | Tenant data isolation | In progress | Staging two-store SQL test passes: tenant A reads only its own rows, cannot read tenant B, direct stock writes are denied and cross-tenant checkout is rejected; complete browser tests. |
 | FR-016 | Public website and contact form | In progress | Public pages exist; complete W01–W04 responsive and contact-form validation tests. |
 | FR-020 | Offline sales and synchronization | Not started | Add durable offline queue, conflict handling and duplicate-safe sync. |
 | FR-019 | Multi-branch and consolidated reports | Not started | Add up to five branches, branch-scoped roles and consolidated/per-branch reporting. |
