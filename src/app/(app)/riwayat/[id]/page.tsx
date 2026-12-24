@@ -18,7 +18,7 @@ export default async function StrukPage({ params }: { params: { id: string } }) 
     .select("id, store_id, shift_id, total, paid, change_amount, method, status, created_at, print_count, sale_items(name, qty, price, subtotal)")
     .eq("id", params.id)
     .maybeSingle();
-  if (!sale) notFound();
+  if (!sale || sale.status === "menunggu_pembayaran") notFound();
 
   const [{ data: store }, { data: shift }] = await Promise.all([
     supabase.from("stores").select("name, logo_url").eq("id", sale.store_id).maybeSingle(),
