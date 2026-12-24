@@ -1106,3 +1106,111 @@ export async function searchProducts(term: string): Promise<ProductSearchResult>
     })),
   };
 }
+
+
+const RENTAL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function createRentalAsset(formData: FormData) {
+  const me = await getCurrentRole();
+  if (!me || !["pemilik", "admin"].includes(me.role)) throw new Error("Hanya pemilik atau admin yang dapat mengelola aset rental.");
+  const name = String(formData.get("name") ?? "").trim();
+  const code = String(formData.get("asset_code") ?? "").trim().toUpperCase();
+  const category = String(formData.get("category") ?? "").trim();
+  const billingUnit = String(formData.get("billing_unit") ?? "daily");
+  const hourlyRate = Number(formData.get("hourly_rate") ?? 0);
+  const dailyRate = Number(formData.get("daily_rate") ?? 0);
+  const deposit = Number(formData.get("deposit_amount") ?? 0);
+  if (!name || name.length > 120) throw new Error("Nama aset wajib diisi (maksimal 120 karakter).");
+  if (!code || code.length > 40) throw new Error("Kode aset wajib diisi (maksimal 40 karakter).");
+  if (!["hourly", "daily"].includes(billingUnit)) throw new Error("Satuan sewa tidak valid.");
+  if (![hourlyRate, dailyRate, deposit].every((n) => Number.isFinite(n) && n >= 0 && n <= 100000000000)) throw new Error("Tarif dan deposit harus berupa angka yang valid.");
+  const supabase = createClient();
+  const { error } = await supabase.from("rental_assets").insert({
+    store_id: me.storeId, asset_code: code, name, category, billing_unit: billingUnit,
+    hourly_rate: hourlyRate, daily_rate: dailyRate, deposit_amount: deposit,
+  });
+  if (error?.code === "23505") throw new Error("Kode aset sudah digunakan.");
+  if (error) throw new Error(error.message);
+  await logActivity("tambah_aset_rental", { kode: code, nama: name });
+  revalidatePath("/rental");
+  revalidatePath("/rental/booking");
+}
+
+export async function createRentalBooking(formData: FormData) {
+  const me = await getCurrentRole();
+  if (!me || !["pemilik", "admin"].includes(me.role)) throw new Error("Hanya pemilik atau admin yang dapat membuat booking.");
+  const assetId = String(formData.get("asset_id") ?? "");
+  const customerName = String(formData.get("customer_name") ?? "").trim();
+  const phone = String(formData.get("customer_phone") ?? "").trim();
+  const email = String(formData.get("customer_email") ?? "").trim();
+  const startRaw = String(formData.get("starts_at") ?? "");
+  const endRaw = String(formData.get("ends_at") ?? "");
+  const notes = String(formData.get("notes") ?? "").trim();
+  if (!RENTAL_ID.test(assetId)) throw new Error("Aset rental tidak valid.");
+  if (!customerName || customerName.length > 120) throw new Error("Nama pelanggan wajib diisi (maksimal 120 karakter).");
+  if (phone.length > 32 || email.length > 160 || notes.length > 1000) throw new Error("Data pelanggan atau catatan terlalu panjang.");
+  const localDateTime = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+  if (!localDateTime.test(startRaw) || !localDateTime.test(endRaw)) throw new Error("Tanggal dan jam booking tidak valid.");
+  const startsAt = new Date(`${startRaw}:00+07:00`);
+  const endsAt = new Date(`${endRaw}:00+07:00`);
+  if (!Number.isFinite(startsAt.getTime()) || !Number.isFinite(endsAt.getTime()) || endsAt <= startsAt) throw new Error("Waktu selesai harus setelah waktu mulai.");
+  if (startsAt.getTime() < Date.now() - 5 * 60 * 1000) throw new Error("Waktu mulai booking tidak boleh di masa lalu.");
+  const supabase = createClient();
+  const { error } = await supabase.from("rental_bookings").insert({
+    store_id: me.storeId, asset_id: assetId, booking_code: "", customer_name: customerName,
+    customer_phone: phone, customer_email: email, starts_at: startsAt.toISOString(),
+    ends_at: endsAt.toISOString(), status: "pending", billing_unit: "daily", notes,
+  });
+  if (error?.code === "23P01") throw new Error("Aset sudah dipesan pada rentang waktu tersebut. Pilih jadwal lain.");
+  if (error) throw new Error(error.message);
+  await logActivity("buat_booking_rental", { aset_id: assetId, pelanggan: customerName });
+  revalidatePath("/rental/booking");
+  revalidatePath("/rental");
+}
+
+export async function updateRentalBookingStatus(formData: FormData) {
+  const me = await getCurrentRole();
+  if (!me || !["pemilik", "admin"].includes(me.role)) throw new Error("Hanya pemilik atau admin yang dapat mengubah status booking.");
+  const id = String(formData.get("id") ?? "");
+  const nextStatus = String(formData.get("status") ?? "");
+  if (!RENTAL_ID.test(id)) throw new Error("Booking tidak valid.");
+  const supabase = createClient();
+  const { data: booking, error: readError } = await supabase.from("rental_bookings").select("status,booking_code").eq("id", id).maybeSingle();
+  if (readError || !booking) throw new Error("Booking tidak ditemukan.");
+  const allowed: Record<string, string[]> = {
+    pending: ["confirmed", "cancelled"],
+    confirmed: ["ongoing", "cancelled"],
+    ongoing: ["completed"],
+    completed: [],
+    cancelled: [],
+  };
+  if (!allowed[booking.status]?.includes(nextStatus)) throw new Error("Perubahan status booking tidak diizinkan.");
+  const { error } = await supabase.from("rental_bookings").update({ status: nextStatus }).eq("id", id).eq("status", booking.status);
+  if (error) throw new Error(error.message);
+  await logActivity("ubah_status_booking_rental", { booking: booking.booking_code, status: nextStatus });
+  revalidatePath("/rental/booking");
+  revalidatePath("/rental");
+}
+
+export async function recordRentalPayment(formData: FormData) {
+  const me = await getCurrentRole();
+  if (!me || !["pemilik", "admin"].includes(me.role)) throw new Error("Hanya pemilik atau admin yang dapat mencatat pembayaran.");
+  const bookingId = String(formData.get("booking_id") ?? "");
+  const amount = Number(formData.get("amount") ?? 0);
+  const method = String(formData.get("method") ?? "cash");
+  const reference = String(formData.get("reference") ?? "").trim();
+  if (!RENTAL_ID.test(bookingId)) throw new Error("Booking tidak valid.");
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 100000000000) throw new Error("Nominal pembayaran tidak valid.");
+  if (!["cash", "transfer", "qris", "card", "other"].includes(method)) throw new Error("Metode pembayaran tidak valid.");
+  if (reference.length > 120) throw new Error("Referensi pembayaran maksimal 120 karakter.");
+  const supabase = createClient();
+  const { data: booking, error: readError } = await supabase.from("rental_bookings").select("id").eq("id", bookingId).maybeSingle();
+  if (readError || !booking) throw new Error("Booking tidak ditemukan.");
+  const { error } = await supabase.from("rental_payments").insert({
+    store_id: me.storeId, booking_id: bookingId, amount, method, reference, status: "confirmed", recorded_by: me.userId,
+  });
+  if (error?.code === "23514") throw new Error("Nominal melebihi sisa tagihan dan deposit.");
+  if (error) throw new Error(error.message);
+  await logActivity("catat_pembayaran_rental", { booking_id: bookingId, amount, method });
+  revalidatePath("/rental/booking");
+}
