@@ -50,6 +50,13 @@ export default function Home() {
           <Link href="/daftar" className="inline-flex items-center gap-2 rounded-full bg-[#b7f000] px-4 py-2.5 text-[12px] font-extrabold text-[#172b0d] shadow-[0_5px_22px_rgba(183,240,0,.18)] transition hover:-translate-y-0.5 hover:bg-[#c9ff25] sm:px-5 sm:text-[13px]">Mulai gratis <ArrowUpRight /></Link>
         </div>
       </header>
+      <nav aria-label="Navigasi ringkas" className="mx-auto flex max-w-[1240px] gap-5 overflow-x-auto px-6 py-3 text-xs font-bold text-[#31533c] md:hidden">
+        <Link href="/fitur" className="whitespace-nowrap">Fitur</Link>
+        <Link href="/harga" className="whitespace-nowrap">Harga</Link>
+        <Link href="/kontak" className="whitespace-nowrap">Kontak</Link>
+        <Link href="/demo" className="whitespace-nowrap">Demo</Link>
+        <Link href="/login" className="whitespace-nowrap">Masuk</Link>
+      </nav>
 
       <section className="relative mx-auto grid max-w-[1240px] items-center gap-14 rounded-[32px] bg-[#102608] px-5 pb-20 pt-12 text-[#f6f7e9] sm:px-8 sm:pt-16 lg:grid-cols-[.92fr_1.08fr] lg:gap-10 lg:px-10 lg:pb-28 lg:pt-20">
         <div className="pointer-events-none absolute -left-48 top-8 h-[460px] w-[460px] rounded-full bg-[#4c7410]/35 blur-3xl" />
