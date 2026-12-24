@@ -170,7 +170,7 @@ a {
 .kasira-demo .border-emerald-200 { border-color: #e5d8c4 !important; }
 .kasira-demo .bg-emerald-100 { background-color: #e7f0e8 !important; }
 .kasira-demo .bg-emerald-50 { background-color: #f1f5ed !important; }
-.kasira-demo .hover\\:bg-emerald-800:hover { background-color: #073e32 !important; }
+.kasira-demo [class~="hover:bg-emerald-800"]:hover { background-color: #073e32 !important; }
 .kasira-demo .bg-amber-100 { background-color: #f5e8cf !important; }
 .kasira-demo .text-amber-800 { color: #89623a !important; }
 .kasira-demo .border-amber-200 { border-color: #ead8b9 !important; }
