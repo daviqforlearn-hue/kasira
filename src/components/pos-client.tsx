@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { checkout, createPendingSale } from "@/app/actions";
 import PendingSaleCard from "@/components/pending-sale-card";
+import BarcodeScanner from "@/components/barcode-scanner";
 import { rupiah } from "@/lib/format";
 
 type Product = { id: string; sku: string; name: string; price: number; stock: number; category_id?: string | null };
@@ -40,6 +41,7 @@ export default function PosClient({ products, categories, storeId, userId, pendi
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
+  const [scannerOpen, setScannerOpen] = useState(false);
   const [cart, setCart] = useState<Record<string, number>>({});
   const [draftProducts, setDraftProducts] = useState<Record<string, Product>>({});
   const [paid, setPaid] = useState("");
@@ -180,6 +182,24 @@ export default function PosClient({ products, categories, storeId, userId, pendi
     });
   }
 
+  const handleBarcodeDetected = useCallback((value: string) => {
+    const normalized = value.trim().toLowerCase();
+    const target = products.find((product) => product.sku.trim().toLowerCase() === normalized);
+    if (!target) {
+      setQuery(value);
+      setMsg({ type: "err", text: `Barcode ${value} belum terdaftar. Periksa SKU produk atau masukkan secara manual.` });
+      return;
+    }
+    const current = cart[target.id] ?? 0;
+    if (current >= target.stock) {
+      setMsg({ type: "err", text: `Stok ${target.name} hanya ${target.stock}.` });
+      return;
+    }
+    setCart((currentCart) => ({ ...currentCart, [target.id]: (currentCart[target.id] ?? 0) + 1 }));
+    setQuery("");
+    setMsg({ type: "ok", text: `${target.name} ditambahkan dari pemindai.` });
+  }, [products, cart]);
+
   function onSearchKey(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key !== "Enter") return;
     e.preventDefault();
@@ -306,7 +326,7 @@ export default function PosClient({ products, categories, storeId, userId, pendi
             </div>
           </div>
         )}
-        <div className="mb-3 grid gap-2 sm:grid-cols-[190px_1fr]">
+        <div className="mb-3 grid gap-2 sm:grid-cols-[190px_1fr_auto]">
           <select
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
@@ -324,7 +344,14 @@ export default function PosClient({ products, categories, storeId, userId, pendi
             className="w-full rounded-xl border border-forest/15 bg-white px-4 py-3 outline-none focus:border-forest"
             autoFocus
           />
+          <button type="button" onClick={() => setScannerOpen(true)} className="rounded-xl border border-forest px-4 py-3 text-sm font-medium text-forest">
+            Scan barcode
+          </button>
         </div>
+
+        {scannerOpen && (
+          <BarcodeScanner onDetected={handleBarcodeDetected} onClose={() => setScannerOpen(false)} />
+        )}
 
         <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map((p) => (
