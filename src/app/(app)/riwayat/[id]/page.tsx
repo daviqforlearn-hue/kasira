@@ -13,15 +13,19 @@ const methodLabel: Record<string, string> = {
 
 export default async function StrukPage({ params }: { params: { id: string } }) {
   const supabase = createClient();
-  const [{ data: sale }, { data: store }] = await Promise.all([
-    supabase
-      .from("sales")
-      .select("id, total, paid, change_amount, method, status, created_at, print_count, sale_items(name, qty, price, subtotal)")
-      .eq("id", params.id)
-      .maybeSingle(),
-    supabase.from("stores").select("name, logo_url").maybeSingle(),
-  ]);
+  const { data: sale } = await supabase
+    .from("sales")
+    .select("id, store_id, shift_id, total, paid, change_amount, method, status, created_at, print_count, sale_items(name, qty, price, subtotal)")
+    .eq("id", params.id)
+    .maybeSingle();
   if (!sale) notFound();
+
+  const [{ data: store }, { data: shift }] = await Promise.all([
+    supabase.from("stores").select("name, logo_url").eq("id", sale.store_id).maybeSingle(),
+    sale.shift_id
+      ? supabase.from("cashier_shifts").select("cashier_email").eq("id", sale.shift_id).eq("store_id", sale.store_id).maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
 
   return (
     <div className="mx-auto max-w-sm space-y-4">
@@ -41,6 +45,7 @@ export default async function StrukPage({ params }: { params: { id: string } }) 
           {new Date(sale.created_at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}
         </p>
         <p className="text-center text-xs text-ink/60">Struk #{sale.id.slice(0, 8).toUpperCase()}</p>
+        <p className="text-center text-xs text-ink/60">Kasir: {shift?.cashier_email || "Kasir toko"}</p>
         <div className="my-3 flex justify-center">
           <PrintButton saleId={sale.id} initialCopy={Number(sale.print_count ?? 0) > 0} />
         </div>
