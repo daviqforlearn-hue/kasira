@@ -197,13 +197,13 @@ export default function DemoPage() {
       return;
     }
     if (promotionEvents.some(p => p.code === code)) { setNotice("Kode promo sudah digunakan."); return; }
-    setPromotionEvents(current => [...current, { id: Date.now(), name, code, percent, active: true }]);
+    setPromotionEvents(current => [...current, { id: Math.max(0, ...current.map(p => p.id)) + 1, name, code, percent, active: true }]);
     setPromotionName(""); setPromotionCode(""); setPromotionPercent("10");
     setNotice("Event diskon dibuat dan langsung aktif pada checkout demo.");
   }
   function resetDemo() {
     setProducts(initialProducts); setSales(initialSales); setOrders([{ id: "ORD-2001", customer: "Nadia", items: [{ productId: 2, name: "Teh Botol 450 ml", qty: 2, price: 6000 }, { productId: 5, name: "Roti Cokelat", qty: 1, price: 7000 }], total: 19000, method: "QRIS", status: "menunggu", time: "09:25" }]);
-    setStaffCart({}); setCustomerCart({}); setCash("50000"); setStaffMethod("Tunai"); setCustomerMethod("QRIS"); setShiftOpen(true); setClosingCash("524500"); setCustomerName("Nadia"); setStockDraft({}); setPromotionEvents([]); setPromoInput(""); setEditingProductId(null); setProductName(""); setProductSku(""); setProductPrice(""); setProductCost(""); setProductStock("0"); setNotice("Seluruh data demo kembali ke kondisi awal."); setRole("owner");
+    setStaffCart({}); setCustomerCart({}); setCash("50000"); setStaffMethod("Tunai"); setCustomerMethod("QRIS"); setShiftOpen(true); setClosingCash("524500"); setCustomerName("Nadia"); setStockDraft({}); setPromotionEvents([]); setPromoInput(""); setEditingProductId(null); setProductName(""); setProductSku(""); setProductCategory("Minuman"); setProductPrice(""); setProductCost(""); setProductStock("0"); setPromotionName(""); setPromotionCode(""); setPromotionPercent("10"); setNotice("Seluruh data demo kembali ke kondisi awal."); setRole("owner");
   }
 
   const roles: { id: Role; label: string; sub: string }[] = [
