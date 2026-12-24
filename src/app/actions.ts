@@ -1309,6 +1309,49 @@ export async function recordRentalRefund(formData: FormData) {
 }
 
 
+export async function createRentalMaintenance(formData: FormData) {
+  const me = await getCurrentRole();
+  if (!me || !["pemilik", "admin"].includes(me.role)) throw new Error("Hanya pemilik atau admin yang dapat mencatat perawatan.");
+  const assetId = String(formData.get("asset_id") ?? "");
+  const title = String(formData.get("title") ?? "").trim();
+  const description = String(formData.get("description") ?? "").trim();
+  const cost = Number(formData.get("cost") ?? 0);
+  if (!RENTAL_ID.test(assetId)) throw new Error("Aset rental tidak valid.");
+  if (!title || title.length > 120 || description.length > 1000) throw new Error("Judul atau catatan perawatan tidak valid.");
+  if (!Number.isFinite(cost) || cost < 0 || cost > 100000000000) throw new Error("Biaya perawatan tidak valid.");
+  const supabase = createClient();
+  const { data: asset, error: assetError } = await supabase.from("rental_assets").select("id").eq("id", assetId).eq("store_id", me.storeId).maybeSingle();
+  if (assetError || !asset) throw new Error("Aset tidak ditemukan pada usaha ini.");
+  const { error } = await supabase.from("rental_maintenance").insert({
+    store_id: me.storeId, asset_id: assetId, title, description, cost, created_by: me.userId,
+  });
+  if (error) throw new Error(error.message);
+  await logActivity("catat_perawatan_rental", { aset_id: assetId, judul: title, biaya: cost });
+  revalidatePath("/rental");
+}
+
+export async function updateRentalMaintenanceStatus(formData: FormData) {
+  const me = await getCurrentRole();
+  if (!me || !["pemilik", "admin"].includes(me.role)) throw new Error("Hanya pemilik atau admin yang dapat mengubah status perawatan.");
+  const id = String(formData.get("id") ?? "");
+  const status = String(formData.get("status") ?? "");
+  if (!RENTAL_ID.test(id) || !["scheduled", "in_progress", "completed", "cancelled"].includes(status)) throw new Error("Data status perawatan tidak valid.");
+  const supabase = createClient();
+  const { data: maintenance, error: readError } = await supabase.from("rental_maintenance").select("id,status,asset_id").eq("id", id).eq("store_id", me.storeId).maybeSingle();
+  if (readError || !maintenance) throw new Error("Catatan perawatan tidak ditemukan.");
+  const allowed: Record<string, string[]> = {
+    scheduled: ["in_progress", "cancelled"],
+    in_progress: ["completed", "cancelled"],
+    completed: [],
+    cancelled: [],
+  };
+  if (!allowed[maintenance.status]?.includes(status)) throw new Error("Perubahan status perawatan tidak diizinkan.");
+  const { error } = await supabase.from("rental_maintenance").update({ status, completed_at: status === "completed" ? new Date().toISOString() : null }).eq("id", id).eq("store_id", me.storeId);
+  if (error) throw new Error(error.message);
+  await logActivity("ubah_status_perawatan_rental", { perawatan_id: id, status });
+  revalidatePath("/rental");
+}
+
 export async function updateRentalAsset(formData: FormData) {
   const me = await getCurrentRole();
   if (!me || !["pemilik", "admin"].includes(me.role)) throw new Error("Hanya pemilik atau admin yang dapat mengelola aset rental.");
