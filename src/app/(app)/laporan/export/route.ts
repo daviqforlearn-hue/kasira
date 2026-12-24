@@ -8,7 +8,7 @@ function csvCell(v: unknown) {
 
 export async function GET(req: Request) {
   const me = await getCurrentRole();
-  if (!me || me.role === "kasir") return new Response("Forbidden", { status: 403 });
+  if (!me || me.role === "kasir" || me.role === "pelanggan") return new Response("Forbidden", { status: 403 });
   const supabase = createClient();
   const days = Math.min(Math.max(Number(new URL(req.url).searchParams.get("days")) || 30, 1), 365);
   const since = new Date();
