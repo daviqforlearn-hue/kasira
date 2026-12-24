@@ -1,0 +1,1 @@
+create index products_category_id_idx on public.products(category_id) where category_id is not null;
