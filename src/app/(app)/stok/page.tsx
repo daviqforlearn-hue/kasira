@@ -16,11 +16,19 @@ const movementLabel: Record<string, string> = {
 export default async function StokPage() {
   await requireManager();
   const supabase = createClient();
-  const { data: movements, error } = await supabase
-    .from("inventory_movements")
-    .select("id, product_name, movement_type, quantity, stock_before, stock_after, note, created_at")
-    .order("created_at", { ascending: false })
-    .limit(100);
+  const [{ data: movements, error }, { data: lowStockProducts, error: lowStockError }] = await Promise.all([
+    supabase
+      .from("inventory_movements")
+      .select("id, product_name, movement_type, quantity, stock_before, stock_after, note, created_at")
+      .order("created_at", { ascending: false })
+      .limit(100),
+    supabase
+      .from("products")
+      .select("id, name, sku, stock, min_stock")
+      .gt("min_stock", 0)
+      .order("stock", { ascending: true }),
+  ]);
+  const lowStock = (lowStockProducts ?? []).filter((product) => Number(product.stock) <= Number(product.min_stock));
 
   return (
     <div className="space-y-6">
@@ -36,6 +44,28 @@ export default async function StokPage() {
           Gagal memuat riwayat stok: {error.message}
         </p>
       )}
+
+      <section className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold text-amber-950">Peringatan stok minimum</h2>
+          <span className="text-xs text-amber-900">{lowStock.length} produk</span>
+        </div>
+        {lowStockError ? (
+          <p className="mt-2 text-sm text-red-700">Gagal memuat peringatan stok: {lowStockError.message}</p>
+        ) : lowStock.length > 0 ? (
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {lowStock.map((product) => (
+              <li key={product.id} className="rounded-lg border border-amber-200 bg-white p-3 text-sm">
+                <p className="font-medium">{product.name}</p>
+                <p className="mt-1 text-xs text-ink/60">{product.sku || "Tanpa SKU"}</p>
+                <p className="mt-2 font-semibold text-red-700 tabular-nums">Stok {product.stock} · Minimum {product.min_stock}</p>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-2 text-sm text-amber-900">Tidak ada produk yang berada di bawah batas stok minimum.</p>
+        )}
+      </section>
 
       <div className="overflow-x-auto rounded-2xl border border-forest/10 bg-white">
         <table className="w-full min-w-[760px] text-left text-sm">
