@@ -63,7 +63,7 @@ export async function signupAccount(formData: FormData): Promise<AuthResult> {
   if (error) return { error: "Pendaftaran gagal. Periksa email atau coba gunakan email lain." };
 
   if (!data.session) {
-    return { info: "Akun berhasil dibuat. Silakan cek email untuk konfirmasi sebelum masuk." };
+    return { info: "Jika email belum terdaftar, tautan konfirmasi akan dikirim. Periksa kotak masuk dan folder spam." };
   }
 
   const me = await getCurrentRole();
