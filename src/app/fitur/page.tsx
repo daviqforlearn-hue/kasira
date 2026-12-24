@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Fitur Kasira",
-  description: "Kenali modul operasional retail, rental, dan usaha jasa di Kasira.",
+  description: "Kenali modul operasional retail dan rental di Kasira.",
 };
 
 const groups = [
@@ -12,7 +12,7 @@ const groups = [
   { no: "03", title: "Shift dan tanggung jawab", intro: "Aktivitas kasir tercatat berdasarkan shift dan hak akses.", items: ["Buka shift dengan modal awal", "Pantau transaksi kasir sesuai akses", "Tutup shift dengan pencatatan kas fisik", "Pisahkan akses pemilik dan staf"] },
   { no: "04", title: "Laporan dan kendali", intro: "Pemilik mendapat gambaran operasional tanpa harus mengumpulkan catatan manual.", items: ["Lihat ringkasan penjualan", "Tinjau transaksi dan aktivitas", "Pantau stok dan pergerakannya", "Ekspor data laporan yang tersedia"] },
   { no: "05", title: "Operasional rental", intro: "Kelola unit dan jadwal sewa dalam alur yang terpisah dari penjualan retail.", items: ["Daftarkan kendaraan, alat, kamar, atau aset sewaan", "Atur tarif per jam atau per hari dan deposit", "Catat booking, konfirmasi, mulai sewa, dan penyelesaian", "Cegah jadwal bentrok dan catat pembayaran"] },
-  { no: "06", title: "Usaha jasa dan integrasi", intro: "Fondasi Kasira disiapkan agar modul usaha dan koneksi eksternal dapat berkembang.", items: ["Jenis usaha dapat dipilih dari pengaturan", "Data operasional terpisah per usaha dengan pembatasan akses", "Koneksi pihak ketiga diaktifkan setelah penyedia dan kredensial resmi dikonfigurasi", "Status dan hasil integrasi harus dapat ditelusuri"] },
+  { no: "06", title: "Integrasi dan pengembangan", intro: "Fondasi integrasi disiapkan agar Kasira dapat dihubungkan dengan layanan eksternal yang dipilih.", items: ["Jenis usaha retail dan rental dapat dipilih dari pengaturan", "Data operasional dipisahkan per usaha dengan pembatasan akses", "Koneksi pihak ketiga memerlukan pemilihan penyedia dan kredensial resmi", "Koneksi hanya akan ditampilkan aktif setelah benar-benar diuji"] },
 ];
 
 export default function FeaturesPage() {
