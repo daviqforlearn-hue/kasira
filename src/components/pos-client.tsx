@@ -62,7 +62,15 @@ export default function PosClient({ products, storeId, userId }: {
       for (const [id, quantity] of Object.entries(draft.cart ?? {})) {
         const currentProduct = byId.get(id);
         const snapshot = draft.products?.[id];
-        const product = currentProduct ?? snapshot;
+        const validSnapshot = snapshot
+          && snapshot.id === id
+          && typeof snapshot.sku === "string"
+          && typeof snapshot.name === "string"
+          && typeof snapshot.price === "number"
+          && Number.isFinite(snapshot.price)
+          && typeof snapshot.stock === "number"
+          && Number.isFinite(snapshot.stock);
+        const product = currentProduct ?? (validSnapshot ? snapshot : undefined);
         if (!product || !Number.isSafeInteger(quantity) || quantity <= 0) continue;
         if (!currentProduct) setDraftProducts((existing) => ({ ...existing, [id]: product }));
         restoredCart[id] = quantity;
