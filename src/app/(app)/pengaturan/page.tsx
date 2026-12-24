@@ -31,7 +31,7 @@ export default async function PengaturanPage() {
 
   const supabase = createClient();
   const [{ data: store }, { data: { user } }] = await Promise.all([
-    supabase.from("stores").select("id, name, address, plan, logo_url, tax_enabled, tax_rate, rounding_increment, rounding_mode").single(),
+    supabase.from("stores").select("id, name, address, plan, business_type, logo_url, tax_enabled, tax_rate, rounding_increment, rounding_mode").single(),
     supabase.auth.getUser(),
   ]);
   const plan = planInfo[store?.plan ?? "gratis"] ?? planInfo.gratis;
@@ -42,12 +42,22 @@ export default async function PengaturanPage() {
 
       {isManager && (
         <section className={card}>
-          <h2 className="font-semibold">Toko</h2>
+          <h2 className="font-semibold">Profil usaha</h2>
+          <p className="text-sm text-ink/60">Pilih jenis usaha untuk menyesuaikan modul operasional Kasira. Data akun dan transaksi tetap berada dalam ruang usaha yang sama.</p>
           {store ? (
             <form action={updateStore} className="space-y-4">
               <input type="hidden" name="id" value={store.id} />
               <label className="block text-sm">
-                <span className="mb-1 block text-ink/70">Nama toko</span>
+                <span className="mb-1 block text-ink/70">Jenis usaha</span>
+                <select name="business_type" defaultValue={store.business_type ?? "retail"} className={input}>
+                  <option value="retail">Toko / Retail</option>
+                  <option value="rental">Rental kendaraan, alat, atau properti</option>
+                  <option value="service">Usaha jasa</option>
+                  <option value="general">Usaha umum</option>
+                </select>
+              </label>
+              <label className="block text-sm">
+                <span className="mb-1 block text-ink/70">Nama usaha</span>
                 <input name="name" defaultValue={store.name} required className={input} />
               </label>
               <label className="block text-sm">
@@ -82,7 +92,7 @@ export default async function PengaturanPage() {
                     <option value="down">Ke bawah</option>
                   </select>
                 </label>
-                <p className="text-xs text-ink/50">Pengaturan tersimpan untuk dipakai pada kalkulasi transaksi berikutnya setelah integrasi kasir selesai.</p>
+                <p className="text-xs text-ink/50">Pengaturan ini berlaku pada transaksi baru. Pastikan tarif dan pajak mengikuti aturan usaha Anda.</p>
               </div>
               <label className="block text-sm">
                 <span className="mb-1 block text-ink/70">Logo toko (PNG atau JPG, maks 150 KB)</span>
