@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { checkout, createPendingSale } from "@/app/actions";
+import { checkout, createPendingSale, searchProducts } from "@/app/actions";
 import PendingSaleCard from "@/components/pending-sale-card";
 import BarcodeScanner from "@/components/barcode-scanner";
 import { rupiah } from "@/lib/format";
@@ -52,6 +52,9 @@ export default function PosClient({ products, categories, customers, pricing, st
 }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
+  const [serverProducts, setServerProducts] = useState<Product[] | null>(null);
+  const [searchError, setSearchError] = useState("");
+  const [searching, setSearching] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [scannerOpen, setScannerOpen] = useState(false);
   const [cart, setCart] = useState<Record<string, number>>({});
@@ -184,9 +187,48 @@ export default function PosClient({ products, categories, customers, pricing, st
   const paidNum = Number(paid) || 0;
   const change = method === "tunai" ? paidNum - total : 0;
 
-  const filtered = products.filter((p) =>
+  useEffect(() => {
+    const term = query.trim();
+    if (term.length < 2) {
+      setServerProducts(null);
+      setSearchError("");
+      setSearching(false);
+      return;
+    }
+
+    let cancelled = false;
+    setSearching(true);
+    setSearchError("");
+    const timer = window.setTimeout(async () => {
+      try {
+        const result = await searchProducts(term);
+        if (cancelled) return;
+        if ("error" in result) {
+          setServerProducts([]);
+          setSearchError(result.error);
+        } else {
+          setServerProducts(result.products);
+        }
+      } catch {
+        if (!cancelled) {
+          setServerProducts([]);
+          setSearchError("Pencarian produk gagal. Periksa koneksi lalu coba lagi.");
+        }
+      } finally {
+        if (!cancelled) setSearching(false);
+      }
+    }, 250);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [query]);
+
+  const sourceProducts = query.trim().length >= 2 ? (serverProducts ?? []) : products;
+  const filtered = sourceProducts.filter((p) =>
     (categoryFilter === "all" || p.category_id === categoryFilter)
-    && `${p.name} ${p.sku}`.toLowerCase().includes(query.trim().toLowerCase())
+    && (query.trim().length >= 2 || (`${p.name} ${p.sku}`).toLowerCase().includes(query.trim().toLowerCase()))
   );
 
   function add(p: Product) {
@@ -390,6 +432,8 @@ export default function PosClient({ products, categories, customers, pricing, st
           <BarcodeScanner onDetected={handleBarcodeDetected} onClose={() => setScannerOpen(false)} />
         )}
 
+        {searching && <p className="mt-3 text-xs text-ink/50" role="status">Mencari produk...</p>}
+        {searchError && <p className="mt-3 text-sm text-red-700" role="alert">{searchError}</p>}
         <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map((p) => (
             <button
@@ -406,7 +450,7 @@ export default function PosClient({ products, categories, customers, pricing, st
           ))}
           {filtered.length === 0 && (
             <p className="col-span-full py-10 text-center text-sm text-ink/50">
-              Belum ada produk yang cocok. Tambahkan di menu Produk.
+              {searchError ? "Hasil pencarian tidak dapat dimuat." : "Belum ada produk yang cocok. Tambahkan di menu Produk."}
             </p>
           )}
         </div>
