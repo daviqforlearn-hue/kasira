@@ -31,7 +31,7 @@ export default async function PengaturanPage() {
 
   const supabase = createClient();
   const [{ data: store }, { data: { user } }] = await Promise.all([
-    supabase.from("stores").select("id, name, address, plan, logo_url").single(),
+    supabase.from("stores").select("id, name, address, plan, logo_url, tax_enabled, tax_rate, rounding_increment, rounding_mode").single(),
     supabase.auth.getUser(),
   ]);
   const plan = planInfo[store?.plan ?? "gratis"] ?? planInfo.gratis;
@@ -54,6 +54,36 @@ export default async function PengaturanPage() {
                 <span className="mb-1 block text-ink/70">Alamat</span>
                 <textarea name="address" defaultValue={store.address} rows={3} className={input} />
               </label>
+              <div className="space-y-3 rounded-xl border border-forest/10 bg-sand/30 p-4">
+                <h3 className="text-sm font-semibold">Pajak dan pembulatan</h3>
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" name="tax_enabled" value="1" defaultChecked={store.tax_enabled} />
+                  Aktifkan pajak pada transaksi
+                </label>
+                <label className="block text-sm">
+                  <span className="mb-1 block text-ink/70">Tarif pajak (%)</span>
+                  <input name="tax_rate" type="number" min="0" max="100" step="0.01" defaultValue={Number(store.tax_rate)} className={input} />
+                </label>
+                <label className="block text-sm">
+                  <span className="mb-1 block text-ink/70">Pembulatan ke kelipatan</span>
+                  <select name="rounding_increment" defaultValue={store.rounding_increment} className={input}>
+                    <option value="1">Rp1</option>
+                    <option value="10">Rp10</option>
+                    <option value="100">Rp100</option>
+                    <option value="500">Rp500</option>
+                    <option value="1000">Rp1.000</option>
+                  </select>
+                </label>
+                <label className="block text-sm">
+                  <span className="mb-1 block text-ink/70">Metode pembulatan</span>
+                  <select name="rounding_mode" defaultValue={store.rounding_mode} className={input}>
+                    <option value="nearest">Terdekat</option>
+                    <option value="up">Ke atas</option>
+                    <option value="down">Ke bawah</option>
+                  </select>
+                </label>
+                <p className="text-xs text-ink/50">Pengaturan tersimpan untuk dipakai pada kalkulasi transaksi berikutnya setelah integrasi kasir selesai.</p>
+              </div>
               <label className="block text-sm">
                 <span className="mb-1 block text-ink/70">Logo toko (PNG atau JPG, maks 150 KB)</span>
                 <input name="logo" type="file" accept="image/png,image/jpeg" className="text-sm" />
