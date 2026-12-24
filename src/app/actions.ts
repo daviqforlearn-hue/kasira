@@ -117,12 +117,31 @@ export async function updateProduct(formData: FormData) {
 export async function deleteProduct(formData: FormData) {
   const me = await getCurrentRole();
   if (!me || me.role === "kasir" || me.role === "pelanggan") throw new Error("Tidak punya akses");
+  const id = String(formData.get("id") ?? "");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+    throw new Error("Produk tidak valid");
+  }
   const supabase = createClient();
-  const id = String(formData.get("id"));
   const { data: old } = await supabase.from("products").select("name").eq("id", id).maybeSingle();
-  const { error } = await supabase.from("products").delete().eq("id", id);
+  const { error } = await supabase.from("products").update({ active: false }).eq("id", id);
   if (error) throw new Error(error.message);
-  await logActivity("hapus_produk", { barang: old?.name ?? id });
+  try { await logActivity("nonaktif_produk", { barang: old?.name ?? id }); } catch {}
+  revalidatePath("/produk");
+  revalidatePath("/kasir");
+}
+
+export async function activateProduct(formData: FormData) {
+  const me = await getCurrentRole();
+  if (!me || me.role === "kasir" || me.role === "pelanggan") throw new Error("Tidak punya akses");
+  const id = String(formData.get("id") ?? "");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+    throw new Error("Produk tidak valid");
+  }
+  const supabase = createClient();
+  const { data: old } = await supabase.from("products").select("name").eq("id", id).maybeSingle();
+  const { error } = await supabase.from("products").update({ active: true }).eq("id", id);
+  if (error) throw new Error(error.message);
+  try { await logActivity("aktifkan_produk", { barang: old?.name ?? id }); } catch {}
   revalidatePath("/produk");
   revalidatePath("/kasir");
 }
