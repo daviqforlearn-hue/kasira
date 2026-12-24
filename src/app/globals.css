@@ -4,10 +4,10 @@
 
 :root {
   color-scheme: light;
-  --kasira-forest: #174b38;
+  --kasira-forest: #0b4f3f;
   --kasira-ink: #202b25;
-  --kasira-paper: #f5f3ec;
-  --kasira-clay: #c47748;
+  --kasira-paper: #fbf3e7;
+  --kasira-clay: #0b6b52;
 }
 
 html {
@@ -37,7 +37,7 @@ h4,
 }
 
 :focus-visible {
-  outline: 3px solid #c47748;
+  outline: 3px solid #0b6b52;
   outline-offset: 3px;
 }
 
@@ -152,29 +152,29 @@ a {
 }
 
 
-/* Kasira palette: warm neutral surfaces, restrained forest accents, clay highlights. */
+/* Kasira reference palette: warm cream, deep green, muted mint and soft beige. */
 .kasira-demo {
-  --kasira-surface: #fbfaf6;
-  --kasira-muted: #efeee8;
-  --kasira-line: #deded5;
-  --kasira-forest: #35443b;
-  --kasira-forest-deep: #29352f;
-  --kasira-clay: #c47748;
+  --kasira-surface: #fffaf1;
+  --kasira-muted: #f5ead8;
+  --kasira-line: #e5d8c4;
+  --kasira-forest: #0b4f3f;
+  --kasira-forest-deep: #073e32;
+  --kasira-accent: #0b6b52;
 }
-.kasira-demo .bg-emerald-900 { background-color: #35443b !important; }
-.kasira-demo .bg-emerald-800 { background-color: #46564a !important; }
-.kasira-demo .text-emerald-900 { color: #35443b !important; }
-.kasira-demo .text-emerald-800 { color: #596a5d !important; }
-.kasira-demo .text-emerald-700 { color: #657466 !important; }
-.kasira-demo .border-emerald-200 { border-color: #deded5 !important; }
-.kasira-demo .bg-emerald-100 { background-color: #edf0e9 !important; }
-.kasira-demo .bg-emerald-50 { background-color: #f5f5ef !important; }
-.kasira-demo .hover\\:bg-emerald-800:hover { background-color: #29352f !important; }
-.kasira-demo .bg-amber-100 { background-color: #f5e9dc !important; }
-.kasira-demo .text-amber-800 { color: #98613f !important; }
-.kasira-demo .border-amber-200 { border-color: #ead8c7 !important; }
-.kasira-demo .bg-amber-50 { background-color: #faf4ed !important; }
-.kasira-demo .text-slate-800 { color: #29312c !important; }
-.kasira-demo .text-slate-500 { color: #737a72 !important; }
-.kasira-demo .border-slate-200 { border-color: #deded5 !important; }
-.kasira-demo .bg-slate-50 { background-color: #f5f4ee !important; }
+.kasira-demo .bg-emerald-900 { background-color: #0b4f3f !important; }
+.kasira-demo .bg-emerald-800 { background-color: #12634f !important; }
+.kasira-demo .text-emerald-900 { color: #0b4f3f !important; }
+.kasira-demo .text-emerald-800 { color: #246b57 !important; }
+.kasira-demo .text-emerald-700 { color: #397d67 !important; }
+.kasira-demo .border-emerald-200 { border-color: #e5d8c4 !important; }
+.kasira-demo .bg-emerald-100 { background-color: #e7f0e8 !important; }
+.kasira-demo .bg-emerald-50 { background-color: #f1f5ed !important; }
+.kasira-demo .hover\\:bg-emerald-800:hover { background-color: #073e32 !important; }
+.kasira-demo .bg-amber-100 { background-color: #f5e8cf !important; }
+.kasira-demo .text-amber-800 { color: #89623a !important; }
+.kasira-demo .border-amber-200 { border-color: #ead8b9 !important; }
+.kasira-demo .bg-amber-50 { background-color: #fbf4e8 !important; }
+.kasira-demo .text-slate-800 { color: #263a31 !important; }
+.kasira-demo .text-slate-500 { color: #737a70 !important; }
+.kasira-demo .border-slate-200 { border-color: #e5d8c4 !important; }
+.kasira-demo .bg-slate-50 { background-color: #f7f0e4 !important; }
