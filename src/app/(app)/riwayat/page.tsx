@@ -23,7 +23,7 @@ export default async function RiwayatPage() {
   const supabase = createClient();
   const { data: sales } = await supabase
     .from("sales")
-    .select("id, total, paid, change_amount, method, status, alasan_batal, created_at, paid_at, sale_items(id, product_id, name, qty, price, subtotal), sale_returns(id, status, reason, refund_amount, refund_method, refund_confirmed_at, created_at, sale_return_items(sale_item_id, product_name, quantity, condition, subtotal))")
+    .select("id, subtotal, discount_amount, tax_rate, tax_amount, rounding_adjustment, customer_name, member_discount_percent, total, paid, change_amount, method, status, alasan_batal, created_at, paid_at, sale_items(id, product_id, name, qty, price, subtotal, discount_amount, line_total), sale_returns(id, status, reason, refund_amount, refund_method, refund_confirmed_at, created_at, sale_return_items(sale_item_id, product_name, quantity, condition, subtotal))")
     .gte("created_at", since.toISOString())
     .order("created_at", { ascending: false })
     .limit(100);
@@ -43,7 +43,7 @@ export default async function RiwayatPage() {
 
       {(sales ?? []).map((s) => {
         const st = statusInfo[s.status] ?? statusInfo.selesai;
-        type SaleLine = { id: string; product_id: string | null; name: string; qty: number; price: number; subtotal: number };
+        type SaleLine = { id: string; product_id: string | null; name: string; qty: number; price: number; subtotal: number; discount_amount: number; line_total: number };
         type ReturnLine = { sale_item_id: string; product_name: string; quantity: number; condition: string; subtotal: number };
         type ReturnRow = { id: string; status: string; reason: string; refund_amount: number; refund_method: string; refund_confirmed_at: string | null; created_at: string; sale_return_items?: ReturnLine[] };
         const saleItems = (s.sale_items ?? []) as SaleLine[];
@@ -70,6 +70,7 @@ export default async function RiwayatPage() {
                 </p>
                 <p className="text-xs text-ink/50">
                   Struk #{s.id.slice(0, 8).toUpperCase()} · {s.status === "menunggu_pembayaran" ? "Metode belum dipilih" : methodLabel[s.method] ?? s.method}
+                  {s.customer_name ? ` · Member: ${s.customer_name} (${Number(s.member_discount_percent)}%)` : ""}
                 </p>
                 <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs ${st.cls}`}>{st.text}</span>
               </div>
@@ -91,15 +92,25 @@ export default async function RiwayatPage() {
                   <span>
                     {it.name} <span className="text-ink/50">× {it.qty}</span>
                   </span>
-                  <span>{rupiah(Number(it.subtotal))}</span>
+                  <span className="text-right">
+                    {Number(it.discount_amount) > 0 && <span className="block text-xs text-ink/50 line-through">{rupiah(Number(it.subtotal))}</span>}
+                    {rupiah(Number(it.line_total))}
+                  </span>
                 </li>
               ))}
             </ul>
 
-            <footer className="flex justify-between border-t border-forest/10 px-5 py-3 text-xs text-ink/60">
-              <span>Dibayar {rupiah(Number(s.paid))}</span>
-              <span>Kembalian {rupiah(Number(s.change_amount))}</span>
-            </footer>
+            <div className="space-y-1 border-t border-forest/10 px-5 py-3 text-xs">
+              <p className="flex justify-between"><span>Subtotal</span><span>{rupiah(Number(s.subtotal))}</span></p>
+              {Number(s.discount_amount) > 0 && <p className="flex justify-between text-forest"><span>Diskon member</span><span>-{rupiah(Number(s.discount_amount))}</span></p>}
+              {Number(s.tax_amount) > 0 && <p className="flex justify-between"><span>Pajak ({Number(s.tax_rate)}%)</span><span>{rupiah(Number(s.tax_amount))}</span></p>}
+              {Number(s.rounding_adjustment) !== 0 && <p className="flex justify-between"><span>Pembulatan</span><span>{rupiah(Number(s.rounding_adjustment))}</span></p>}
+              <p className="flex justify-between border-t border-forest/10 pt-2 font-semibold"><span>Total</span><span>{rupiah(Number(s.total))}</span></p>
+              <footer className="flex justify-between text-ink/60">
+                <span>Dibayar {rupiah(Number(s.paid))}</span>
+                <span>Kembalian {rupiah(Number(s.change_amount))}</span>
+              </footer>
+            </div>
 
             {s.status === "selesai" && (
               <div className="border-t border-forest/10 px-5 py-3">
