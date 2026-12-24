@@ -11,21 +11,21 @@ export default async function LaporanPage() {
 
   const { data: sales } = await supabase
     .from("sales")
-    .select("total, created_at, cashier_id")
-    .gte("created_at", since.toISOString())
-    .neq("status", "dibatalkan");
+    .select("total, paid_at, cashier_id")
+    .gte("paid_at", since.toISOString())
+    .eq("status", "selesai");
 
   const { data: items } = await supabase
     .from("sale_items")
-    .select("name, qty, subtotal, sales!inner(created_at)")
-    .gte("sales.created_at", since.toISOString())
-    .neq("sales.status", "dibatalkan");
+    .select("name, qty, subtotal, sales!inner(paid_at, status)")
+    .gte("sales.paid_at", since.toISOString())
+    .eq("sales.status", "selesai");
 
   const startToday = new Date();
   startToday.setHours(0, 0, 0, 0);
 
   const all = sales ?? [];
-  const today = all.filter((s) => new Date(s.created_at) >= startToday);
+  const today = all.filter((s) => new Date(s.paid_at) >= startToday);
   const sumToday = today.reduce((a, s) => a + Number(s.total), 0);
   const sum30 = all.reduce((a, s) => a + Number(s.total), 0);
 
