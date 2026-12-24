@@ -22,10 +22,10 @@ export default function AppNav({ links }: { links: NavLink[] }) {
             href={link.href}
             aria-current={active ? "page" : undefined}
             className={[
-              "whitespace-nowrap rounded-lg px-3 py-2 font-medium transition-colors",
+              "whitespace-nowrap rounded-lg border px-3 py-2 font-semibold transition-all duration-150",
               active
-                ? "bg-forest/10 text-forest shadow-sm"
-                : "text-ink/65 hover:bg-forest/5 hover:text-forest",
+                ? "border-forest bg-forest text-white shadow-md ring-2 ring-forest/20"
+                : "border-transparent bg-transparent text-ink/65 hover:border-forest/15 hover:bg-forest/5 hover:text-forest",
             ].join(" ")}
           >
             {link.label}
