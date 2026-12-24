@@ -2,7 +2,9 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentRole } from "@/lib/auth-role";
 
 function csvCell(v: unknown) {
-  const s = v === null || v === undefined ? "" : String(v);
+  const raw = v === null || v === undefined ? "" : String(v);
+  // Prevent spreadsheet formula injection from user-controlled text fields.
+  const s = /^[\t\r ]*[=+\-@]/.test(raw) ? `'${raw}` : raw;
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
