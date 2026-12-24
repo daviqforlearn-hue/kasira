@@ -43,7 +43,7 @@ export default function DemoPage() {
   const cartRows = products.filter(p => cart[p.id]).map(p => ({ ...p, qty: cart[p.id] }));
   const total = cartRows.reduce((sum, p) => sum + p.price * p.qty, 0);
   const cashReceived = Number(cash) || 0;
-  const change = Math.max(0, cashReceived - total);
+  const change = total > 0 ? Math.max(0, cashReceived - total) : 0;
   const cashSales = sales.filter(s => s.method === "Tunai").reduce((sum, s) => sum + s.total, 0);
   const todaySales = sales.reduce((sum, s) => sum + s.total, 0);
   const soldItems = sales.reduce((sum, s) => sum + s.items, 0);
@@ -70,7 +70,7 @@ export default function DemoPage() {
     if (!cartRows.length) return setNotice("Pilih minimal satu produk.");
     if (method === "Tunai" && cashReceived < total) return setNotice("Uang diterima masih kurang.");
     const sale: Sale = {
-      id: `KS-${1050 + sales.length}`,
+      id: `KS-${1049 + sales.length - initialSales.length}`,
       time: new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit" }).format(new Date()),
       items: cartRows.reduce((sum, p) => sum + p.qty, 0),
       total,
