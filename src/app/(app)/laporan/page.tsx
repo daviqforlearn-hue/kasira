@@ -111,6 +111,7 @@ export default async function LaporanPage() {
         <div className="flex gap-2">
           <a href="/laporan/export?days=7" className="rounded-full border border-forest px-4 py-1.5 text-forest">7 hari</a>
           <a href="/laporan/export?days=30" className="rounded-full border border-forest px-4 py-1.5 text-forest">30 hari</a>
+          <a href="/laporan/export?days=all" className="rounded-full border border-forest px-4 py-1.5 text-forest">Semua riwayat</a>
         </div>
       </div>
 
