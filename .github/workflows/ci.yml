@@ -4,10 +4,13 @@ on:
   push:
     branches:
       - main
-      - fix/audit-auth-and-sales
   pull_request:
     branches:
       - main
+
+concurrency:
+  group: kasira-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
