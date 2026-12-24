@@ -49,7 +49,7 @@ export default function PosClient({ products, storeId, userId }: {
   );
 
   function removeDraft() {
-    try { removeDraft(); } catch {}
+    try { localStorage.removeItem(draftKey); } catch {}
   }
 
   useEffect(() => {
@@ -59,7 +59,7 @@ export default function PosClient({ products, storeId, userId }: {
       if (!raw) return;
       const draft = JSON.parse(raw) as PosDraft;
       if (typeof draft.createdAt !== "number" || !Number.isFinite(draft.createdAt) || Date.now() - draft.createdAt > draftLifetimeMs) {
-        localStorage.removeItem(draftKey);
+        removeDraft();
         setMsg({ type: "err", text: "Transaksi sementara sudah melewati batas 15 menit dan dihapus." });
         return;
       }
@@ -82,7 +82,7 @@ export default function PosClient({ products, storeId, userId }: {
         restoredCart[id] = quantity;
       }
       if (Object.keys(restoredCart).length === 0) {
-        localStorage.removeItem(draftKey);
+        removeDraft();
         return;
       }
 
