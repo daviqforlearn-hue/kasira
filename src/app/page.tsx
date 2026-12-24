@@ -40,9 +40,9 @@ export default function Home() {
           <span className="text-[21px] font-extrabold tracking-[-0.06em] text-white">kasira<span className="text-[#b7f000]">.</span></span>
         </Link>
         <nav aria-label="Navigasi utama" className="hidden items-center gap-8 text-[13px] font-semibold text-[#d0ddc2] md:flex">
-          <a href="#fitur" className="transition hover:text-white">Fitur</a>
-          <a href="#harga" className="transition hover:text-white">Harga</a>
-          <a href="#tanya" className="transition hover:text-white">Bantuan</a>
+          <Link href="/fitur" className="transition hover:text-white">Fitur</Link>
+          <Link href="/harga" className="transition hover:text-white">Harga</Link>
+          <Link href="/kontak" className="transition hover:text-white">Kontak</Link>
         </nav>
         <div className="flex items-center gap-2 sm:gap-4">
           <Link href="/demo" className="hidden text-[13px] font-bold text-[#d0ddc2] transition hover:text-[#b7f000] sm:inline-flex">Lihat demo</Link>
@@ -92,7 +92,7 @@ export default function Home() {
                 <div className="mt-2 flex justify-between text-[8px] font-medium text-[#9eae8e]"><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span><span>Min</span></div>
               </div>
               <div className="col-span-2 flex items-center justify-between rounded-2xl bg-[#b7f000] px-4 py-4 text-[#172b0d] sm:px-5">
-                <div><p className="text-[10px] font-semibold text-[#48602f]">Satu ruang untuk operasional</p><p className="mt-1 text-[13px] font-bold">Kasir · Stok · Laporan</p></div>
+                <div><p className="text-[10px] font-semibold text-[#31491f]">Satu ruang untuk operasional</p><p className="mt-1 text-[13px] font-bold">Kasir · Stok · Laporan</p></div>
                 <span className="grid h-9 w-9 place-items-center rounded-full border border-[#172b0d]/20 text-lg">↗</span>
               </div>
             </div>
@@ -118,7 +118,7 @@ export default function Home() {
 
       <section className="bg-[#0b4f3f] px-5 py-20 text-[#fbf3e7] sm:px-8 lg:py-24">
         <div className="mx-auto grid max-w-[1240px] gap-10 lg:grid-cols-[1fr_auto] lg:items-end lg:px-2">
-          <div><p className="text-[10px] font-bold uppercase tracking-[.2em] text-[#b7f000]">Coba sebelum memutuskan</p><h2 className="mt-5 max-w-2xl text-4xl font-extrabold leading-[1.05] tracking-[-.065em] sm:text-5xl">Lihat cara kerja Kasira dari tiga sisi.</h2><p className="mt-5 max-w-xl text-[13px] leading-7 text-[#48602f]">Masuk ke simulasi sebagai pemilik, staf kasir, atau pelanggan. Coba alurnya tanpa mengubah data toko sungguhan.</p></div>
+          <div><p className="text-[10px] font-bold uppercase tracking-[.2em] text-[#b7f000]">Coba sebelum memutuskan</p><h2 className="mt-5 max-w-2xl text-4xl font-extrabold leading-[1.05] tracking-[-.065em] sm:text-5xl">Lihat cara kerja Kasira dari tiga sisi.</h2><p className="mt-5 max-w-xl text-[13px] leading-7 text-[#c1cbb7]">Masuk ke simulasi sebagai pemilik, staf kasir, atau pelanggan. Coba alurnya tanpa mengubah data toko sungguhan.</p></div>
           <Link href="/demo" className="inline-flex w-fit items-center gap-3 rounded-full bg-[#f2eee2] px-6 py-3.5 text-[12px] font-extrabold text-[#183b30] transition hover:-translate-y-1 hover:bg-white">Buka demo interaktif <ArrowUpRight /></Link>
         </div>
       </section>
@@ -141,7 +141,7 @@ export default function Home() {
       </section>
 
       <footer className="bg-[#142d23] px-5 py-10 text-white sm:px-8">
-        <div className="mx-auto flex max-w-[1240px] flex-col gap-7 sm:flex-row sm:items-center sm:justify-between"><Link href="/" className="text-xl font-extrabold tracking-[-.06em]">kasira<span className="text-[#b7f000]">.</span></Link><nav aria-label="Navigasi footer" className="flex flex-wrap gap-x-6 gap-y-3 text-[11px] font-semibold text-[#48602f]"><a href="#fitur" className="hover:text-white">Fitur</a><a href="#harga" className="hover:text-white">Harga</a><a href="#tanya" className="hover:text-white">Bantuan</a><Link href="/demo" className="hover:text-white">Demo</Link><Link href="/login" className="hover:text-white">Masuk</Link></nav></div>
+        <div className="mx-auto flex max-w-[1240px] flex-col gap-7 sm:flex-row sm:items-center sm:justify-between"><Link href="/" className="text-xl font-extrabold tracking-[-.06em]">kasira<span className="text-[#b7f000]">.</span></Link><nav aria-label="Navigasi footer" className="flex flex-wrap gap-x-6 gap-y-3 text-[11px] font-semibold text-[#48602f]"><Link href="/fitur" className="hover:text-white">Fitur</Link><Link href="/harga" className="hover:text-white">Harga</Link><Link href="/kontak" className="hover:text-white">Kontak</Link><Link href="/demo" className="hover:text-white">Demo</Link><Link href="/login" className="hover:text-white">Masuk</Link></nav></div>
         <div className="mx-auto mt-8 max-w-[1240px] border-t border-white/10 pt-6 text-[10px] text-white/40">© {new Date().getFullYear()} Kasira. Sistem operasional toko.</div>
       </footer>
     </main>
