@@ -2,10 +2,18 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { checkout } from "@/app/actions";
+import { checkout, createPendingSale } from "@/app/actions";
+import PendingSaleCard from "@/components/pending-sale-card";
 import { rupiah } from "@/lib/format";
 
 type Product = { id: string; sku: string; name: string; price: number; stock: number };
+type PendingSale = {
+  id: string;
+  total: number;
+  created_at: string;
+  expires_at: string;
+  sale_items: { name: string; qty: number; price: number; subtotal: number }[];
+};
 type Msg = { type: "ok" | "err"; text: string } | null;
 
 const quick = [20000, 50000, 100000];
@@ -22,10 +30,11 @@ type PosDraft = {
 const draftLifetimeMs = 15 * 60 * 1000;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export default function PosClient({ products, storeId, userId }: {
+export default function PosClient({ products, storeId, userId, pendingSales }: {
   products: Product[];
   storeId: string;
   userId: string;
+  pendingSales: PendingSale[];
 }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
@@ -183,6 +192,46 @@ export default function PosClient({ products, storeId, userId }: {
     }
   }
 
+  function savePending() {
+    if (lines.length === 0) return;
+    const items = lines.map((l) => ({ product_id: l.product.id, qty: l.qty }));
+    const payloadSignature = `pending:${JSON.stringify(items)}`;
+    if (!requestRef.current || requestRef.current.signature !== payloadSignature) {
+      requestRef.current = { signature: payloadSignature, id: crypto.randomUUID() };
+    }
+    const requestId = requestRef.current.id;
+    if (!draftCreatedAtRef.current) draftCreatedAtRef.current = Date.now();
+    try {
+      localStorage.setItem(draftKey, JSON.stringify({
+        createdAt: draftCreatedAtRef.current,
+        cart,
+        products: Object.fromEntries(Object.keys(cart).flatMap((id) => {
+          const product = byId.get(id);
+          return product ? [[id, product]] : [];
+        })),
+        paid,
+        method,
+        request: requestRef.current,
+      } satisfies PosDraft));
+    } catch {}
+
+    setMsg(null);
+    start(async () => {
+      const res = await createPendingSale(items, requestId);
+      if ("error" in res) {
+        setMsg({ type: "err", text: res.error });
+        return;
+      }
+      requestRef.current = null;
+      setCart({});
+      setDraftProducts({});
+      setPaid("");
+      setPaymentConfirmed(false);
+      setMsg({ type: "ok", text: `Transaksi #${res.id.slice(0, 8).toUpperCase()} disimpan. Stok sudah dipesan selama 15 menit.` });
+      router.refresh();
+    });
+  }
+
   function pay() {
     if (lines.length === 0) return;
     if (method === "tunai" && paidNum < total) {
@@ -243,6 +292,17 @@ export default function PosClient({ products, storeId, userId }: {
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
       <section>
+        {pendingSales.length > 0 && (
+          <div className="mb-6 space-y-3">
+            <div>
+              <h2 className="font-semibold">Transaksi menunggu pembayaran</h2>
+              <p className="text-xs text-ink/60">Transaksi tersimpan di server dan dapat dibuka kembali selama shift masih aktif.</p>
+            </div>
+            <div className="grid gap-3 xl:grid-cols-2">
+              {pendingSales.map((sale) => <PendingSaleCard key={sale.id} sale={sale} />)}
+            </div>
+          </div>
+        )}
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -353,6 +413,13 @@ export default function PosClient({ products, storeId, userId }: {
           <p className={`mt-4 text-sm ${msg.type === "ok" ? "text-forest" : "text-red-700"}`}>{msg.text}</p>
         )}
 
+        <button
+          onClick={savePending}
+          disabled={pending || lines.length === 0}
+          className="mt-5 w-full rounded-full border border-forest px-4 py-3 font-medium text-forest disabled:opacity-50"
+        >
+          {pending ? "Menyimpan..." : "Simpan menunggu pembayaran"}
+        </button>
         <button
           onClick={pay}
           disabled={pending || lines.length === 0 || (method !== "tunai" && !paymentConfirmed)}
