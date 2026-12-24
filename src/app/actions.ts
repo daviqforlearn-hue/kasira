@@ -148,10 +148,10 @@ export async function recordReceiptPrint(saleId: string): Promise<{ error?: stri
   const supabase = createClient();
   const { data: sale, error: readError } = await supabase
     .from("sales")
-    .select("id")
+    .select("id, status")
     .eq("id", saleId)
     .maybeSingle();
-  if (readError || !sale) return { error: "Transaksi tidak ditemukan atau akses ditolak." };
+  if (readError || !sale || sale.status === "menunggu_pembayaran") return { error: "Transaksi tidak ditemukan, belum dibayar, atau akses ditolak." };
 
   try {
     const { data, error } = await adminClient().rpc("record_receipt_print", {
