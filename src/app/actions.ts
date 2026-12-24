@@ -899,3 +899,54 @@ export async function importProductsFromCsv(formData: FormData): Promise<CsvImpo
   revalidatePath("/produk"); revalidatePath("/kasir"); revalidatePath("/stok");
   return { inserted, rejected: rowErrors.length, rows: rowErrors.slice(0, 100) };
 }
+
+
+export async function createCustomer(formData: FormData) {
+  const me = await getCurrentRole();
+  if (!me || me.role === "kasir" || me.role === "pelanggan") throw new Error("Hanya pemilik atau admin yang dapat mengelola pelanggan.");
+  const name = String(formData.get("name") ?? "").trim();
+  const phone = String(formData.get("phone") ?? "").trim();
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const memberCode = String(formData.get("member_code") ?? "").trim();
+  const discount = Number(formData.get("discount_percent") ?? 0);
+  if (!name || name.length > 120) throw new Error("Nama pelanggan wajib diisi (maksimal 120 karakter).");
+  if (phone.length > 30) throw new Error("Nomor telepon maksimal 30 karakter.");
+  if (email && (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254)) throw new Error("Email pelanggan tidak valid.");
+  if (!memberCode || memberCode.length > 32) throw new Error("Kode member wajib diisi (maksimal 32 karakter).");
+  if (!Number.isFinite(discount) || discount < 0 || discount > 100) throw new Error("Diskon member harus 0 sampai 100 persen.");
+  const supabase = createClient();
+  const { error } = await supabase.from("customers").insert({
+    store_id: me.storeId, name, phone, email, member_code: memberCode, discount_percent: discount,
+  });
+  if (error?.code === "23505") throw new Error("Kode member sudah digunakan di toko ini.");
+  if (error) throw new Error("Pelanggan belum dapat disimpan. Periksa data lalu coba lagi.");
+  try { await logActivity("tambah_pelanggan", { nama: name, kode_member: memberCode }); } catch {}
+  revalidatePath("/pengaturan/pelanggan");
+  revalidatePath("/kasir");
+}
+
+export async function updateCustomer(formData: FormData) {
+  const me = await getCurrentRole();
+  if (!me || me.role === "kasir" || me.role === "pelanggan") throw new Error("Hanya pemilik atau admin yang dapat mengelola pelanggan.");
+  const id = String(formData.get("id") ?? "");
+  const name = String(formData.get("name") ?? "").trim();
+  const phone = String(formData.get("phone") ?? "").trim();
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const memberCode = String(formData.get("member_code") ?? "").trim();
+  const discount = Number(formData.get("discount_percent") ?? 0);
+  const active = formData.get("active") === "1";
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) throw new Error("Data pelanggan tidak valid.");
+  if (!name || name.length > 120 || phone.length > 30 || !memberCode || memberCode.length > 32) throw new Error("Nama, nomor telepon, atau kode member tidak valid.");
+  if (email && (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254)) throw new Error("Email pelanggan tidak valid.");
+  if (!Number.isFinite(discount) || discount < 0 || discount > 100) throw new Error("Diskon member harus 0 sampai 100 persen.");
+  const supabase = createClient();
+  const { error } = await supabase.from("customers").update({
+    name, phone, email, member_code: memberCode, discount_percent: discount, active,
+    updated_at: new Date().toISOString(),
+  }).eq("id", id).eq("store_id", me.storeId);
+  if (error?.code === "23505") throw new Error("Kode member sudah digunakan di toko ini.");
+  if (error) throw new Error("Perubahan pelanggan gagal disimpan.");
+  try { await logActivity("ubah_pelanggan", { pelanggan_id: id, aktif: active }); } catch {}
+  revalidatePath("/pengaturan/pelanggan");
+  revalidatePath("/kasir");
+}
