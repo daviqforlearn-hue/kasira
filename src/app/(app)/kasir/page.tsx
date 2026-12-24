@@ -32,7 +32,7 @@ export default async function KasirPage() {
         opening_cash: Number(shift.opening_cash),
       } : null} />
       {shift ? (
-        <PosClient products={products ?? []} />
+        <PosClient products={products ?? []} storeId={me.storeId} userId={me.userId} />
       ) : (
         <div className="rounded-xl border border-dashed border-forest/20 bg-white/60 p-8 text-center text-sm text-ink/60">
           Buka shift terlebih dahulu untuk mulai melayani transaksi.
