@@ -14,7 +14,7 @@ const input = "rounded-lg border border-forest/15 bg-white px-3 py-1.5 text-sm o
 
 export default async function RiwayatPage() {
   const me = await getCurrentRole();
-  const isManager = !!me && me.role !== "kasir";
+  const isManager = !!me && me.role !== "kasir" && me.role !== "pelanggan";
 
   const since = new Date();
   since.setDate(since.getDate() - 30);
