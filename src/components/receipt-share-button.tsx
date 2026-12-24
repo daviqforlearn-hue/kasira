@@ -4,9 +4,17 @@ import { useState, useTransition } from "react";
 import { createReceiptShare, revokeReceiptShare } from "@/app/actions";
 
 type ShareState = { shareId: string; url: string; expiresAt: string };
+type ActiveShare = { shareId: string; expiresAt: string; createdAt: string };
 
-export default function ReceiptShareButton({ saleId }: { saleId: string }) {
+export default function ReceiptShareButton({
+  saleId,
+  initialShares,
+}: {
+  saleId: string;
+  initialShares: ActiveShare[];
+}) {
   const [share, setShare] = useState<ShareState | null>(null);
+  const [activeShares, setActiveShares] = useState<ActiveShare[]>(initialShares);
   const [message, setMessage] = useState("");
   const [pending, startTransition] = useTransition();
 
@@ -18,7 +26,12 @@ export default function ReceiptShareButton({ saleId }: { saleId: string }) {
         setMessage(result.error);
         return;
       }
-      setShare({ shareId: result.shareId, url: result.url, expiresAt: result.expiresAt });
+      const nextShare = { shareId: result.shareId, url: result.url, expiresAt: result.expiresAt };
+      setShare(nextShare);
+      setActiveShares((current) => [
+        { shareId: result.shareId, expiresAt: result.expiresAt, createdAt: new Date().toISOString() },
+        ...current,
+      ]);
       setMessage("Tautan struk berhasil dibuat dan berlaku selama 30 hari.");
     });
   }
@@ -34,34 +47,34 @@ export default function ReceiptShareButton({ saleId }: { saleId: string }) {
       .catch(() => setMessage("Salin tautan dari kolom di bawah secara manual."));
   }
 
-  function revokeLink() {
-    if (!share) return;
+  function revokeLink(shareId: string) {
     setMessage("");
     startTransition(async () => {
-      const result = await revokeReceiptShare(share.shareId);
+      const result = await revokeReceiptShare(shareId);
       if (result.error) {
         setMessage(result.error);
         return;
       }
-      setShare(null);
+      setActiveShares((current) => current.filter((item) => item.shareId !== shareId));
+      setShare((current) => current?.shareId === shareId ? null : current);
       setMessage("Tautan publik sudah dicabut.");
     });
   }
 
   return (
     <div className="space-y-2">
-      {!share ? (
-        <button
-          type="button"
-          onClick={createLink}
-          disabled={pending}
-          className="rounded-full border border-forest px-4 py-2 text-sm font-medium text-forest disabled:opacity-50"
-        >
-          {pending ? "Membuat tautan..." : "Bagikan struk"}
-        </button>
-      ) : (
+      <button
+        type="button"
+        onClick={createLink}
+        disabled={pending || activeShares.length >= 5}
+        className="rounded-full border border-forest px-4 py-2 text-sm font-medium text-forest disabled:opacity-50"
+      >
+        {pending ? "Memproses..." : activeShares.length >= 5 ? "Batas tautan aktif tercapai" : "Bagikan struk"}
+      </button>
+
+      {share && (
         <div className="space-y-2 rounded-xl border border-forest/10 bg-white p-3">
-          <p className="text-xs font-medium text-forest">Tautan struk aktif</p>
+          <p className="text-xs font-medium text-forest">Tautan terbaru</p>
           <a href={share.url} target="_blank" rel="noopener noreferrer" className="block break-all text-xs text-forest underline underline-offset-2">
             {share.url}
           </a>
@@ -78,10 +91,21 @@ export default function ReceiptShareButton({ saleId }: { saleId: string }) {
             >
               Bagikan via WhatsApp
             </a>
-            <button type="button" onClick={revokeLink} disabled={pending} className="rounded-full border border-red-700 px-3 py-1.5 text-xs text-red-700 disabled:opacity-50">
-              {pending ? "Memproses..." : "Cabut tautan"}
-            </button>
           </div>
+        </div>
+      )}
+
+      {activeShares.length > 0 && (
+        <div className="space-y-2 rounded-xl border border-forest/10 bg-white p-3">
+          <p className="text-xs font-medium">Tautan aktif yang pernah dibuat</p>
+          {activeShares.map((item) => (
+            <div key={item.shareId} className="flex items-center justify-between gap-3 text-xs">
+              <span className="text-ink/60">Berlaku sampai {new Date(item.expiresAt).toLocaleString("id-ID")}</span>
+              <button type="button" onClick={() => revokeLink(item.shareId)} disabled={pending} className="text-red-700 underline underline-offset-2 disabled:opacity-50">
+                Cabut
+              </button>
+            </div>
+          ))}
         </div>
       )}
       {message && <p role="status" className="text-xs text-ink/60">{message}</p>}
