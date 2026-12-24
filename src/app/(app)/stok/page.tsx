@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireManager } from "@/lib/auth-role";
 import { createClient } from "@/lib/supabase/server";
 
@@ -8,7 +9,7 @@ const movementLabel: Record<string, string> = {
   sale_cancel: "Pembatalan penjualan",
   sale_return: "Retur penjualan",
   purchase_return: "Retur pembelian",
-  adjustment: "Penyesuaian",
+  adjustment: "Penyesuaian / stok opname",
   transfer_in: "Transfer masuk",
   transfer_out: "Transfer keluar",
 };
@@ -34,9 +35,12 @@ export default async function StokPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Pergerakan stok</h1>
-        <p className="mt-1 text-sm text-ink/60">
-          Riwayat perubahan stok. Setiap transaksi dan penyesuaian dicatat otomatis.
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="mt-1 text-sm text-ink/60">
+            Riwayat perubahan stok. Setiap transaksi dan penyesuaian dicatat otomatis.
+          </p>
+          <Link href="/stok/opname" className="rounded-full bg-forest px-4 py-2 text-sm font-medium text-white">Mulai stok opname</Link>
+        </div>
       </div>
 
       {error && (
