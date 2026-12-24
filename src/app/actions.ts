@@ -25,7 +25,7 @@ function adminClient() {
 export async function login(formData: FormData): Promise<AuthResult> {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
-  if (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || !password) {
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !password) {
     return { error: "Masukkan email dan kata sandi yang valid" };
   }
 
@@ -107,12 +107,16 @@ export async function updateProduct(formData: FormData) {
   const id = String(formData.get("id"));
   const name = String(formData.get("name") ?? "").trim();
   const price = Number(formData.get("price") ?? 0);
+  const skuInput = String(formData.get("sku") ?? "").trim();
+  const sku = skuInput || `AUTO-${crypto.randomUUID()}`;
+  if (!name) throw new Error("Nama produk wajib diisi");
+  if (!Number.isFinite(price) || price < 0) throw new Error("Harga jual tidak valid");
 
   const { data: old } = await supabase.from("products").select("name, price").eq("id", id).maybeSingle();
   const { error } = await supabase
     .from("products")
     .update({
-      sku: String(formData.get("sku") ?? "").trim(),
+      sku,
       name,
       price,
       cost: Number(formData.get("cost") ?? 0),
