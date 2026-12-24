@@ -56,7 +56,7 @@ export default async function StokOpnamePage() {
               </tr>
             ))}
             {(!products || products.length === 0) && (
-              <tr><td colSpan={5} className="px-4 py-10 text-center text-ink/50">Belum ada produk.</td></tr>
+              <tr><td colSpan={4} className="px-4 py-10 text-center text-ink/50">Belum ada produk.</td></tr>
             )}
           </tbody>
         </table>
