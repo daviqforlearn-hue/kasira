@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentRole } from "@/lib/auth-role";
+import { logActivity } from "@/lib/log";
 
 export type AuthResult = { error?: string; info?: string };
 
@@ -72,8 +73,8 @@ export async function signupAccount(formData: FormData): Promise<AuthResult> {
     return { error: "Akun dibuat, tetapi perannya belum dapat diverifikasi. Hubungi dukungan." };
   }
   if (me.role === "pelanggan") redirect("/pelanggan");
+  await logActivity("login");
   redirect("/kasir");
-}
 
 export async function loginAccount(formData: FormData): Promise<AuthResult> {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
