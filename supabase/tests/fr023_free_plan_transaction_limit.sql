@@ -27,5 +27,20 @@ begin
       raise exception 'Plan check is missing in %', v_signature;
     end if;
   end loop;
+
+  v_definition := lower(pg_get_functiondef('private.enforce_free_plan_single_cashier()'::regprocedure));
+  if position('pg_advisory_xact_lock' in v_definition) = 0
+    or position('v_active_cashiers >= 1' in v_definition) = 0
+    or position('v_plan = ''gratis''' in v_definition) = 0 then
+    raise exception 'Gratis cashier limit trigger is missing its concurrency or plan guard';
+  end if;
+  if not exists (
+    select 1 from pg_trigger
+    where tgname = 'enforce_free_plan_single_cashier'
+      and tgrelid = 'public.store_members'::regclass
+      and not tgisinternal
+  ) then
+    raise exception 'Gratis cashier limit trigger is not installed';
+  end if;
 end;
 $test$;
