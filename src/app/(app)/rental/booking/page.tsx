@@ -7,14 +7,14 @@ const input = "w-full rounded-xl border border-forest/15 bg-white px-3 py-2.5 te
 const money = (value: number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(value);
 const statusLabel: Record<string,string> = { pending: "Menunggu konfirmasi", confirmed: "Dikonfirmasi", ongoing: "Sedang disewa", completed: "Selesai", cancelled: "Dibatalkan" };
 const dateLabel = (value: string) => new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" }).format(new Date(value));
-const calendarStamp = (value: string) => new Date(value).toISOString().replace(/[-:]/g, "").replace(/\\.\\d{3}/, "");
+const calendarStamp = (value: string) => new Date(value).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 const calendarUrl = (booking: { booking_code: string; customer_name: string; starts_at: string; ends_at: string; notes: string }) => {
   const dates = `${calendarStamp(booking.starts_at)}/${calendarStamp(booking.ends_at)}`;
   const details = `Booking Kasira Rental untuk ${booking.customer_name}. ${booking.notes || ""}`;
   return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent("Rental " + booking.booking_code)}&dates=${dates}&details=${encodeURIComponent(details)}`;
 };
 const whatsappUrl = (booking: { booking_code: string; customer_name: string; customer_phone: string; starts_at: string; ends_at: string; rental_total: number }) => {
-  const raw = booking.customer_phone.replace(/\\D/g, "");
+  const raw = booking.customer_phone.replace(/\D/g, "");
   const phone = raw.startsWith("0") ? "62" + raw.slice(1) : raw.startsWith("8") ? "62" + raw : raw;
   if (!/^62[0-9]{8,13}$/.test(phone)) return null;
   const message = `Halo ${booking.customer_name}, kami menghubungi terkait booking ${booking.booking_code}. Jadwal: ${dateLabel(booking.starts_at)} sampai ${dateLabel(booking.ends_at)}. Biaya sewa: ${money(Number(booking.rental_total))}. Terima kasih.`;
