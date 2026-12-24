@@ -194,7 +194,7 @@ export async function closeShift(formData: FormData): Promise<ShiftActionResult>
   revalidatePath("/riwayat");
   revalidatePath("/laporan");
   return {
-    info: `Shift ditutup. Kas seharusnya ${expectedCash.toLocaleString("id-ID")}; selisih ${difference.toLocaleString("id-ID")}.`,
+    info: "Shift berhasil ditutup.",
     expectedCash,
     difference,
   };
