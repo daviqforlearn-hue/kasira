@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 
 type Product = { id: number; sku: string; name: string; category: string; price: number; stock: number };
 type Sale = { id: string; time: string; items: number; total: number; method: string; cashier: string };
