@@ -212,12 +212,16 @@ export async function checkout(
   if (!["tunai", "transfer", "qris", "kartu"].includes(method)) return { error: "Metode pembayaran tidak valid." };
   if (items.some((item) => !item.product_id || !Number.isInteger(item.qty) || item.qty <= 0)) return { error: "Data barang di keranjang tidak valid." };
 
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId)) {
+    return { error: "Identitas transaksi tidak valid" };
+  }
   const supabase = createClient();
   const { data, error } = await supabase.rpc("create_sale", {
     p_items: items,
     p_paid: paid,
     p_method: method,
     p_store_id: me.storeId,
+    p_idempotency_key: requestId,
   });
   if (error) return { error: error.message };
   await logActivity("penjualan", { struk: String(data).slice(0, 8).toUpperCase(), metode: method, bayar: paid });
