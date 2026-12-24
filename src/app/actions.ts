@@ -236,6 +236,98 @@ export async function closeShift(formData: FormData): Promise<ShiftActionResult>
   };
 }
 
+
+export async function createPendingSale(
+  items: CheckoutItem[],
+  requestId: string
+): Promise<{ error: string } | { id: string }> {
+  const me = await getCurrentRole();
+  if (!me || me.role === "pelanggan") return { error: "Akun ini tidak memiliki akses kasir." };
+  if (!Array.isArray(items) || items.length === 0 || items.length > 200) {
+    return { error: "Keranjang kosong atau terlalu banyak item." };
+  }
+  if (items.some((item) => !item || typeof item.product_id !== "string"
+    || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(item.product_id)
+    || !Number.isSafeInteger(item.qty) || item.qty <= 0 || item.qty > 999999)) {
+    return { error: "Data barang di keranjang tidak valid." };
+  }
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId)) {
+    return { error: "Identitas transaksi tidak valid." };
+  }
+
+  const supabase = createClient();
+  const { data, error } = await supabase.rpc("create_pending_sale", {
+    p_items: items,
+    p_store_id: me.storeId,
+    p_idempotency_key: requestId,
+  });
+  if (error) return { error: error.message };
+  await logActivity("transaksi_menunggu_bayar", { struk: String(data).slice(0, 8).toUpperCase() });
+  revalidatePath("/kasir");
+  revalidatePath("/riwayat");
+  revalidatePath("/produk");
+  return { id: data as string };
+}
+
+export async function confirmPendingSale(
+  saleId: string,
+  paid: number,
+  method: string,
+  moneyReceived: boolean
+): Promise<{ error: string } | { id: string }> {
+  const me = await getCurrentRole();
+  if (!me || me.role === "pelanggan") return { error: "Akun ini tidak memiliki akses kasir." };
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(saleId)) {
+    return { error: "Nomor transaksi tidak valid." };
+  }
+  if (!Number.isFinite(paid) || paid < 0 || !["tunai", "transfer", "qris", "kartu"].includes(method)) {
+    return { error: "Nominal atau metode pembayaran tidak valid." };
+  }
+  if (moneyReceived !== true) return { error: "Konfirmasi bahwa pembayaran sudah diterima." };
+
+  const supabase = createClient();
+  const { data, error } = await supabase.rpc("confirm_pending_sale", {
+    p_sale_id: saleId,
+    p_paid: paid,
+    p_method: method,
+    p_money_received: moneyReceived,
+  });
+  if (error) return { error: error.message };
+  await logActivity("konfirmasi_pembayaran", { struk: String(data).slice(0, 8).toUpperCase(), metode: method, bayar: paid });
+  revalidatePath("/kasir");
+  revalidatePath("/riwayat");
+  revalidatePath("/laporan");
+  return { id: data as string };
+}
+
+export async function cancelPendingSale(
+  saleId: string,
+  reason: string,
+  confirmedNoPayment: boolean
+): Promise<{ error?: string; info?: string }> {
+  const me = await getCurrentRole();
+  if (!me || me.role === "pelanggan") return { error: "Akun ini tidak memiliki akses kasir." };
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(saleId)) {
+    return { error: "Nomor transaksi tidak valid." };
+  }
+  const note = reason.trim();
+  if (!note || note.length > 250) return { error: "Alasan pembatalan wajib diisi (maksimal 250 karakter)." };
+  if (confirmedNoPayment !== true) return { error: "Pastikan uang belum diterima sebelum membatalkan." };
+
+  const supabase = createClient();
+  const { error } = await supabase.rpc("cancel_pending_sale", {
+    p_sale_id: saleId,
+    p_confirm_no_payment: confirmedNoPayment,
+    p_reason: note,
+  });
+  if (error) return { error: error.message };
+  await logActivity("batal_transaksi_menunggu", { struk: saleId.slice(0, 8).toUpperCase(), alasan: note });
+  revalidatePath("/kasir");
+  revalidatePath("/riwayat");
+  revalidatePath("/produk");
+  return { info: "Transaksi dibatalkan dan stok sudah dilepas." };
+}
+
 export async function checkout(
   items: CheckoutItem[],
   paid: number,
