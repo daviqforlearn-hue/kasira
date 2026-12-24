@@ -55,6 +55,17 @@ begin
   end if;
   -- Serialize checkout per store to enforce the monthly cap under concurrent requests.
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_store_id::text, 0));
+  -- Recheck idempotency after waiting for the per-store lock.
+  select id into v_sale
+  from public.sales
+  where cashier_id = auth.uid()
+    and idempotency_key = p_idempotency_key;
+  if found then
+    if not exists (select 1 from public.sales where id = v_sale and store_id = p_store_id) then
+      raise exception 'Kunci transaksi sudah digunakan di toko lain';
+    end if;
+    return v_sale;
+  end if;
   select plan into v_plan from public.stores where id = p_store_id;
   if v_plan = 'gratis' then
     v_month_start := date_trunc('month', now() at time zone 'Asia/Jakarta') at time zone 'Asia/Jakarta';
@@ -72,6 +83,17 @@ begin
 
   -- Serialize checkout per store to enforce the monthly cap under concurrent requests.
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_store_id::text, 0));
+  -- Recheck idempotency after waiting for the per-store lock.
+  select id into v_sale
+  from public.sales
+  where cashier_id = auth.uid()
+    and idempotency_key = p_idempotency_key;
+  if found then
+    if not exists (select 1 from public.sales where id = v_sale and store_id = p_store_id) then
+      raise exception 'Kunci transaksi sudah digunakan di toko lain';
+    end if;
+    return v_sale;
+  end if;
   select plan into v_plan from public.stores where id = p_store_id;
   if v_plan = 'gratis' then
     v_month_start := date_trunc('month', now() at time zone 'Asia/Jakarta') at time zone 'Asia/Jakarta';
@@ -290,6 +312,17 @@ begin
 
   -- Serialize checkout per store to enforce the monthly cap under concurrent requests.
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_store_id::text, 0));
+  -- Recheck idempotency after waiting for the per-store lock.
+  select id into v_sale
+  from public.sales
+  where cashier_id = auth.uid()
+    and idempotency_key = p_idempotency_key;
+  if found then
+    if not exists (select 1 from public.sales where id = v_sale and store_id = p_store_id) then
+      raise exception 'Kunci transaksi sudah digunakan di toko lain';
+    end if;
+    return v_sale;
+  end if;
   select plan into v_plan from public.stores where id = p_store_id;
   if v_plan = 'gratis' then
     v_month_start := date_trunc('month', now() at time zone 'Asia/Jakarta') at time zone 'Asia/Jakarta';
@@ -307,6 +340,17 @@ begin
 
   -- Serialize checkout per store to enforce the monthly cap under concurrent requests.
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_store_id::text, 0));
+  -- Recheck idempotency after waiting for the per-store lock.
+  select id into v_sale
+  from public.sales
+  where cashier_id = auth.uid()
+    and idempotency_key = p_idempotency_key;
+  if found then
+    if not exists (select 1 from public.sales where id = v_sale and store_id = p_store_id) then
+      raise exception 'Kunci transaksi sudah digunakan di toko lain';
+    end if;
+    return v_sale;
+  end if;
   select plan into v_plan from public.stores where id = p_store_id;
   if v_plan = 'gratis' then
     v_month_start := date_trunc('month', now() at time zone 'Asia/Jakarta') at time zone 'Asia/Jakarta';
