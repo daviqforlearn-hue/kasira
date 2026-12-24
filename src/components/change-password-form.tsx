@@ -23,7 +23,7 @@ export default function ChangePasswordForm() {
     <form ref={formRef} action={submit} className="space-y-4">
       <label className="block text-sm">
         <span className="mb-1 block text-ink/70">Kata sandi baru</span>
-        <input name="password" type="password" minLength={6} required className={input} />
+        <input name="password" type="password" minLength={8} required className={input} />
       </label>
       {result?.error && <p className="text-sm text-red-700">{result.error}</p>}
       {result?.info && <p className="text-sm text-forest">{result.info}</p>}
