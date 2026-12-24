@@ -99,3 +99,54 @@ a {
     display: none !important;
   }
 }
+
+
+/* Shared product styling for the interactive demo workspace. */
+.kasira-demo {
+  background: #f5f3ec !important;
+  color: #202b25 !important;
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+.kasira-demo > header {
+  border-color: #e1e4da !important;
+  background: rgba(255, 255, 255, 0.92) !important;
+  box-shadow: 0 4px 22px rgba(31, 49, 36, 0.035);
+  backdrop-filter: blur(14px);
+}
+
+.kasira-demo h1,
+.kasira-demo h2,
+.kasira-demo h3 {
+  font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
+  letter-spacing: -0.035em;
+}
+
+.kasira-demo .rounded-2xl.border,
+.kasira-demo .rounded-xl.border {
+  border-color: #e1e4da;
+  box-shadow: 0 10px 28px rgba(31, 49, 36, 0.045);
+}
+
+.kasira-demo button,
+.kasira-demo a {
+  transition-property: color, background-color, border-color, box-shadow, transform;
+  transition-duration: 160ms;
+  transition-timing-function: ease-out;
+}
+
+.kasira-demo button:focus-visible,
+.kasira-demo a:focus-visible {
+  outline: 3px solid #c47748;
+  outline-offset: 3px;
+}
+
+@media (max-width: 640px) {
+  .kasira-demo > header > div {
+    align-items: flex-start;
+  }
+
+  .kasira-demo {
+    overflow-x: clip;
+  }
+}
