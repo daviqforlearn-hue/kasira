@@ -6,7 +6,7 @@ type SaleRow = { id: string; total: number; paid_at: string | null; cashier_id: 
 type ItemRow = { id: string; name: string; qty: number; line_total: number };
 
 export default async function LaporanPage() {
-  await requireManager();
+  const me = await requireManager();
   const supabase = createClient();
 
   const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
@@ -19,7 +19,7 @@ export default async function LaporanPage() {
     const { data, error } = await supabase
       .from("sales")
       .select("id, total, paid_at, cashier_id")
-      .eq("store_id", (await requireManager()).storeId)
+      .eq("store_id", me.storeId)
       .gte("paid_at", since.toISOString())
       .eq("status", "selesai")
       .order("paid_at")
@@ -35,7 +35,7 @@ export default async function LaporanPage() {
     const { data, error } = await supabase
       .from("sale_items")
       .select("id, name, qty, line_total, sales!inner(paid_at, status, store_id)")
-      .eq("sales.store_id", (await requireManager()).storeId)
+      .eq("sales.store_id", me.storeId)
       .gte("sales.paid_at", since.toISOString())
       .eq("sales.status", "selesai")
       .order("id")
@@ -55,7 +55,7 @@ export default async function LaporanPage() {
       const { data: returnRows, error } = await supabase
         .from("sale_returns")
         .select("sale_id, refund_amount, status, sale_return_items(sale_item_id, quantity, subtotal)")
-        .eq("store_id", (await requireManager()).storeId)
+        .eq("store_id", me.storeId)
         .in("sale_id", saleIds)
         .order("created_at")
         .range(offset, offset + pageSize - 1);
