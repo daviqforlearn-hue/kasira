@@ -239,7 +239,7 @@ export async function addStaff(formData: FormData): Promise<AuthResult> {
   const password = String(formData.get("password") ?? "");
   const role = String(formData.get("role") ?? "kasir");
   const undang = formData.get("undang") === "1";
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return { error: "Email staf tidak valid" };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Email staf tidak valid" };
   if (!["kasir", "admin"].includes(role)) return { error: "Peran tidak valid" };
   if (role === "admin" && me.role !== "pemilik") return { error: "Hanya pemilik yang bisa menambah admin" };
   if (!undang && password.length < 8) return { error: "Isi kata sandi sementara (min. 8 karakter) atau pilih kirim undangan" };
