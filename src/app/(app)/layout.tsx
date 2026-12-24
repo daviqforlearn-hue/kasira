@@ -2,6 +2,7 @@ import Link from "next/link";
 import { logout } from "@/app/actions";
 import { getCurrentRole } from "@/lib/auth-role";
 import IdleLogout from "@/components/idle-logout";
+import AppNav from "@/components/app-nav";
 
 const links = [
   { href: "/kasir", label: "Kasir", managerOnly: false },
@@ -23,13 +24,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <header className="border-b border-forest/10">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-4">
           <Link href="/kasir" className="text-xl font-semibold text-forest">Kasira</Link>
-          <nav className="flex gap-4 overflow-x-auto text-sm sm:gap-6">
-            {visible.map((l) => (
-              <Link key={l.href} href={l.href} className="whitespace-nowrap text-ink/70 hover:text-ink">
-                {l.label}
-              </Link>
-            ))}
-          </nav>
+          <AppNav links={visible} />
           <form action={logout}>
             <button className="text-sm text-ink/50 hover:text-ink">Keluar</button>
           </form>
