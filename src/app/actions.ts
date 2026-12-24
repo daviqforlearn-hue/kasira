@@ -63,6 +63,7 @@ export async function createProduct(formData: FormData) {
     min_stock: minStock,
     category_id: categoryId,
   });
+  if (error?.code === "23505") throw new Error("Barcode / SKU sudah digunakan di toko ini.");
   if (error) throw new Error(error.message);
   await logActivity("tambah_produk", { barang: name });
   revalidatePath("/produk");
@@ -102,6 +103,7 @@ export async function updateProduct(formData: FormData) {
       category_id: categoryId,
     })
     .eq("id", id);
+  if (error?.code === "23505") throw new Error("Barcode / SKU sudah digunakan di toko ini.");
   if (error) throw new Error(error.message);
 
   if (old && Number(old.price) !== price) {
