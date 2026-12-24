@@ -100,6 +100,7 @@ export default function PosClient({ products, storeId, userId }: {
     if (Object.keys(cart).length === 0) {
       localStorage.removeItem(draftKey);
       draftCreatedAtRef.current = null;
+      if (Object.keys(draftProducts).length > 0) setDraftProducts({});
       return;
     }
     if (!draftCreatedAtRef.current) draftCreatedAtRef.current = Date.now();
