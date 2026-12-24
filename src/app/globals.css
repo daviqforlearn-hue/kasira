@@ -7,7 +7,7 @@
   --kasira-forest: #0b4f3f;
   --kasira-ink: #202b25;
   --kasira-paper: #fbf3e7;
-  --kasira-clay: #0b6b52;
+  --kasira-clay: #8fca00;
 }
 
 html {
@@ -37,7 +37,7 @@ h4,
 }
 
 :focus-visible {
-  outline: 3px solid #0b6b52;
+  outline: 3px solid #8fca00;
   outline-offset: 3px;
 }
 
