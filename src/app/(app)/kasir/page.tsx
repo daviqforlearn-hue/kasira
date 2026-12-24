@@ -8,7 +8,7 @@ export default async function KasirPage() {
   if (!me || me.role === "pelanggan") return null;
 
   const supabase = createClient();
-  const [{ data: products }, { data: shift }] = await Promise.all([
+  const [{ data: products }, { data: shift }, { data: pendingSales }] = await Promise.all([
     supabase
       .from("products")
       .select("id, sku, name, price, stock")
@@ -21,6 +21,13 @@ export default async function KasirPage() {
       .eq("cashier_id", me.userId)
       .eq("status", "open")
       .maybeSingle(),
+    supabase
+      .from("sales")
+      .select("id, total, created_at, expires_at, sale_items(name, qty, price, subtotal)")
+      .eq("store_id", me.storeId)
+      .eq("cashier_id", me.userId)
+      .eq("status", "menunggu_pembayaran")
+      .order("created_at", { ascending: false }),
   ]);
 
   return (
@@ -32,7 +39,24 @@ export default async function KasirPage() {
         opening_cash: Number(shift.opening_cash),
       } : null} />
       {shift ? (
-        <PosClient key={`${me.storeId}:${me.userId}`} products={products ?? []} storeId={me.storeId} userId={me.userId} />
+        <PosClient
+          key={`${me.storeId}:${me.userId}`}
+          products={products ?? []}
+          storeId={me.storeId}
+          userId={me.userId}
+          pendingSales={(pendingSales ?? []).map((sale) => ({
+            id: sale.id,
+            total: Number(sale.total),
+            created_at: sale.created_at,
+            expires_at: sale.expires_at ?? sale.created_at,
+            sale_items: (sale.sale_items ?? []).map((item: { name: string; qty: number; price: number; subtotal: number }) => ({
+              name: item.name,
+              qty: Number(item.qty),
+              price: Number(item.price),
+              subtotal: Number(item.subtotal),
+            })),
+          }))}
+        />
       ) : (
         <div className="rounded-xl border border-dashed border-forest/20 bg-white/60 p-8 text-center text-sm text-ink/60">
           Buka shift terlebih dahulu untuk mulai melayani transaksi.
