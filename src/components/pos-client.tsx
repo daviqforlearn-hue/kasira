@@ -68,6 +68,7 @@ export default function PosClient({ products, categories, customers, pricing, st
   const [draftReady, setDraftReady] = useState(false);
   const draftKey = `kasira:pos-draft:${storeId}:${userId}`;
   const [msg, setMsg] = useState<Msg>(null);
+  const [isOnline, setIsOnline] = useState(true);
   const [pending, start] = useTransition();
 
   const byId = useMemo(
@@ -80,6 +81,17 @@ export default function PosClient({ products, categories, customers, pricing, st
   const removeDraft = useCallback(() => {
     try { localStorage.removeItem(draftKey); } catch {}
   }, [draftKey]);
+
+  useEffect(() => {
+    const updateOnlineStatus = () => setIsOnline(navigator.onLine);
+    updateOnlineStatus();
+    window.addEventListener("online", updateOnlineStatus);
+    window.addEventListener("offline", updateOnlineStatus);
+    return () => {
+      window.removeEventListener("online", updateOnlineStatus);
+      window.removeEventListener("offline", updateOnlineStatus);
+    };
+  }, []);
 
   useEffect(() => {
     if (draftReady) return;
@@ -315,6 +327,10 @@ export default function PosClient({ products, categories, customers, pricing, st
 
   function savePending() {
     if (lines.length === 0) return;
+    if (!isOnline) {
+      setMsg({ type: "err", text: "Koneksi terputus. Keranjang tersimpan di perangkat, tetapi transaksi belum tercatat. Sambungkan internet untuk menyimpan transaksi." });
+      return;
+    }
     const items = lines.map((l) => ({ product_id: l.product.id, qty: l.qty }));
     const payloadSignature = `pending:${JSON.stringify({ items, customerId: selectedCustomerId || null })}`;
     if (!requestRef.current || requestRef.current.signature !== payloadSignature) {
@@ -356,6 +372,10 @@ export default function PosClient({ products, categories, customers, pricing, st
 
   function pay() {
     if (lines.length === 0) return;
+    if (!isOnline) {
+      setMsg({ type: "err", text: "Koneksi terputus. Keranjang tersimpan di perangkat, tetapi penjualan belum tercatat. Sambungkan internet sebelum menerima pembayaran." });
+      return;
+    }
     if (method === "tunai" && paidNum < total) {
       setMsg({ type: "err", text: "Nominal bayar masih kurang" });
       return;
@@ -415,7 +435,9 @@ export default function PosClient({ products, categories, customers, pricing, st
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
+    <div className="space-y-4">
+      {!isOnline && <p role="alert" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">Mode offline: keranjang disimpan sementara di perangkat. Penjualan belum dapat dicatat dan jangan menerima pembayaran sampai koneksi kembali.</p>}
+      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
       <section>
         {pendingSales.length > 0 && (
           <div className="mb-6 space-y-3">
@@ -599,19 +621,20 @@ export default function PosClient({ products, categories, customers, pricing, st
 
         <button
           onClick={savePending}
-          disabled={pending || lines.length === 0}
+          disabled={pending || !isOnline || lines.length === 0}
           className="mt-5 w-full rounded-full border border-forest px-4 py-3 font-medium text-forest disabled:opacity-50"
         >
           {pending ? "Menyimpan..." : "Simpan menunggu pembayaran"}
         </button>
         <button
           onClick={pay}
-          disabled={pending || lines.length === 0 || (method !== "tunai" && !paymentConfirmed)}
+          disabled={pending || !isOnline || lines.length === 0 || (method !== "tunai" && !paymentConfirmed)}
           className="mt-5 w-full rounded-full bg-forest py-3 font-medium text-white disabled:opacity-50"
         >
           {pending ? "Menyimpan..." : "Bayar"}
         </button>
       </aside>
+      </div>
     </div>
   );
 }
