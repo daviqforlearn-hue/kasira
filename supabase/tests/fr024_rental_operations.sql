@@ -48,6 +48,37 @@ begin
   exception when check_violation then v_rejected:=true;
   end;
   if not v_rejected then raise exception 'Asset with active future booking entered maintenance'; end if;
+  insert into public.rental_payments(store_id,booking_id,amount,method,status)
+  values(v_store,v_booking,500000,'transfer','confirmed');
+
+  v_rejected:=false;
+  begin
+    update public.rental_bookings set status='cancelled' where id=v_booking;
+  exception when check_violation then v_rejected:=true;
+  end;
+  if not v_rejected then raise exception 'Paid booking was cancelled before full refund'; end if;
+
+  insert into public.rental_refunds(store_id,payment_id,amount,method,reason)
+  select v_store,p.id,500000,'transfer','Test refund'
+  from public.rental_payments p where p.booking_id=v_booking and p.status='confirmed';
+
+  update public.rental_bookings set status='cancelled' where id=v_booking;
+  if not exists(select 1 from public.rental_bookings where id=v_booking and status='cancelled') then
+    raise exception 'Booking could not be cancelled after full refund';
+  end if;
+
+  v_rejected:=false;
+  begin
+    insert into public.rental_payments(store_id,booking_id,amount,method,status)
+    values(v_store,v_booking,10000,'cash','confirmed');
+  exception when check_violation then v_rejected:=true;
+  end;
+  if not v_rejected then raise exception 'Payment was accepted after booking cancellation'; end if;
+
+  if has_table_privilege('authenticated','public.rental_refunds','update')
+    or has_table_privilege('authenticated','public.rental_refunds','delete') then
+    raise exception 'Rental refund ledger is not append-only';
+  end if;
 
   -- Status changes must follow the allowed lifecycle.
   v_rejected:=false;
