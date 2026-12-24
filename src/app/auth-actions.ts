@@ -17,7 +17,7 @@ function authCallbackUrl(next: string): string | undefined {
 
 export async function forgotPassword(formData: FormData): Promise<AuthResult> {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
-  if (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return { error: "Masukkan alamat email yang valid." };
   }
   const redirectTo = authCallbackUrl("/atur-sandi");
