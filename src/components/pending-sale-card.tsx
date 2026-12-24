@@ -7,10 +7,17 @@ import { rupiah } from "@/lib/format";
 
 type PendingSale = {
   id: string;
+  subtotal: number;
+  discount_amount: number;
+  tax_rate: number;
+  tax_amount: number;
+  rounding_adjustment: number;
+  customer_name: string;
+  member_discount_percent: number;
   total: number;
   created_at: string;
   expires_at: string;
-  sale_items: { name: string; qty: number; price: number; subtotal: number }[];
+  sale_items: { name: string; qty: number; price: number; subtotal: number; discount_amount: number; line_total: number }[];
 };
 
 export default function PendingSaleCard({ sale }: { sale: PendingSale }) {
@@ -97,15 +104,32 @@ export default function PendingSaleCard({ sale }: { sale: PendingSale }) {
 
       <ul className="my-3 space-y-1 border-y border-forest/10 py-3 text-xs">
         {sale.sale_items.map((item, index) => (
-          <li key={index} className="flex justify-between gap-3">
-            <span>{item.name} × {item.qty}</span>
-            <span>{rupiah(Number(item.subtotal))}</span>
+          <li key={index}>
+            <div className="flex justify-between gap-3">
+              <span>{item.name} × {item.qty}</span>
+              <span>{rupiah(Number(item.subtotal))}</span>
+            </div>
+            {Number(item.discount_amount) > 0 && (
+              <div className="flex justify-between text-ink/50">
+                <span>Diskon barang</span><span>-{rupiah(Number(item.discount_amount))}</span>
+              </div>
+            )}
+            <div className="flex justify-between font-medium">
+              <span>Setelah diskon</span><span>{rupiah(Number(item.line_total))}</span>
+            </div>
           </li>
         ))}
       </ul>
-      <p className="mb-3 flex justify-between font-semibold">
-        <span>Total</span><span>{rupiah(total)}</span>
-      </p>
+      {sale.customer_name && (
+        <p className="mb-2 text-xs text-forest">Member: {sale.customer_name} · Diskon {Number(sale.member_discount_percent)}%</p>
+      )}
+      <div className="mb-3 space-y-1 border-t border-forest/10 pt-2 text-xs">
+        <p className="flex justify-between"><span>Subtotal</span><span>{rupiah(Number(sale.subtotal))}</span></p>
+        {Number(sale.discount_amount) > 0 && <p className="flex justify-between text-forest"><span>Diskon member</span><span>-{rupiah(Number(sale.discount_amount))}</span></p>}
+        {Number(sale.tax_amount) > 0 && <p className="flex justify-between"><span>Pajak ({Number(sale.tax_rate)}%)</span><span>{rupiah(Number(sale.tax_amount))}</span></p>}
+        {Number(sale.rounding_adjustment) !== 0 && <p className="flex justify-between"><span>Pembulatan</span><span>{rupiah(Number(sale.rounding_adjustment))}</span></p>}
+        <p className="flex justify-between border-t border-forest/10 pt-2 text-sm font-semibold"><span>Total</span><span>{rupiah(total)}</span></p>
+      </div>
 
       {expired && (
         <p className="mb-3 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">
