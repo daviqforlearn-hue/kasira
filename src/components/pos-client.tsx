@@ -77,9 +77,9 @@ export default function PosClient({ products, categories, customers, pricing, st
     [products, draftProducts]
   );
 
-  function removeDraft() {
+  const removeDraft = useCallback(() => {
     try { localStorage.removeItem(draftKey); } catch {}
-  }
+  }, [draftKey]);
 
   useEffect(() => {
     if (draftReady) return;
@@ -129,7 +129,7 @@ export default function PosClient({ products, categories, customers, pricing, st
     } finally {
       setDraftReady(true);
     }
-  }, [draftKey, byId, draftReady, customers]);
+  }, [draftKey, byId, draftReady, customers, removeDraft]);
 
   useEffect(() => {
     if (!draftReady) return;
@@ -159,7 +159,7 @@ export default function PosClient({ products, categories, customers, pricing, st
     } catch {
       setMsg({ type: "err", text: "Transaksi tetap berjalan, tetapi penyimpanan sementara di perangkat tidak tersedia." });
     }
-  }, [draftReady, cart, draftProducts, byId, paid, method, selectedCustomerId, draftKey]);
+  }, [draftReady, cart, draftProducts, byId, paid, method, selectedCustomerId, draftKey, removeDraft]);
 
   const lines = Object.entries(cart)
     .map(([id, qty]) => ({ product: byId.get(id)!, qty }))
