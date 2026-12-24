@@ -23,7 +23,7 @@ export default async function RiwayatPage() {
   const supabase = createClient();
   const { data: sales } = await supabase
     .from("sales")
-    .select("id, total, paid, change_amount, method, status, alasan_batal, created_at, paid_at, sale_items(id, product_id, name, qty, price, subtotal), sale_returns(id, status, reason, refund_amount, refund_method, created_at, sale_return_items(product_name, quantity, condition, subtotal))")
+    .select("id, total, paid, change_amount, method, status, alasan_batal, created_at, paid_at, sale_items(id, product_id, name, qty, price, subtotal), sale_returns(id, status, reason, refund_amount, refund_method, created_at, sale_return_items(sale_item_id, product_name, quantity, condition, subtotal))")
     .gte("created_at", since.toISOString())
     .order("created_at", { ascending: false })
     .limit(100);
@@ -44,7 +44,7 @@ export default async function RiwayatPage() {
       {(sales ?? []).map((s) => {
         const st = statusInfo[s.status] ?? statusInfo.selesai;
         type SaleLine = { id: string; product_id: string | null; name: string; qty: number; price: number; subtotal: number };
-        type ReturnLine = { product_name: string; quantity: number; condition: string; subtotal: number };
+        type ReturnLine = { sale_item_id: string; product_name: string; quantity: number; condition: string; subtotal: number };
         type ReturnRow = { id: string; status: string; reason: string; refund_amount: number; refund_method: string; created_at: string; sale_return_items?: ReturnLine[] };
         const saleItems = (s.sale_items ?? []) as SaleLine[];
         const returns = (s.sale_returns ?? []) as ReturnRow[];
@@ -52,8 +52,7 @@ export default async function RiwayatPage() {
         for (const r of returns) {
           if (r.status === "menunggu" || r.status === "disetujui") {
             for (const ri of r.sale_return_items ?? []) {
-              const matchingLine = saleItems.find((line) => line.name === ri.product_name);
-              if (matchingLine) returnedByLine.set(matchingLine.id, (returnedByLine.get(matchingLine.id) ?? 0) + Number(ri.quantity));
+              returnedByLine.set(ri.sale_item_id, (returnedByLine.get(ri.sale_item_id) ?? 0) + Number(ri.quantity));
             }
           }
         }
