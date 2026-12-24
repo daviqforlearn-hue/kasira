@@ -8,7 +8,7 @@ import { getCurrentRole } from "@/lib/auth-role";
 export type AuthResult = { error?: string; info?: string };
 
 function authCallbackUrl(next: string): string | undefined {
-  const origin = headers().get("origin") ?? process.env.NEXT_PUBLIC_SITE_URL;
+  const origin = process.env.NEXT_PUBLIC_SITE_URL ?? headers().get("origin");
   if (!origin) return undefined;
   const url = new URL("/auth/callback", origin);
   url.searchParams.set("next", next);
