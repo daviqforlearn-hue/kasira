@@ -30,17 +30,33 @@ export async function login(formData: FormData): Promise<AuthResult> {
   }
 
   const supabase = createClient();
-  const admin = adminClient();
+
+  // Rate limiting wajib berjalan di server dengan service-role key.
+  // Jangan melewati pemeriksaan ini jika konfigurasi staging/production belum lengkap.
+  let admin: ReturnType<typeof adminClient>;
+  try {
+    admin = adminClient();
+  } catch {
+    return { error: "Layanan login belum dikonfigurasi dengan benar. Hubungi administrator." };
+  }
+
   const { data: blocked, error: blockError } = await admin.rpc("login_blocked", { p_email: email });
-  if (blockError) return { error: "Layanan login sedang bermasalah. Coba lagi beberapa saat." };
-  if (blocked) return { error: "Terlalu banyak percobaan gagal. Coba lagi dalam 15 menit" };
+  if (blockError) {
+    console.error("login_blocked gagal:", blockError.message);
+    return { error: "Layanan login sedang bermasalah. Coba lagi beberapa saat." };
+  }
+  if (blocked) return { error: "Terlalu banyak percobaan gagal. Coba lagi dalam 15 menit." };
 
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) {
-    await admin.rpc("login_failed", { p_email: email });
-    return { error: "Email atau kata sandi salah" };
+    const { error: failedError } = await admin.rpc("login_failed", { p_email: email });
+    if (failedError) console.error("login_failed gagal:", failedError.message);
+    // Supabase sengaja tidak membedakan email yang belum terdaftar dan sandi yang salah.
+    return { error: "Email atau kata sandi salah. Jika belum punya akun, pilih Daftar." };
   }
-  await admin.rpc("login_succeeded", { p_email: email });
+
+  const { error: successError } = await admin.rpc("login_succeeded", { p_email: email });
+  if (successError) console.error("login_succeeded gagal:", successError.message);
 
   const me = await getCurrentRole();
   if (!me) {
