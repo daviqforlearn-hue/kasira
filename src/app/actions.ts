@@ -22,46 +22,6 @@ function adminClient() {
   });
 }
 
-export async function login(formData: FormData): Promise<AuthResult> {
-  const email = String(formData.get("email") ?? "").trim().toLowerCase();
-  const password = String(formData.get("password") ?? "");
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !password) {
-    return { error: "Masukkan email dan kata sandi yang valid" };
-  }
-
-  // Supabase Auth handles credential validation and its built-in rate limits.
-  // Do not require the service-role secret for ordinary user sign-in.
-  const supabase = createClient();
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) {
-    return { error: "Email atau kata sandi salah. Jika belum punya akun, pilih Daftar." };
-  }
-
-  const me = await getCurrentRole();
-  if (!me) {
-    await supabase.auth.signOut();
-    return { error: "Akun berhasil masuk, tetapi belum memiliki toko aktif. Hubungi pemilik toko." };
-  }
-
-  await logActivity("login");
-  redirect("/kasir");
-}
-
-export async function signup(formData: FormData): Promise<AuthResult> {
-  const supabase = createClient();
-  const namaToko = String(formData.get("nama_toko") ?? "").trim() || "Toko Saya";
-  const { data, error } = await supabase.auth.signUp({
-    email: String(formData.get("email") ?? ""),
-    password: String(formData.get("password") ?? ""),
-    options: { data: { nama_toko: namaToko } },
-  });
-  if (error) return { error: error.message };
-  if (!data.session) {
-    return { info: "Akun dibuat. Cek email Anda untuk konfirmasi, lalu masuk." };
-  }
-  redirect("/kasir");
-}
-
 export async function logout() {
   const supabase = createClient();
   await supabase.auth.signOut();
@@ -107,10 +67,14 @@ export async function updateProduct(formData: FormData) {
   const id = String(formData.get("id"));
   const name = String(formData.get("name") ?? "").trim();
   const price = Number(formData.get("price") ?? 0);
+  const cost = Number(formData.get("cost") ?? 0);
   const skuInput = String(formData.get("sku") ?? "").trim();
   const sku = skuInput || `AUTO-${crypto.randomUUID()}`;
-  if (!name) throw new Error("Nama produk wajib diisi");
-  if (!Number.isFinite(price) || price < 0) throw new Error("Harga jual tidak valid");
+  if (!name || name.length > 150) throw new Error("Nama produk wajib diisi (maksimal 150 karakter)");
+  if (!Number.isFinite(price) || price < 0 || !Number.isFinite(cost) || cost < 0) {
+    throw new Error("Harga jual dan modal harus angka positif atau nol");
+  }
+  if (sku.length > 64) throw new Error("SKU maksimal 64 karakter");
 
   const { data: old } = await supabase.from("products").select("name, price").eq("id", id).maybeSingle();
   const { error } = await supabase
@@ -119,7 +83,7 @@ export async function updateProduct(formData: FormData) {
       sku,
       name,
       price,
-      cost: Number(formData.get("cost") ?? 0),
+      cost,
     })
     .eq("id", id);
   if (error) throw new Error(error.message);
@@ -201,11 +165,12 @@ export async function checkout(
 export async function updateStore(formData: FormData) {
   const me = await getCurrentRole();
   if (!me || me.role === "kasir" || me.role === "pelanggan") throw new Error("Tidak punya akses");
+  const name = String(formData.get("name") ?? "").trim();
+  const address = String(formData.get("address") ?? "").trim();
+  if (!name || name.length > 100) throw new Error("Nama toko wajib diisi (maksimal 100 karakter)");
+  if (address.length > 250) throw new Error("Alamat maksimal 250 karakter");
   const supabase = createClient();
-  const patch: Record<string, unknown> = {
-    name: String(formData.get("name") ?? "").trim(),
-    address: String(formData.get("address") ?? "").trim(),
-  };
+  const patch: Record<string, unknown> = { name, address };
   if (formData.get("hapus_logo") === "1") patch.logo_url = null;
 
   const logo = formData.get("logo");
@@ -216,7 +181,7 @@ export async function updateStore(formData: FormData) {
     patch.logo_url = `data:${logo.type};base64,${b64}`;
   }
 
-  const { error } = await supabase.from("stores").update(patch).eq("id", String(formData.get("id")));
+  const { error } = await supabase.from("stores").update(patch).eq("id", me.storeId);
   if (error) throw new Error(error.message);
   await logActivity("ubah_toko");
   revalidatePath("/pengaturan");
@@ -274,6 +239,7 @@ export async function addStaff(formData: FormData): Promise<AuthResult> {
   const password = String(formData.get("password") ?? "");
   const role = String(formData.get("role") ?? "kasir");
   const undang = formData.get("undang") === "1";
+  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return { error: "Email staf tidak valid" };
   if (!["kasir", "admin"].includes(role)) return { error: "Peran tidak valid" };
   if (role === "admin" && me.role !== "pemilik") return { error: "Hanya pemilik yang bisa menambah admin" };
   if (!undang && password.length < 8) return { error: "Isi kata sandi sementara (min. 8 karakter) atau pilih kirim undangan" };
