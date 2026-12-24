@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   description: "Pilih paket Kasira sesuai ukuran dan kebutuhan operasional toko.",
 };
 
-const plans = [
+const plans: { name: string; price: number; description: string; limits: string[]; featured: boolean; href?: string; cta: string; available?: boolean }[] = [
   { name: "Gratis", price: 0, description: "Untuk mulai menata operasional satu toko.", limits: ["1 kasir", "1 cabang", "Maksimal 300 transaksi per bulan"], featured: false, href: "/daftar", cta: "Mulai gratis" },
   { name: "Toko", price: 149000, description: "Untuk toko dengan aktivitas harian yang terus berjalan.", limits: ["Kasir tanpa batas", "1 cabang", "Operasional toko dan laporan"], featured: true, href: "/kontak", cta: "Ajukan aktivasi" },
   { name: "Multi-cabang", price: 349000, description: "Paket untuk beberapa lokasi. Fitur cabang masih dalam pengembangan.", limits: ["Rencana hingga 5 cabang", "Pengelolaan stok lintas cabang belum aktif"], featured: false, available: false, cta: "Belum tersedia" },
