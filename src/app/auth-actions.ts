@@ -24,7 +24,8 @@ export async function forgotPassword(formData: FormData): Promise<AuthResult> {
   if (!redirectTo) return { error: "Konfigurasi alamat aplikasi belum lengkap." };
 
   const supabase = createClient();
-  await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+  if (error) return { error: "Tautan pemulihan belum dapat dikirim. Coba beberapa saat lagi." };
   // Pesan sengaja sama, baik email ditemukan maupun tidak, untuk mencegah enumerasi akun.
   return { info: "Jika email terdaftar, tautan pemulihan akan dikirim. Periksa kotak masuk dan folder spam." };
 }
