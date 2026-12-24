@@ -39,9 +39,33 @@ export async function middleware(request: NextRequest) {
   }
 
   if (path === "/login" && user) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/kasir";
-    return NextResponse.redirect(url);
+    if (user.app_metadata?.account_type === "pelanggan") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/pelanggan";
+      return NextResponse.redirect(url);
+    }
+
+    // Resolve store access from database as well, so existing owners and
+    // staff accounts continue to work even if their JWT predates metadata changes.
+    const { data: owned } = await supabase
+      .from("stores")
+      .select("id")
+      .eq("owner_id", user.id)
+      .maybeSingle();
+    const { data: member } = owned
+      ? { data: null }
+      : await supabase
+          .from("store_members")
+          .select("id")
+          .eq("user_id", user.id)
+          .eq("active", true)
+          .maybeSingle();
+
+    if (owned || member) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/kasir";
+      return NextResponse.redirect(url);
+    }
   }
 
   return response;
