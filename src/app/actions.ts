@@ -153,6 +153,7 @@ export async function openShift(formData: FormData): Promise<ShiftActionResult> 
     p_opening_cash: openingCash,
   });
   if (error) return { error: error.message };
+  try { await logActivity("buka_shift", { modal_awal: openingCash }); } catch {}
   revalidatePath("/kasir");
   return { info: "Shift berhasil dibuka. Kasir sudah bisa mulai bertransaksi." };
 }
@@ -191,6 +192,14 @@ export async function closeShift(formData: FormData): Promise<ShiftActionResult>
     };
   }
 
+  try {
+    await logActivity("tutup_shift", {
+      kas_fisik: closingCash,
+      kas_seharusnya: expectedCash,
+      selisih: difference,
+      keterangan: note,
+    });
+  } catch {}
   revalidatePath("/kasir");
   revalidatePath("/riwayat");
   revalidatePath("/laporan");
