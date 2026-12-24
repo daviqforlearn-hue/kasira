@@ -629,10 +629,12 @@ export async function resolveSaleReturn(formData: FormData) {
     throw new Error("Nomor pengajuan retur tidak valid");
   }
   const approve = formData.get("approve") === "1";
+  const refundConfirmed = formData.get("refund_confirmed") === "1";
   const supabase = createClient();
   const { error } = await supabase.rpc("resolve_sale_return", {
     p_return_id: returnId,
     p_approve: approve,
+    p_refund_confirmed: refundConfirmed,
   });
   if (error) throw new Error(error.message);
   try { await logActivity(approve ? "retur_disetujui" : "retur_ditolak", { retur_id: returnId.slice(0, 8).toUpperCase() }); } catch {}
