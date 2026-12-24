@@ -297,6 +297,7 @@ export async function addStaff(formData: FormData): Promise<AuthResult> {
       password,
       email_confirm: true,
       user_metadata: { staff: true },
+      app_metadata: { account_type: "staff" },
     });
     if (error || !data.user) return { error: error?.message ?? "Gagal membuat akun" };
     userId = data.user.id;
