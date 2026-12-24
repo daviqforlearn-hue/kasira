@@ -24,7 +24,7 @@ export default function ShiftPanel({ shift }: { shift: Shift | null }) {
     start(async () => {
       const result = await openShift(formData);
       setMessage(result);
-      if (result.info) router.refresh();
+      if (result.info) { setClosingCash(""); setNote(""); router.refresh(); }
     });
   }
 
@@ -125,7 +125,16 @@ export default function ShiftPanel({ shift }: { shift: Shift | null }) {
           )}
         </p>
       )}
-      {message?.info && <p role="status" className="mt-3 text-sm text-forest">{message.info}</p>}
+      {message?.info && (
+        <p role="status" className="mt-3 text-sm text-forest">
+          {message.info}
+          {message.expectedCash !== undefined && message.difference !== undefined && (
+            <span className="mt-1 block">
+              Kas seharusnya {rupiah(message.expectedCash)}. Selisih {rupiah(message.difference)}.
+            </span>
+          )}
+        </p>
+      )}
     </section>
   );
 }
