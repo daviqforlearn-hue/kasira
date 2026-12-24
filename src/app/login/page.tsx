@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Suspense, useState, useTransition } from "react";
 import { loginAccount, signupAccount, type AuthResult } from "@/app/auth-actions";
 
@@ -108,6 +108,11 @@ function LoginForm() {
             <input name="password" type="password" minLength={mode === "daftar" ? 8 : 1} autoComplete={mode === "daftar" ? "new-password" : "current-password"} required className="w-full rounded-lg border border-forest/15 px-3 py-2.5 outline-none focus:border-forest" />
             {mode === "daftar" && <span className="mt-1 block text-xs text-ink/50">Minimal 8 karakter.</span>}
           </label>
+          {mode === "masuk" && (
+            <div className="text-right text-xs">
+              <Link href="/lupa-sandi" className="text-forest underline underline-offset-4">Lupa kata sandi?</Link>
+            </div>
+          )}
 
           {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
           {info && <p role="status" className="text-sm text-forest">{info}</p>}
