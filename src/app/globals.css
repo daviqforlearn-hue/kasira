@@ -103,15 +103,16 @@ a {
 
 /* Shared product styling for the interactive demo workspace. */
 .kasira-demo {
-  background: #f5f3ec !important;
+  background: #fbf3e7 !important;
   color: #202b25 !important;
   font-family: var(--font-sans), system-ui, sans-serif;
 }
 
 .kasira-demo > header {
-  border-color: #e1e4da !important;
-  background: rgba(255, 255, 255, 0.92) !important;
-  box-shadow: 0 4px 22px rgba(31, 49, 36, 0.035);
+  border-color: rgba(255,255,255,.12) !important;
+  background: rgba(16, 38, 8, 0.96) !important;
+  color: #f6f7e9 !important;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.16);
   backdrop-filter: blur(14px);
 }
 
@@ -178,3 +179,16 @@ a {
 .kasira-demo .text-slate-500 { color: #737a70 !important; }
 .kasira-demo .border-slate-200 { border-color: #e5d8c4 !important; }
 .kasira-demo .bg-slate-50 { background-color: #f7f0e4 !important; }
+
+.kasira-demo > header a,
+.kasira-demo > header span,
+.kasira-demo > header button { color: #f6f7e9; }
+.kasira-demo > header a.rounded-lg.bg-emerald-900,
+.kasira-demo > header a[href="/daftar"] {
+  background: #b7f000 !important;
+  color: #172b0d !important;
+}
+.kasira-demo .bg-white { background-color: #fffaf1; }
+.kasira-demo .bg-white\/90 { background-color: rgba(255,250,241,.92); }
+.kasira-demo .text-emerald-900 { color: #0b4f3f !important; }
+.kasira-demo > header .text-emerald-900 { color: #f6f7e9 !important; }
