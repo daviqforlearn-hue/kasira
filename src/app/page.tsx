@@ -10,7 +10,7 @@ const features = [
   { number: "06", title: "Struk siap dicetak", desc: "Simpan transaksi dan cetak ulang nota saat pelanggan membutuhkannya." },
 ];
 
-const plans = [
+const plans: { name: string; price: number; desc: string; items: string[]; cta: string; href?: string; highlight?: boolean; available?: boolean }[] = [
   { name: "Gratis", price: 0, desc: "Untuk mulai mengelola satu toko.", items: ["1 kasir", "1 cabang", "300 transaksi per bulan"], cta: "Mulai gratis", href: "/daftar" },
   { name: "Toko", price: 149000, desc: "Untuk toko dengan aktivitas harian yang terus berjalan.", items: ["Kasir tanpa batas", "1 cabang", "Fitur operasional toko"], cta: "Ajukan aktivasi", href: "/kontak", highlight: true },
   { name: "Multi-cabang", price: 349000, desc: "Paket untuk beberapa lokasi. Fitur cabang masih dalam pengembangan.", items: ["Rencana hingga 5 cabang", "Pengelolaan stok lintas cabang belum aktif"], cta: "Belum tersedia", available: false },
