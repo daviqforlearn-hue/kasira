@@ -25,7 +25,7 @@ export default async function LaporanPage() {
   startToday.setHours(0, 0, 0, 0);
 
   const all = sales ?? [];
-  const today = all.filter((s) => new Date(s.paid_at) >= startToday);
+  const today = all.filter((s) => s.paid_at ? new Date(s.paid_at) >= startToday : false);
   const sumToday = today.reduce((a, s) => a + Number(s.total), 0);
   const sum30 = all.reduce((a, s) => a + Number(s.total), 0);
 
