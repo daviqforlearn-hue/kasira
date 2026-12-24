@@ -6,7 +6,7 @@ import type { FormEvent } from "react";
 
 const supportEmail = "daviq9229@gmail.com";
 const supportPhone = "081533465250";
-const whatsappLink = "https://wa.me/628153365250";
+const whatsappLink = "https://wa.me/6281533465250";
 
 export default function ContactPage() {
   const [sent, setSent] = useState(false);
