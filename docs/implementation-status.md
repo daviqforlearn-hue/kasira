@@ -26,7 +26,7 @@ This tracker follows the 30 requirements in the project SRS. A requirement is no
 | FR-017 | Store registration | In progress | Staging SQL verifies owner signup creates a store and customer signup does not; address and payment-method setup remain. |
 | FR-018 | Subscription plans and limits | In progress | Plan selection exists; enforce limits, 14-day trial and non-destructive plan changes. |
 | FR-022 | Digital receipt and store logo | Not started | Add shareable receipt and include store name/logo. |
-| FR-023 | Import products from Excel/CSV | Not started | Add column mapping, validation and row-level error report. |
+| FR-023 | Import products from Excel/CSV | In progress | Added manager-only CSV UTF-8 import (max 2 MB/1,000 rows), required/optional header validation, tenant-scoped category matching, duplicate SKU checks, safe defaults, partial valid-row insert and row-numbered error report. Native .xlsx upload, editable column mapping/preview and browser acceptance tests remain. Excel files can currently be saved as CSV UTF-8 before import. |
 | FR-025 | Download store data | In progress | Existing exports exist; complete product-list and full sales-history export coverage. |
 | FR-021 | Discounts, member pricing, VAT and rounding | Not started | Add item/order/customer discounts, tax and rounding rules to checkout and receipt. |
 | FR-024 | Variants, serials, warranty and expiry | Not started | Add variant-level stock, unique serial tracking, warranty and expiry alerts. |
