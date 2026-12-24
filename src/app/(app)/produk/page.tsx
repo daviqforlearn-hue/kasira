@@ -2,6 +2,7 @@ import { requireManager } from "@/lib/auth-role";
 import { createClient } from "@/lib/supabase/server";
 import { createProduct, deleteProduct, restock, updateProduct, createCategory, updateCategory, deleteCategory, activateProduct } from "@/app/actions";
 import { rupiah } from "@/lib/format";
+import ProductCsvImport from "@/components/product-csv-import";
 
 export default async function ProdukPage() {
   await requireManager();
@@ -23,6 +24,8 @@ export default async function ProdukPage() {
   return (
     <div className="space-y-8">
       <h1 className="text-2xl font-semibold tracking-tight">Produk</h1>
+
+      <ProductCsvImport />
 
       <section className="space-y-3 rounded-2xl border border-forest/10 bg-white p-5">
         <div>
