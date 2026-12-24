@@ -484,6 +484,24 @@ export async function addStaff(formData: FormData): Promise<AuthResult> {
   if (!undang && password.length < 8) return { error: "Isi kata sandi sementara (min. 8 karakter) atau pilih kirim undangan" };
 
   const admin = adminClient();
+  if (role === "kasir") {
+    const { data: storePlan, error: planError } = await admin
+      .from("stores")
+      .select("plan")
+      .eq("id", me.storeId)
+      .single();
+    if (planError || !storePlan) return { error: "Paket toko tidak dapat diverifikasi. Coba lagi." };
+    if (storePlan.plan === "gratis") {
+      const { count, error: countError } = await admin
+        .from("store_members")
+        .select("id", { count: "exact", head: true })
+        .eq("store_id", me.storeId)
+        .eq("role", "kasir")
+        .eq("active", true);
+      if (countError) return { error: "Batas kasir paket Gratis tidak dapat diverifikasi. Coba lagi." };
+      if ((count ?? 0) >= 1) return { error: "Paket Gratis hanya mendukung 1 akun kasir aktif. Hubungi Kasira untuk mengajukan paket Toko." };
+    }
+  }
   let userId: string;
   if (undang) {
     const origin = process.env.NEXT_PUBLIC_SITE_URL ?? headers().get("origin");
