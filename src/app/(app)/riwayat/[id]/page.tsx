@@ -8,11 +8,14 @@ const methodLabel: Record<string, string> = { tunai: "Tunai", transfer: "Transfe
 
 export default async function StrukPage({ params }: { params: { id: string } }) {
   const supabase = createClient();
-  const { data: sale } = await supabase
-    .from("sales")
-    .select("id, total, paid, change_amount, method, created_at, sale_items(name, qty, price, subtotal)")
-    .eq("id", params.id)
-    .single();
+  const [{ data: sale }, { data: store }] = await Promise.all([
+    supabase
+      .from("sales")
+      .select("id, total, paid, change_amount, method, created_at, sale_items(name, qty, price, subtotal)")
+      .eq("id", params.id)
+      .single(),
+    supabase.from("stores").select("name, logo_url").single(),
+  ]);
   if (!sale) notFound();
 
   return (
@@ -23,7 +26,13 @@ export default async function StrukPage({ params }: { params: { id: string } }) 
       </div>
 
       <article className="rounded-2xl border border-forest/10 bg-white p-6 font-mono text-sm print:border-0 print:p-0">
-        <h1 className="text-center text-lg font-bold">Kasira</h1>
+        <div className="flex flex-col items-center gap-2">
+          {store?.logo_url && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={store.logo_url} alt="" className="h-12 w-12 object-contain" />
+          )}
+          <h1 className="text-center text-lg font-bold">{store?.name ?? "Kasira"}</h1>
+        </div>
         <p className="text-center text-xs text-ink/60">
           {new Date(sale.created_at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}
         </p>

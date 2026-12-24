@@ -1,6 +1,9 @@
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentRole } from "@/lib/auth-role";
 import { updateStore, changePlan } from "@/app/actions";
 import ChangePasswordForm from "@/components/change-password-form";
+import DeleteAccountForm from "@/components/delete-account-form";
 
 const planInfo: Record<string, { label: string; items: string[] }> = {
   gratis: {
@@ -17,46 +20,68 @@ const planInfo: Record<string, { label: string; items: string[] }> = {
   },
 };
 
+const roleLabel: Record<string, string> = { pemilik: "Pemilik", admin: "Admin", kasir: "Kasir" };
 const input = "w-full rounded-lg border border-forest/15 bg-white px-3 py-2.5 outline-none focus:border-forest";
 const card = "space-y-4 rounded-2xl border border-forest/10 bg-white p-6";
 
 export default async function PengaturanPage() {
+  const me = await getCurrentRole();
+  const isManager = !!me && me.role !== "kasir";
+  const isOwner = me?.role === "pemilik";
+
   const supabase = createClient();
   const [{ data: store }, { data: { user } }] = await Promise.all([
-    supabase.from("stores").select("id, name, address, plan").single(),
+    supabase.from("stores").select("id, name, address, plan, logo_url").single(),
     supabase.auth.getUser(),
   ]);
-
   const plan = planInfo[store?.plan ?? "gratis"] ?? planInfo.gratis;
 
   return (
     <div className="max-w-xl space-y-8">
       <h1 className="text-2xl font-semibold tracking-tight">Pengaturan</h1>
 
-      <section className={card}>
-        <h2 className="font-semibold">Toko</h2>
-        {store ? (
-          <form action={updateStore} className="space-y-4">
-            <input type="hidden" name="id" value={store.id} />
-            <label className="block text-sm">
-              <span className="mb-1 block text-ink/70">Nama toko</span>
-              <input name="name" defaultValue={store.name} required className={input} />
-            </label>
-            <label className="block text-sm">
-              <span className="mb-1 block text-ink/70">Alamat</span>
-              <textarea name="address" defaultValue={store.address} rows={3} className={input} />
-            </label>
-            <button className="rounded-full bg-forest px-6 py-2.5 text-sm font-medium text-white">Simpan</button>
-          </form>
-        ) : (
-          <p className="text-sm text-ink/60">Data toko belum tersedia.</p>
-        )}
-      </section>
+      {isManager && (
+        <section className={card}>
+          <h2 className="font-semibold">Toko</h2>
+          {store ? (
+            <form action={updateStore} className="space-y-4">
+              <input type="hidden" name="id" value={store.id} />
+              <label className="block text-sm">
+                <span className="mb-1 block text-ink/70">Nama toko</span>
+                <input name="name" defaultValue={store.name} required className={input} />
+              </label>
+              <label className="block text-sm">
+                <span className="mb-1 block text-ink/70">Alamat</span>
+                <textarea name="address" defaultValue={store.address} rows={3} className={input} />
+              </label>
+              <label className="block text-sm">
+                <span className="mb-1 block text-ink/70">Logo toko (PNG atau JPG, maks 150 KB)</span>
+                <input name="logo" type="file" accept="image/png,image/jpeg" className="text-sm" />
+              </label>
+              {store.logo_url && (
+                <div className="flex items-center gap-4">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={store.logo_url} alt="Logo toko" className="h-14 w-14 rounded-lg border border-forest/10 object-contain" />
+                  <label className="flex items-center gap-2 text-sm text-ink/70">
+                    <input type="checkbox" name="hapus_logo" value="1" /> Hapus logo
+                  </label>
+                </div>
+              )}
+              <button className="rounded-full bg-forest px-6 py-2.5 text-sm font-medium text-white">Simpan</button>
+            </form>
+          ) : (
+            <p className="text-sm text-ink/60">Data toko belum tersedia.</p>
+          )}
+        </section>
+      )}
 
       <section className={card}>
         <h2 className="font-semibold">Akun</h2>
         <p className="text-sm text-ink/60">
           Email: <span className="font-medium text-ink">{user?.email ?? "-"}</span>
+        </p>
+        <p className="text-sm text-ink/60">
+          Peran: <span className="font-medium text-forest">{roleLabel[me?.role ?? ""] ?? "-"}</span>
         </p>
         <div className="border-t border-forest/10 pt-4">
           <h3 className="mb-3 text-sm font-medium">Ganti kata sandi</h3>
@@ -64,36 +89,69 @@ export default async function PengaturanPage() {
         </div>
       </section>
 
-      <section className={card}>
-        <h2 className="font-semibold">Paket</h2>
-        <p className="text-sm text-ink/60">
-          Paket aktif: <span className="font-medium text-forest">{plan.label}</span>
-        </p>
-        <ul className="space-y-2 text-sm">
-          {plan.items.map((it) => (
-            <li key={it} className="flex gap-2">
-              <span className="text-forest">•</span>
-              {it}
-            </li>
-          ))}
-        </ul>
-        <div className="space-y-3 border-t border-forest/10 pt-4">
-          <p className="text-xs text-ink/50">Mode demo: ganti paket langsung aktif tanpa pembayaran.</p>
-          <div className="flex flex-wrap gap-2">
-            {Object.entries(planInfo)
-              .filter(([key]) => key !== (store?.plan ?? "gratis"))
-              .map(([key, info]) => (
-                <form key={key} action={changePlan}>
-                  <input type="hidden" name="id" value={store?.id ?? ""} />
-                  <input type="hidden" name="plan" value={key} />
-                  <button className="rounded-full border border-forest px-4 py-1.5 text-sm text-forest">
-                    Pilih {info.label}
-                  </button>
-                </form>
+      {isManager && (
+        <>
+          <section className={card}>
+            <h2 className="font-semibold">Manajemen</h2>
+            <div className="flex flex-wrap gap-2 text-sm">
+              <Link href="/pengaturan/pengguna" className="rounded-full border border-forest px-4 py-1.5 text-forest">Kelola pengguna</Link>
+              <Link href="/pengaturan/log" className="rounded-full border border-forest px-4 py-1.5 text-forest">Log aktivitas</Link>
+            </div>
+          </section>
+
+          <section className={card}>
+            <h2 className="font-semibold">Data toko</h2>
+            <p className="text-sm text-ink/60">Unduh salinan data toko kapan saja dalam format CSV.</p>
+            <div className="flex flex-wrap gap-2">
+              <a href="/pengaturan/export" className="rounded-full border border-forest px-4 py-1.5 text-sm text-forest">Daftar barang</a>
+              <a href="/laporan/export?days=365" className="rounded-full border border-forest px-4 py-1.5 text-sm text-forest">Penjualan 1 tahun</a>
+            </div>
+          </section>
+        </>
+      )}
+
+      {isOwner && (
+        <>
+          <section className={card}>
+            <h2 className="font-semibold">Paket</h2>
+            <p className="text-sm text-ink/60">
+              Paket aktif: <span className="font-medium text-forest">{plan.label}</span>
+            </p>
+            <ul className="space-y-2 text-sm">
+              {plan.items.map((it) => (
+                <li key={it} className="flex gap-2">
+                  <span className="text-forest">•</span>
+                  {it}
+                </li>
               ))}
-          </div>
-        </div>
-      </section>
+            </ul>
+            <div className="space-y-3 border-t border-forest/10 pt-4">
+              <p className="text-xs text-ink/50">Mode demo: ganti paket langsung aktif tanpa pembayaran.</p>
+              <div className="flex flex-wrap gap-2">
+                {Object.entries(planInfo)
+                  .filter(([key]) => key !== (store?.plan ?? "gratis"))
+                  .map(([key, info]) => (
+                    <form key={key} action={changePlan}>
+                      <input type="hidden" name="id" value={store?.id ?? ""} />
+                      <input type="hidden" name="plan" value={key} />
+                      <button className="rounded-full border border-forest px-4 py-1.5 text-sm text-forest">
+                        Pilih {info.label}
+                      </button>
+                    </form>
+                  ))}
+              </div>
+            </div>
+          </section>
+
+          <section className="space-y-4 rounded-2xl border border-red-200 bg-white p-6">
+            <h2 className="font-semibold text-red-700">Zona berbahaya</h2>
+            <p className="text-sm text-ink/60">
+              Menghapus akun akan menghapus toko, semua barang, pengguna, dan riwayat penjualan. Tindakan ini tidak bisa dibatalkan.
+            </p>
+            <DeleteAccountForm />
+          </section>
+        </>
+      )}
     </div>
   );
 }

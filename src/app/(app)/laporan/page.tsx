@@ -1,7 +1,9 @@
+import { requireManager } from "@/lib/auth-role";
 import { createClient } from "@/lib/supabase/server";
 import { rupiah } from "@/lib/format";
 
 export default async function LaporanPage() {
+  await requireManager();
   const supabase = createClient();
 
   const since = new Date();
@@ -10,12 +12,14 @@ export default async function LaporanPage() {
   const { data: sales } = await supabase
     .from("sales")
     .select("total, created_at, cashier_id")
-    .gte("created_at", since.toISOString());
+    .gte("created_at", since.toISOString())
+    .neq("status", "dibatalkan");
 
   const { data: items } = await supabase
     .from("sale_items")
     .select("name, qty, subtotal, sales!inner(created_at)")
-    .gte("sales.created_at", since.toISOString());
+    .gte("sales.created_at", since.toISOString())
+    .neq("sales.status", "dibatalkan");
 
   const startToday = new Date();
   startToday.setHours(0, 0, 0, 0);

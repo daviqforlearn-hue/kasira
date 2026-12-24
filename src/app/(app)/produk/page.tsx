@@ -1,8 +1,10 @@
+import { requireManager } from "@/lib/auth-role";
 import { createClient } from "@/lib/supabase/server";
 import { createProduct, deleteProduct, restock, updateProduct } from "@/app/actions";
 import { rupiah } from "@/lib/format";
 
 export default async function ProdukPage() {
+  await requireManager();
   const supabase = createClient();
   const { data: products } = await supabase
     .from("products")
