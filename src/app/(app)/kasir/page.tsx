@@ -16,7 +16,7 @@ export default async function KasirPage() {
     .eq("status", "menunggu_pembayaran");
   if (me.role === "kasir") pendingQuery = pendingQuery.eq("cashier_id", me.userId);
 
-  const [{ data: products }, { data: categories }, { data: shift }, { data: pendingSales }] = await Promise.all([
+  const [{ data: products }, { data: categories }, { data: shift }, { data: pendingSales }, { data: customers }, { data: storePricing }] = await Promise.all([
     supabase
       .from("products")
       .select("id, sku, name, price, stock, min_stock, category_id")
@@ -34,6 +34,17 @@ export default async function KasirPage() {
       .eq("status", "open")
       .maybeSingle(),
     pendingQuery.order("created_at", { ascending: false }),
+    supabase
+      .from("customers")
+      .select("id, name, member_code, discount_percent")
+      .eq("store_id", me.storeId)
+      .eq("active", true)
+      .order("name"),
+    supabase
+      .from("stores")
+      .select("tax_enabled, tax_rate, rounding_increment, rounding_mode")
+      .eq("id", me.storeId)
+      .maybeSingle(),
   ]);
 
   const lowStockProducts = (products ?? [])
@@ -96,6 +107,18 @@ export default async function KasirPage() {
           key={`${me.storeId}:${me.userId}`}
           products={products ?? []}
           categories={categories ?? []}
+          customers={(customers ?? []).map((customer) => ({
+            id: customer.id,
+            name: customer.name,
+            member_code: customer.member_code,
+            discount_percent: Number(customer.discount_percent),
+          }))}
+          pricing={{
+            taxEnabled: Boolean(storePricing?.tax_enabled),
+            taxRate: Number(storePricing?.tax_rate ?? 0),
+            roundingIncrement: Number(storePricing?.rounding_increment ?? 1),
+            roundingMode: (storePricing?.rounding_mode ?? "nearest") as "nearest" | "up" | "down",
+          }}
           storeId={me.storeId}
           userId={me.userId}
           pendingSales={(pendingSales ?? []).map((sale) => ({
