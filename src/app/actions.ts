@@ -576,3 +576,68 @@ export async function resolveCancel(formData: FormData) {
   revalidatePath("/produk");
 }
 
+
+
+export async function requestSaleReturn(formData: FormData) {
+  const me = await getCurrentRole();
+  if (!me || me.role === "pelanggan") throw new Error("Akun ini tidak memiliki akses toko");
+
+  const saleId = String(formData.get("sale_id") ?? "");
+  const reason = String(formData.get("reason") ?? "").trim();
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(saleId)) {
+    throw new Error("Nomor transaksi tidak valid");
+  }
+  if (!reason || reason.length > 250) throw new Error("Alasan retur wajib diisi (maksimal 250 karakter)");
+
+  const items: Array<{ sale_item_id: string; quantity: number; condition: string }> = [];
+  for (const [key, value] of formData.entries()) {
+    if (!key.startsWith("qty_")) continue;
+    const saleItemId = key.slice(4);
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(saleItemId)) {
+      throw new Error("Identitas barang retur tidak valid");
+    }
+    const rawQty = String(value).trim();
+    if (!rawQty || rawQty === "0") continue;
+    const quantity = Number(rawQty);
+    const condition = String(formData.get(`condition_${saleItemId}`) ?? "");
+    if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1000000
+      || !["layak_jual", "rusak"].includes(condition)) {
+      throw new Error("Jumlah atau kondisi barang retur tidak valid");
+    }
+    items.push({ sale_item_id: saleItemId, quantity, condition });
+  }
+  if (items.length === 0) throw new Error("Masukkan jumlah barang yang ingin diretur");
+
+  const supabase = createClient();
+  const { data, error } = await supabase.rpc("request_sale_return", {
+    p_sale_id: saleId,
+    p_items: items,
+    p_reason: reason,
+  });
+  if (error) throw new Error(error.message);
+  try { await logActivity("retur_diajukan", { retur_id: String(data).slice(0, 8).toUpperCase(), struk: saleId.slice(0, 8).toUpperCase(), jumlah_jenis_barang: items.length }); } catch {}
+  revalidatePath("/riwayat");
+  revalidatePath("/produk");
+  revalidatePath("/stok");
+}
+
+export async function resolveSaleReturn(formData: FormData) {
+  const me = await getCurrentRole();
+  if (!me || me.role === "kasir" || me.role === "pelanggan") throw new Error("Hanya pemilik atau admin yang dapat memproses retur");
+  const returnId = String(formData.get("return_id") ?? "");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(returnId)) {
+    throw new Error("Nomor pengajuan retur tidak valid");
+  }
+  const approve = formData.get("approve") === "1";
+  const supabase = createClient();
+  const { error } = await supabase.rpc("resolve_sale_return", {
+    p_return_id: returnId,
+    p_approve: approve,
+  });
+  if (error) throw new Error(error.message);
+  try { await logActivity(approve ? "retur_disetujui" : "retur_ditolak", { retur_id: returnId.slice(0, 8).toUpperCase() }); } catch {}
+  revalidatePath("/riwayat");
+  revalidatePath("/produk");
+  revalidatePath("/stok");
+  revalidatePath("/laporan");
+}
