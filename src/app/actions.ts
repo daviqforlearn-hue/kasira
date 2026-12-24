@@ -262,7 +262,7 @@ export async function createPendingSale(
     p_idempotency_key: requestId,
   });
   if (error) return { error: error.message };
-  await logActivity("transaksi_menunggu_bayar", { struk: String(data).slice(0, 8).toUpperCase() });
+  try { await logActivity("transaksi_menunggu_bayar", { struk: String(data).slice(0, 8).toUpperCase() }); } catch {}
   revalidatePath("/kasir");
   revalidatePath("/riwayat");
   revalidatePath("/produk");
@@ -293,7 +293,7 @@ export async function confirmPendingSale(
     p_money_received: moneyReceived,
   });
   if (error) return { error: error.message };
-  await logActivity("konfirmasi_pembayaran", { struk: String(data).slice(0, 8).toUpperCase(), metode: method, bayar: paid });
+  try { await logActivity("konfirmasi_pembayaran", { struk: String(data).slice(0, 8).toUpperCase(), metode: method, bayar: paid }); } catch {}
   revalidatePath("/kasir");
   revalidatePath("/riwayat");
   revalidatePath("/laporan");
@@ -321,7 +321,7 @@ export async function cancelPendingSale(
     p_reason: note,
   });
   if (error) return { error: error.message };
-  await logActivity("batal_transaksi_menunggu", { struk: saleId.slice(0, 8).toUpperCase(), alasan: note });
+  try { await logActivity("batal_transaksi_menunggu", { struk: saleId.slice(0, 8).toUpperCase(), alasan: note }); } catch {}
   revalidatePath("/kasir");
   revalidatePath("/riwayat");
   revalidatePath("/produk");
