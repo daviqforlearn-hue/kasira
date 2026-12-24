@@ -2,11 +2,21 @@
 
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
+import { createClient as createAdminClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentRole } from "@/lib/auth-role";
 import { logActivity } from "@/lib/log";
 
 export type AuthResult = { error?: string; info?: string };
+
+// Dipakai hanya untuk pencatatan lockout; autentikasi tetap melalui signInWithPassword.
+function lockoutClient() {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!key) return null;
+  return createAdminClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, key, {
+    auth: { persistSession: false },
+  });
+}
 
 function authCallbackUrl(next: string): string | undefined {
   const origin = process.env.NEXT_PUBLIC_SITE_URL ?? headers().get("origin");
@@ -84,10 +94,23 @@ export async function loginAccount(formData: FormData): Promise<AuthResult> {
     return { error: "Masukkan email dan kata sandi yang valid." };
   }
 
+  const admin = lockoutClient();
+  if (admin) {
+    const { data: locked, error: lockoutError } = await admin.rpc("login_lockout_check", {
+      p_email: email,
+    });
+    if (lockoutError) return { error: "Layanan keamanan login sedang bermasalah. Coba lagi beberapa saat." };
+    if (locked) return { error: "Terlalu banyak percobaan login. Coba lagi setelah 15 menit." };
+  }
+
   const supabase = createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) return { error: "Email atau kata sandi salah. Jika belum punya akun, pilih Daftar." };
+  if (error) {
+    if (admin) await admin.rpc("login_record_failure", { p_email: email });
+    return { error: "Email atau kata sandi salah. Jika belum punya akun, pilih Daftar." };
+  }
 
+  if (admin) await admin.rpc("login_record_success", { p_email: email });
   const me = await getCurrentRole();
   if (!me) {
     await supabase.auth.signOut();
