@@ -10,6 +10,7 @@ import { logActivity } from "@/lib/log";
 
 export type CheckoutItem = { product_id: string; qty: number };
 export type AuthResult = { error?: string; info?: string };
+export type ShiftActionResult = { error?: string; info?: string; needsNote?: boolean; expectedCash?: number; difference?: number };
 
 const LOGO_MAX_BYTES = 150 * 1024;
 
@@ -135,6 +136,68 @@ export async function restock(formData: FormData) {
   revalidatePath("/produk");
   revalidatePath("/kasir");
   revalidatePath("/stok");
+}
+
+export async function openShift(formData: FormData): Promise<ShiftActionResult> {
+  const me = await getCurrentRole();
+  if (!me || me.role === "pelanggan") return { error: "Akun ini tidak memiliki akses shift toko." };
+  const raw = String(formData.get("opening_cash") ?? "").trim();
+  const openingCash = Number(raw);
+  if (!raw || !Number.isFinite(openingCash) || openingCash < 0) {
+    return { error: "Modal awal harus berupa angka nol atau lebih." };
+  }
+
+  const supabase = createClient();
+  const { error } = await supabase.rpc("open_cashier_shift", {
+    p_store_id: me.storeId,
+    p_opening_cash: openingCash,
+  });
+  if (error) return { error: error.message };
+  revalidatePath("/kasir");
+  return { info: "Shift berhasil dibuka. Kasir sudah bisa mulai bertransaksi." };
+}
+
+export async function closeShift(formData: FormData): Promise<ShiftActionResult> {
+  const me = await getCurrentRole();
+  if (!me || me.role === "pelanggan") return { error: "Akun ini tidak memiliki akses shift toko." };
+  const shiftId = String(formData.get("shift_id") ?? "");
+  const raw = String(formData.get("closing_cash") ?? "").trim();
+  const closingCash = Number(raw);
+  const note = String(formData.get("note") ?? "").trim();
+  if (!shiftId) return { error: "Shift tidak valid." };
+  if (!raw || !Number.isFinite(closingCash) || closingCash < 0) {
+    return { error: "Kas fisik harus berupa angka nol atau lebih." };
+  }
+  if (note.length > 250) return { error: "Keterangan maksimal 250 karakter." };
+
+  const supabase = createClient();
+  const { data, error } = await supabase.rpc("close_cashier_shift", {
+    p_shift_id: shiftId,
+    p_closing_cash: closingCash,
+    p_note: note,
+  });
+  if (error) return { error: error.message };
+
+  const result = data as { closed?: boolean; needs_note?: boolean; expected_cash?: number; difference?: number };
+  const expectedCash = Number(result?.expected_cash ?? 0);
+  const difference = Number(result?.difference ?? 0);
+  if (result?.needs_note) {
+    return {
+      needsNote: true,
+      expectedCash,
+      difference,
+      error: "Ada selisih kas. Isi keterangan sebelum shift dapat ditutup.",
+    };
+  }
+
+  revalidatePath("/kasir");
+  revalidatePath("/riwayat");
+  revalidatePath("/laporan");
+  return {
+    info: `Shift ditutup. Kas seharusnya ${expectedCash.toLocaleString("id-ID")}; selisih ${difference.toLocaleString("id-ID")}.`,
+    expectedCash,
+    difference,
+  };
 }
 
 export async function checkout(
@@ -270,8 +333,7 @@ export async function addStaff(formData: FormData): Promise<AuthResult> {
     userId = data.user.id;
   }
 
-  const supabase = createClient();
-  const { error: e2 } = await supabase.from("store_members").insert({
+  const { error: e2 } = await admin.from("store_members").insert({
     store_id: me.storeId,
     user_id: userId,
     email,
@@ -304,7 +366,11 @@ export async function updateStaff(formData: FormData) {
     throw new Error("Hanya pemilik yang bisa menjadikan admin");
   }
 
-  const { error } = await supabase.from("store_members").update({ role, active }).eq("id", id);
+  const { error } = await adminClient()
+    .from("store_members")
+    .update({ role, active })
+    .eq("id", id)
+    .eq("store_id", me.storeId);
   if (error) throw new Error(error.message);
   await logActivity("ubah_staf", { peran: role, aktif: active });
   revalidatePath("/pengaturan/pengguna");
