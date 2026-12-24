@@ -279,6 +279,10 @@ export default function PosClient({ products, categories, customers, pricing, st
   function onSearchKey(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key !== "Enter") return;
     e.preventDefault();
+    if (query.trim().length >= 2 && searching) {
+      setMsg({ type: "err", text: "Pencarian masih berlangsung. Tunggu hasilnya lalu tekan Enter lagi." });
+      return;
+    }
     const q = query.trim().toLowerCase();
     if (!q) return;
     const exact = products.find((p) => p.sku.toLowerCase() === q);
