@@ -258,20 +258,38 @@ export default function PosClient({ products, categories, customers, pricing, st
     });
   }
 
-  const handleBarcodeDetected = useCallback((value: string) => {
+  const handleBarcodeDetected = useCallback(async (value: string) => {
     const normalized = value.trim().toLowerCase();
-    const target = products.find((product) => product.sku.trim().toLowerCase() === normalized);
+    if (!normalized) return;
+
+    let target = products.find((product) => product.sku.trim().toLowerCase() === normalized);
+    if (!target) {
+      // The cashier page only preloads the first 100 products. Resolve an exact
+      // SKU against the full store catalog before reporting an unknown barcode.
+      const result = await searchProducts(value);
+      if ("error" in result) {
+        setMsg({ type: "err", text: result.error });
+        return;
+      }
+      target = result.products.find((product) => product.sku.trim().toLowerCase() === normalized);
+    }
+
     if (!target) {
       setQuery(value);
       setMsg({ type: "err", text: `Barcode ${value} belum terdaftar. Periksa SKU produk atau masukkan secara manual.` });
       return;
     }
+
     const current = cart[target.id] ?? 0;
     if (current >= target.stock) {
       setMsg({ type: "err", text: `Stok ${target.name} hanya ${target.stock}.` });
       return;
     }
-    setCart((currentCart) => ({ ...currentCart, [target.id]: (currentCart[target.id] ?? 0) + 1 }));
+
+    if (!products.some((product) => product.id === target!.id)) {
+      setDraftProducts((existing) => ({ ...existing, [target!.id]: target! }));
+    }
+    setCart((currentCart) => ({ ...currentCart, [target!.id]: (currentCart[target!.id] ?? 0) + 1 }));
     setQuery("");
     setMsg({ type: "ok", text: `${target.name} ditambahkan dari pemindai.` });
   }, [products, cart]);
