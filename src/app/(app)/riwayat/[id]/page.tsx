@@ -3,29 +3,60 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { rupiah } from "@/lib/format";
 import PrintButton from "@/components/print-button";
+import ReceiptShareButton from "@/components/receipt-share-button";
+import { getCurrentRole } from "@/lib/auth-role";
+import { adminClient } from "@/lib/supabase/admin";
 
-const methodLabel: Record<string, string> = { tunai: "Tunai", transfer: "Transfer", qris: "QRIS" };
+const methodLabel: Record<string, string> = {
+  tunai: "Tunai",
+  transfer: "Transfer",
+  qris: "QRIS",
+  kartu: "Kartu",
+};
 
 export default async function StrukPage({ params }: { params: { id: string } }) {
   const supabase = createClient();
-  const [{ data: sale }, { data: store }] = await Promise.all([
-    supabase
-      .from("sales")
-      .select("id, total, paid, change_amount, method, created_at, sale_items(name, qty, price, subtotal)")
-      .eq("id", params.id)
-      .single(),
-    supabase.from("stores").select("name, logo_url").single(),
+  const { data: sale } = await supabase
+    .from("sales")
+    .select("id, store_id, shift_id, subtotal, discount_amount, tax_rate, tax_amount, rounding_adjustment, customer_name, member_discount_percent, total, paid, change_amount, method, status, created_at, paid_at, print_count, sale_items(name, qty, price, subtotal, discount_amount, line_total)")
+    .eq("id", params.id)
+    .maybeSingle();
+  if (!sale || sale.status === "menunggu_pembayaran") notFound();
+
+  const [{ data: store }, { data: shift }] = await Promise.all([
+    supabase.from("stores").select("name, logo_url").eq("id", sale.store_id).maybeSingle(),
+    sale.shift_id
+      ? supabase.from("cashier_shifts").select("cashier_email").eq("id", sale.shift_id).eq("store_id", sale.store_id).maybeSingle()
+      : Promise.resolve({ data: null }),
   ]);
-  if (!sale) notFound();
+
+  const me = await getCurrentRole();
+  const admin = adminClient();
+  let sharesQuery = admin
+    .from("sale_receipt_shares")
+    .select("id, expires_at, created_at")
+    .eq("store_id", sale.store_id)
+    .eq("sale_id", sale.id)
+    .is("revoked_at", null)
+    .gt("expires_at", new Date().toISOString());
+  if (me?.role === "kasir") sharesQuery = sharesQuery.eq("created_by", me.userId);
+  const { data: activeShares } = await sharesQuery.order("created_at", { ascending: false });
 
   return (
-    <div className="mx-auto max-w-sm space-y-6">
-      <div className="flex items-center justify-between print:hidden">
+    <div className="mx-auto max-w-sm space-y-4">
+      <div className="receipt-controls flex flex-wrap items-center justify-between gap-3">
         <Link href="/riwayat" className="text-sm text-forest underline underline-offset-4">Kembali ke riwayat</Link>
-        <PrintButton />
+        <ReceiptShareButton
+          saleId={sale.id}
+          initialShares={(activeShares ?? []).map((item) => ({
+            shareId: item.id,
+            expiresAt: item.expires_at,
+            createdAt: item.created_at,
+          }))}
+        />
       </div>
 
-      <article className="rounded-2xl border border-forest/10 bg-white p-6 font-mono text-sm print:border-0 print:p-0">
+      <article className="receipt-paper mx-auto w-full rounded-2xl border border-forest/10 bg-white p-6 font-mono text-sm">
         <div className="flex flex-col items-center gap-2">
           {store?.logo_url && (
             // eslint-disable-next-line @next/next/no-img-element
@@ -33,25 +64,45 @@ export default async function StrukPage({ params }: { params: { id: string } }) 
           )}
           <h1 className="text-center text-lg font-bold">{store?.name ?? "Kasira"}</h1>
         </div>
-        <p className="text-center text-xs text-ink/60">
-          {new Date(sale.created_at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}
+        <p className="mt-2 text-center text-xs text-ink/60">
+          {new Date(sale.paid_at ?? sale.created_at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}
         </p>
         <p className="text-center text-xs text-ink/60">Struk #{sale.id.slice(0, 8).toUpperCase()}</p>
+        <p className="text-center text-xs text-ink/60">Kasir: {shift?.cashier_email || "Kasir toko"}</p>
+        <div className="my-3 flex justify-center">
+          <PrintButton saleId={sale.id} initialCopy={Number(sale.print_count ?? 0) > 0} />
+        </div>
+        {sale.status === "dibatalkan" && (
+          <p className="my-2 text-center font-bold tracking-widest">*** DIBATALKAN ***</p>
+        )}
 
         <ul className="my-4 space-y-2 border-y border-dashed border-ink/20 py-4">
-          {(sale.sale_items ?? []).map((it: { name: string; qty: number; price: number; subtotal: number }, i: number) => (
+          {(sale.sale_items ?? []).map((it: { name: string; qty: number; price: number; subtotal: number; discount_amount: number; line_total: number }, i: number) => (
             <li key={i}>
               <p>{it.name}</p>
               <p className="flex justify-between text-xs text-ink/70">
                 <span>{it.qty} x {rupiah(Number(it.price))}</span>
                 <span>{rupiah(Number(it.subtotal))}</span>
               </p>
+              {Number(it.discount_amount) > 0 && (
+                <p className="flex justify-between text-xs text-forest">
+                  <span>Diskon barang</span><span>-{rupiah(Number(it.discount_amount))}</span>
+                </p>
+              )}
+              <p className="flex justify-between text-xs font-semibold">
+                <span>Nilai setelah diskon</span><span>{rupiah(Number(it.line_total))}</span>
+              </p>
             </li>
           ))}
         </ul>
 
         <div className="space-y-1">
-          <p className="flex justify-between font-bold"><span>Total</span><span>{rupiah(Number(sale.total))}</span></p>
+          {sale.customer_name && <p className="mb-2">Member: {sale.customer_name} ({Number(sale.member_discount_percent)}%)</p>}
+          <p className="flex justify-between"><span>Subtotal</span><span>{rupiah(Number(sale.subtotal))}</span></p>
+          {Number(sale.discount_amount) > 0 && <p className="flex justify-between"><span>Diskon member</span><span>-{rupiah(Number(sale.discount_amount))}</span></p>}
+          {Number(sale.tax_amount) > 0 && <p className="flex justify-between"><span>Pajak ({Number(sale.tax_rate)}%)</span><span>{rupiah(Number(sale.tax_amount))}</span></p>}
+          {Number(sale.rounding_adjustment) !== 0 && <p className="flex justify-between"><span>Pembulatan</span><span>{rupiah(Number(sale.rounding_adjustment))}</span></p>}
+          <p className="flex justify-between border-t border-dashed border-ink/20 pt-2 font-bold"><span>Total</span><span>{rupiah(Number(sale.total))}</span></p>
           <p className="flex justify-between"><span>{methodLabel[sale.method] ?? sale.method}</span><span>{rupiah(Number(sale.paid))}</span></p>
           <p className="flex justify-between"><span>Kembalian</span><span>{rupiah(Number(sale.change_amount))}</span></p>
         </div>

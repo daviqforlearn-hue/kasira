@@ -1,43 +1,40 @@
 # Kasira
 
-Aplikasi kasir, stok, dan laporan untuk toko retail. Dibangun dengan Next.js (App Router), Tailwind CSS, dan Supabase.
+Aplikasi kasir dan pengelolaan toko berbasis Next.js App Router, Tailwind CSS, dan Supabase.
 
-## Fitur
-- Landing page dan halaman harga
-- Daftar dan masuk (Supabase Auth), toko dibuat otomatis saat daftar
-- Kasir: pencarian, scan barcode (ketik SKU lalu Enter), keranjang, kembalian otomatis
-- Transaksi atomik di database: cek stok, kurangi stok, simpan struk dalam satu proses
-- Produk: tambah, hapus, tambah stok, peringatan stok menipis
-- Laporan: penjualan hari ini, 30 hari, rata-rata, barang terlaris
-- Pengaturan toko
-- Row Level Security: setiap toko hanya melihat datanya sendiri
+## Fitur utama
+
+- Registrasi pemilik usaha dan pelanggan, login aman, pengelolaan admin/kasir, serta pembatasan akses berdasarkan toko.
+- Kasir dengan pencarian nama/SKU seluruh katalog, pemindai barcode kamera pada browser yang mendukung, keranjang, pembayaran tunai/non-tunai, dan struk.
+- Shift kasir, transaksi menunggu pembayaran, pemesanan stok sementara 15 menit, serta pelepasan stok otomatis untuk transaksi kedaluwarsa.
+- Produk, kategori, stok masuk, stok minimum, stok opname, dan ledger pergerakan stok.
+- Member/pelanggan, diskon, pajak, pembulatan, retur parsial, dan persetujuan pembatalan/retur.
+- Struk digital yang dapat dibagikan, ekspor produk/penjualan CSV, dan laporan omzet/barang terlaris.
 
 ## Menjalankan lokal
-1. Buat project di supabase.com.
-2. Buka SQL Editor, tempel isi `supabase/schema.sql`, lalu Run. Setelah itu jalankan `supabase/migration-v2.sql` dengan cara yang sama.
-3. Di Authentication > Providers > Email, matikan "Confirm email" jika ingin langsung masuk setelah daftar.
-4. Salin `.env.example` menjadi `.env.local` dan isi URL serta anon key dari Project Settings > API.
-5. Jalankan:
+
+1. Siapkan project Supabase.
+2. Salin `.env.example` menjadi `.env.local`.
+3. Isi environment variables:
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - `SUPABASE_SERVICE_ROLE_KEY` (server-only, jangan gunakan prefix `NEXT_PUBLIC_`)
+   - `NEXT_PUBLIC_SITE_URL` (URL aplikasi untuk callback Auth)
+4. Terapkan seluruh file dalam `supabase/migrations/` secara berurutan pada database baru.
+5. Instal dependensi dan jalankan:
    ```bash
    npm install
    npm run dev
    ```
 
-## Simpan ke GitHub
-```bash
-git init
-git add .
-git commit -m "Kasira: versi awal"
-git branch -M main
-git remote add origin https://github.com/daviqforlearn-hue/kasira.git
-git push -u origin main
-```
+## Database
 
-## Deploy ke Vercel
-1. Di Vercel, pilih Add New > Project, lalu import repo dari GitHub.
-2. Di Environment Variables, tambahkan `NEXT_PUBLIC_SUPABASE_URL` dan `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
-3. Klik Deploy.
-4. Di Supabase > Authentication > URL Configuration, isi Site URL dengan domain Vercel Anda.
+Folder `supabase/migrations/` adalah sumber migrasi kanonis dan urutannya harus dipertahankan. File `schema.sql` serta `migration-v2.sql` sampai `migration-v8.sql` adalah snapshot lama untuk referensi; jangan jalankan bersama riwayat migrasi kanonis karena dapat menggandakan perubahan.
 
-## Variabel server
-- `SUPABASE_SERVICE_ROLE_KEY`: dipakai untuk hapus akun, tambah pengguna, dan reset kata sandi staf. Isi di Vercel dan `.env.local`, jangan diekspos ke browser.
+Migrasi terbaru mengaktifkan Supabase Cron untuk membatalkan transaksi menunggu pembayaran yang melewati batas 15 menit dan mengembalikan stok reservasinya. Pastikan job `kasira-expire-pending-sales` aktif pada project Supabase.
+
+Semua perubahan dalam branch pengerjaan saat ini diterapkan pada Supabase Staging. Jangan menerapkan migrasi ke Production sebelum review skema/data, deployment aplikasi yang sesuai, backup, dan acceptance test selesai.
+
+## GitHub dan Vercel
+
+Push ke branch yang terhubung memicu GitHub Actions untuk TypeScript check dan Next.js production build. Integrasi GitHub–Vercel dapat memicu Preview deployment otomatis jika kuota dan layanan Vercel tersedia. Deployment yang gagal karena batas kuota perlu diverifikasi atau dipicu ulang setelah batas tersedia; jangan menganggap Preview lama sebagai versi terbaru.

@@ -2,10 +2,193 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  color-scheme: light;
+  --kasira-forest: #0b4f3f;
+  --kasira-ink: #202b25;
+  --kasira-paper: #fbf3e7;
+  --kasira-clay: #8fca00;
+}
+
 html {
+  scroll-behavior: smooth;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
 body {
   @apply bg-cream text-ink;
+  font-family: var(--font-sans), system-ui, sans-serif;
+  font-feature-settings: "ss01" on, "cv11" on;
 }
+
+h1,
+h2,
+h3,
+h4,
+.display-font {
+  font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
+}
+
+::selection {
+  color: #fff;
+  background: var(--kasira-forest);
+}
+
+:focus-visible {
+  outline: 3px solid #8fca00;
+  outline-offset: 3px;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.receipt-paper {
+  width: 58mm;
+  max-width: 100%;
+}
+
+@media print {
+  @page {
+    /* Paper width is controlled by the thermal printer driver. */
+    margin: 3mm;
+  }
+
+  body {
+    background: #fff !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  .receipt-paper,
+  .receipt-paper * {
+    visibility: visible !important;
+  }
+
+  .receipt-paper {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 52mm;
+    max-width: none;
+    margin: 0;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    color: #000 !important;
+  }
+
+  .receipt-controls {
+    display: none !important;
+  }
+}
+
+
+/* Shared product styling for the interactive demo workspace. */
+.kasira-demo {
+  background: #fbf3e7 !important;
+  color: #202b25 !important;
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+.kasira-demo > header {
+  border-color: rgba(255,255,255,.12) !important;
+  background: rgba(16, 38, 8, 0.96) !important;
+  color: #f6f7e9 !important;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.16);
+  backdrop-filter: blur(14px);
+}
+
+.kasira-demo h1,
+.kasira-demo h2,
+.kasira-demo h3 {
+  font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
+  letter-spacing: -0.035em;
+}
+
+.kasira-demo .rounded-2xl.border,
+.kasira-demo .rounded-xl.border {
+  border-color: #e1e4da;
+  box-shadow: 0 10px 28px rgba(31, 49, 36, 0.045);
+}
+
+.kasira-demo button,
+.kasira-demo a {
+  transition-property: color, background-color, border-color, box-shadow, transform;
+  transition-duration: 160ms;
+  transition-timing-function: ease-out;
+}
+
+.kasira-demo button:focus-visible,
+.kasira-demo a:focus-visible {
+  outline: 3px solid #b7f000;
+  outline-offset: 3px;
+}
+
+@media (max-width: 640px) {
+  .kasira-demo > header > div {
+    align-items: flex-start;
+  }
+
+  .kasira-demo {
+    overflow-x: clip;
+  }
+}
+
+
+/* Kasira reference palette: warm cream, deep green, muted mint and soft beige. */
+.kasira-demo {
+  --kasira-surface: #fffaf1;
+  --kasira-muted: #f5ead8;
+  --kasira-line: #e5d8c4;
+  --kasira-forest: #0b4f3f;
+  --kasira-forest-deep: #073e32;
+  --kasira-accent: #0b6b52;
+}
+.kasira-demo .bg-emerald-900 { background-color: #0b4f3f !important; }
+.kasira-demo .bg-emerald-800 { background-color: #12634f !important; }
+.kasira-demo .text-emerald-900 { color: #0b4f3f !important; }
+.kasira-demo .text-emerald-800 { color: #246b57 !important; }
+.kasira-demo .text-emerald-700 { color: #397d67 !important; }
+.kasira-demo .border-emerald-200 { border-color: #e5d8c4 !important; }
+.kasira-demo .bg-emerald-100 { background-color: #e7f0e8 !important; }
+.kasira-demo .bg-emerald-50 { background-color: #f1f5ed !important; }
+.kasira-demo [class~="hover:bg-emerald-800"]:hover { background-color: #073e32 !important; }
+.kasira-demo .bg-amber-100 { background-color: #f5e8cf !important; }
+.kasira-demo .text-amber-800 { color: #89623a !important; }
+.kasira-demo .border-amber-200 { border-color: #ead8b9 !important; }
+.kasira-demo .bg-amber-50 { background-color: #fbf4e8 !important; }
+.kasira-demo .text-slate-800 { color: #263a31 !important; }
+.kasira-demo .text-slate-500 { color: #737a70 !important; }
+.kasira-demo .border-slate-200 { border-color: #e5d8c4 !important; }
+.kasira-demo .bg-slate-50 { background-color: #f7f0e4 !important; }
+
+.kasira-demo > header a,
+.kasira-demo > header span,
+.kasira-demo > header button { color: #f6f7e9; }
+.kasira-demo > header a.rounded-lg.bg-emerald-900,
+.kasira-demo > header a[href="/daftar"] {
+  background: #b7f000 !important;
+  color: #172b0d !important;
+}
+.kasira-demo .bg-white { background-color: #fffaf1; }
+.kasira-demo .bg-white\/90 { background-color: rgba(255,250,241,.92); }
+.kasira-demo .text-emerald-900 { color: #0b4f3f !important; }
+.kasira-demo > header .text-emerald-900 { color: #f6f7e9 !important; }

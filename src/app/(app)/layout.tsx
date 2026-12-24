@@ -1,40 +1,54 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { logout } from "@/app/actions";
 import { getCurrentRole } from "@/lib/auth-role";
 import IdleLogout from "@/components/idle-logout";
+import AppNav from "@/components/app-nav";
+import { createClient } from "@/lib/supabase/server";
 
 const links = [
   { href: "/kasir", label: "Kasir", managerOnly: false },
   { href: "/produk", label: "Produk", managerOnly: true },
+  { href: "/stok", label: "Stok", managerOnly: true },
+  { href: "/stok/opname", label: "Stok opname", managerOnly: true },
   { href: "/laporan", label: "Laporan", managerOnly: true },
   { href: "/riwayat", label: "Riwayat", managerOnly: false },
+  { href: "/pengaturan/pengguna", label: "Pengguna", managerOnly: true },
+  { href: "/pengaturan/pelanggan", label: "Pelanggan", managerOnly: true },
+  { href: "/pengaturan/log", label: "Log aktivitas", managerOnly: true },
   { href: "/pengaturan", label: "Pengaturan", managerOnly: false },
 ];
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const me = await getCurrentRole();
-  const isKasir = me?.role === "kasir";
-  const visible = links.filter((l) => !(isKasir && l.managerOnly));
+  if (!me) redirect("/login");
+  if (me.role === "pelanggan") redirect("/pelanggan");
+
+  const supabase = createClient();
+  const { data: store } = await supabase.from("stores").select("business_type").eq("id", me.storeId).maybeSingle();
+  const isKasir = me.role === "kasir";
+  const visible = links.filter((link) => !(isKasir && link.managerOnly));
+  if (store?.business_type === "rental" && !isKasir) {
+    visible.splice(1, 0, { href: "/rental", label: "Aset rental", managerOnly: true }, { href: "/rental/booking", label: "Booking", managerOnly: true });
+  }
 
   return (
     <div className="min-h-screen">
       <IdleLogout />
       <header className="border-b border-forest/10">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-4">
-          <Link href="/kasir" className="text-xl font-semibold text-forest">Kasira</Link>
-          <nav className="flex gap-4 overflow-x-auto text-sm sm:gap-6">
-            {visible.map((l) => (
-              <Link key={l.href} href={l.href} className="whitespace-nowrap text-ink/70 hover:text-ink">
-                {l.label}
-              </Link>
-            ))}
-          </nav>
-          <form action={logout}>
-            <button className="text-sm text-ink/50 hover:text-ink">Keluar</button>
-          </form>
+        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-3 sm:px-5 md:flex-row md:items-center md:gap-4 md:py-4">
+          <div className="flex items-center justify-between gap-4 md:contents">
+            <Link href="/kasir" className="shrink-0 text-xl font-semibold text-forest">Kasira</Link>
+            <form action={logout} className="md:order-3 md:shrink-0">
+              <button className="text-sm text-ink/50 hover:text-ink">Keluar</button>
+            </form>
+          </div>
+          <div className="min-w-0 flex-1 md:order-2 md:flex md:justify-center">
+            <AppNav links={visible} />
+          </div>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-5 py-8">{children}</main>
+      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-5 sm:py-8">{children}</main>
     </div>
   );
 }

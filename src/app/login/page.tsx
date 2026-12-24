@@ -1,16 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Suspense, useState, useTransition } from "react";
-import { login, signup, type AuthResult } from "@/app/actions";
+import { loginAccount, signupAccount, type AuthResult } from "@/app/auth-actions";
 
 function LoginForm() {
-  const router = useRouter();
   const params = useSearchParams();
+  const callbackError = params.get("auth") === "callback_error";
   const [mode, setMode] = useState<"masuk" | "daftar">(
     params.get("mode") === "daftar" ? "daftar" : "masuk"
   );
+  const [accountType, setAccountType] = useState<"pemilik" | "pelanggan">("pemilik");
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -18,15 +19,18 @@ function LoginForm() {
   function submit(formData: FormData) {
     setError(null);
     setInfo(null);
+    formData.set("account_type", accountType);
     start(async () => {
-      const res: AuthResult = mode === "masuk" ? await login(formData) : await signup(formData);
+      const res: AuthResult = mode === "masuk"
+        ? await loginAccount(formData)
+        : await signupAccount(formData);
       if (res.error) setError(res.error);
       if (res.info) setInfo(res.info);
     });
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center px-5">
+    <div className="flex min-h-screen flex-col items-center justify-center px-5 py-10">
       <Link href="/" className="mb-8 text-xl font-semibold text-forest">Kasira</Link>
 
       <div className="w-full max-w-sm rounded-2xl border border-forest/10 bg-white p-7">
@@ -35,7 +39,7 @@ function LoginForm() {
             <button
               key={m}
               type="button"
-              onClick={() => setMode(m)}
+              onClick={() => { setMode(m); setError(null); setInfo(null); }}
               className={`rounded-full py-2 capitalize ${
                 mode === m ? "bg-white font-medium text-forest shadow-sm" : "text-ink/60"
               }`}
@@ -45,24 +49,77 @@ function LoginForm() {
           ))}
         </div>
 
+        {callbackError && (
+          <p role="alert" className="mb-4 text-sm text-red-700">Tautan verifikasi atau pemulihan tidak valid atau sudah kedaluwarsa. Minta tautan baru.</p>
+        )}
         <form action={submit} className="space-y-4">
           {mode === "daftar" && (
-            <label className="block text-sm">
-              <span className="mb-1 block text-ink/70">Nama toko</span>
-              <input name="nama_toko" required className="w-full rounded-lg border border-forest/15 px-3 py-2.5 outline-none focus:border-forest" />
-            </label>
+            <>
+              <fieldset className="space-y-2">
+                <legend className="mb-2 text-sm font-medium text-ink">Daftar sebagai</legend>
+                <label className={`flex cursor-pointer gap-3 rounded-xl border p-3 ${
+                  accountType === "pemilik" ? "border-forest bg-sage/60" : "border-forest/15"
+                }`}>
+                  <input
+                    type="radio"
+                    name="account_type_choice"
+                    value="pemilik"
+                    checked={accountType === "pemilik"}
+                    onChange={() => setAccountType("pemilik")}
+                    className="mt-1 accent-forest"
+                  />
+                  <span>
+                    <span className="block text-sm font-semibold text-ink">Pemilik usaha</span>
+                    <span className="mt-1 block text-xs leading-5 text-ink/60">
+                      Membuat toko dan mengelola produk, stok, transaksi, serta staf.
+                    </span>
+                  </span>
+                </label>
+                <label className={`flex cursor-pointer gap-3 rounded-xl border p-3 ${
+                  accountType === "pelanggan" ? "border-forest bg-sage/60" : "border-forest/15"
+                }`}>
+                  <input
+                    type="radio"
+                    name="account_type_choice"
+                    value="pelanggan"
+                    checked={accountType === "pelanggan"}
+                    onChange={() => setAccountType("pelanggan")}
+                    className="mt-1 accent-forest"
+                  />
+                  <span>
+                    <span className="block text-sm font-semibold text-ink">Pelanggan</span>
+                    <span className="mt-1 block text-xs leading-5 text-ink/60">
+                      Akun untuk pelanggan, tanpa akses pengelolaan toko.
+                    </span>
+                  </span>
+                </label>
+              </fieldset>
+
+              {accountType === "pemilik" && (
+                <label className="block text-sm">
+                  <span className="mb-1 block text-ink/70">Nama toko</span>
+                  <input name="nama_toko" required className="w-full rounded-lg border border-forest/15 px-3 py-2.5 outline-none focus:border-forest" />
+                </label>
+              )}
+            </>
           )}
           <label className="block text-sm">
             <span className="mb-1 block text-ink/70">Email</span>
-            <input name="email" type="email" required className="w-full rounded-lg border border-forest/15 px-3 py-2.5 outline-none focus:border-forest" />
+            <input name="email" type="email" autoComplete="email" required className="w-full rounded-lg border border-forest/15 px-3 py-2.5 outline-none focus:border-forest" />
           </label>
           <label className="block text-sm">
             <span className="mb-1 block text-ink/70">Kata sandi</span>
-            <input name="password" type="password" minLength={6} required className="w-full rounded-lg border border-forest/15 px-3 py-2.5 outline-none focus:border-forest" />
+            <input name="password" type="password" minLength={mode === "daftar" ? 8 : 1} autoComplete={mode === "daftar" ? "new-password" : "current-password"} required className="w-full rounded-lg border border-forest/15 px-3 py-2.5 outline-none focus:border-forest" />
+            {mode === "daftar" && <span className="mt-1 block text-xs text-ink/50">Minimal 8 karakter.</span>}
           </label>
+          {mode === "masuk" && (
+            <div className="text-right text-xs">
+              <Link href="/lupa-sandi" className="text-forest underline underline-offset-4">Lupa kata sandi?</Link>
+            </div>
+          )}
 
-          {error && <p className="text-sm text-red-700">{error}</p>}
-          {info && <p className="text-sm text-forest">{info}</p>}
+          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+          {info && <p role="status" className="text-sm text-forest">{info}</p>}
 
           <button
             disabled={pending}

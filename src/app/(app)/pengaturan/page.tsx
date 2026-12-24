@@ -1,22 +1,22 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentRole } from "@/lib/auth-role";
-import { updateStore, changePlan } from "@/app/actions";
+import { updateStore } from "@/app/actions";
 import ChangePasswordForm from "@/components/change-password-form";
 import DeleteAccountForm from "@/components/delete-account-form";
 
 const planInfo: Record<string, { label: string; items: string[] }> = {
   gratis: {
     label: "Gratis",
-    items: ["1 kasir", "Sampai 100 produk", "Laporan harian", "Riwayat 30 hari"],
+    items: ["1 kasir", "1 cabang", "Maksimal 300 transaksi per bulan"],
   },
   toko: {
     label: "Toko",
-    items: ["Kasir tanpa batas", "Produk tanpa batas", "Laporan lengkap", "Riwayat tanpa batas", "Ekspor ke Excel"],
+    items: ["Kasir tanpa batas", "1 cabang", "Laporan operasional", "Ekspor data yang tersedia"],
   },
   multi: {
     label: "Multi-cabang",
-    items: ["Semua fitur Toko", "Sampai 5 cabang", "Stok antar cabang", "Akses sesuai peran"],
+    items: ["Sampai 5 cabang (belum tersedia)", "Pengelolaan stok lintas cabang belum aktif"],
   },
 };
 
@@ -26,12 +26,12 @@ const card = "space-y-4 rounded-2xl border border-forest/10 bg-white p-6";
 
 export default async function PengaturanPage() {
   const me = await getCurrentRole();
-  const isManager = !!me && me.role !== "kasir";
+  const isManager = !!me && me.role !== "kasir" && me.role !== "pelanggan";
   const isOwner = me?.role === "pemilik";
 
   const supabase = createClient();
   const [{ data: store }, { data: { user } }] = await Promise.all([
-    supabase.from("stores").select("id, name, address, plan, logo_url").single(),
+    supabase.from("stores").select("id, name, address, plan, business_type, logo_url, tax_enabled, tax_rate, rounding_increment, rounding_mode").single(),
     supabase.auth.getUser(),
   ]);
   const plan = planInfo[store?.plan ?? "gratis"] ?? planInfo.gratis;
@@ -42,18 +42,58 @@ export default async function PengaturanPage() {
 
       {isManager && (
         <section className={card}>
-          <h2 className="font-semibold">Toko</h2>
+          <h2 className="font-semibold">Profil usaha</h2>
+          <p className="text-sm text-ink/60">Pilih jenis usaha untuk menyesuaikan modul operasional Kasira. Data akun dan transaksi tetap berada dalam ruang usaha yang sama.</p>
           {store ? (
             <form action={updateStore} className="space-y-4">
               <input type="hidden" name="id" value={store.id} />
               <label className="block text-sm">
-                <span className="mb-1 block text-ink/70">Nama toko</span>
+                <span className="mb-1 block text-ink/70">Jenis usaha</span>
+                <select name="business_type" defaultValue={store.business_type ?? "retail"} className={input}>
+                  <option value="retail">Toko / Retail</option>
+                  <option value="rental">Rental kendaraan, alat, atau properti</option>
+                  <option value="service">Usaha jasa</option>
+                  <option value="general">Usaha umum</option>
+                </select>
+              </label>
+              <label className="block text-sm">
+                <span className="mb-1 block text-ink/70">Nama usaha</span>
                 <input name="name" defaultValue={store.name} required className={input} />
               </label>
               <label className="block text-sm">
                 <span className="mb-1 block text-ink/70">Alamat</span>
                 <textarea name="address" defaultValue={store.address} rows={3} className={input} />
               </label>
+              <div className="space-y-3 rounded-xl border border-forest/10 bg-sand/30 p-4">
+                <h3 className="text-sm font-semibold">Pajak dan pembulatan</h3>
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" name="tax_enabled" value="1" defaultChecked={store.tax_enabled} />
+                  Aktifkan pajak pada transaksi
+                </label>
+                <label className="block text-sm">
+                  <span className="mb-1 block text-ink/70">Tarif pajak (%)</span>
+                  <input name="tax_rate" type="number" min="0" max="100" step="0.01" defaultValue={Number(store.tax_rate)} className={input} />
+                </label>
+                <label className="block text-sm">
+                  <span className="mb-1 block text-ink/70">Pembulatan ke kelipatan</span>
+                  <select name="rounding_increment" defaultValue={store.rounding_increment} className={input}>
+                    <option value="1">Rp1</option>
+                    <option value="10">Rp10</option>
+                    <option value="100">Rp100</option>
+                    <option value="500">Rp500</option>
+                    <option value="1000">Rp1.000</option>
+                  </select>
+                </label>
+                <label className="block text-sm">
+                  <span className="mb-1 block text-ink/70">Metode pembulatan</span>
+                  <select name="rounding_mode" defaultValue={store.rounding_mode} className={input}>
+                    <option value="nearest">Terdekat</option>
+                    <option value="up">Ke atas</option>
+                    <option value="down">Ke bawah</option>
+                  </select>
+                </label>
+                <p className="text-xs text-ink/50">Pengaturan ini berlaku pada transaksi baru. Pastikan tarif dan pajak mengikuti aturan usaha Anda.</p>
+              </div>
               <label className="block text-sm">
                 <span className="mb-1 block text-ink/70">Logo toko (PNG atau JPG, maks 150 KB)</span>
                 <input name="logo" type="file" accept="image/png,image/jpeg" className="text-sm" />
@@ -126,20 +166,14 @@ export default async function PengaturanPage() {
               ))}
             </ul>
             <div className="space-y-3 border-t border-forest/10 pt-4">
-              <p className="text-xs text-ink/50">Mode demo: ganti paket langsung aktif tanpa pembayaran.</p>
-              <div className="flex flex-wrap gap-2">
-                {Object.entries(planInfo)
-                  .filter(([key]) => key !== (store?.plan ?? "gratis"))
-                  .map(([key, info]) => (
-                    <form key={key} action={changePlan}>
-                      <input type="hidden" name="id" value={store?.id ?? ""} />
-                      <input type="hidden" name="plan" value={key} />
-                      <button className="rounded-full border border-forest px-4 py-1.5 text-sm text-forest">
-                        Pilih {info.label}
-                      </button>
-                    </form>
-                  ))}
-              </div>
+              {store?.plan === "gratis" ? (
+                <p className="text-sm text-ink/60">Paket Gratis aktif. Untuk meminta aktivasi paket berbayar, hubungi tim Kasira melalui halaman kontak. Paket tidak akan berubah sebelum aktivasi dikonfirmasi.</p>
+              ) : store?.plan === "multi" ? (
+                <p className="text-sm text-amber-800">Paket Multi-cabang tercatat pada akun, tetapi pengelolaan cabang belum tersedia. Jangan gunakan paket ini untuk operasional beberapa lokasi sebelum fitur cabang diaktifkan.</p>
+              ) : (
+                <p className="text-sm text-ink/60">Paket berbayar diaktifkan melalui konfirmasi tim Kasira. Tidak ada pembayaran otomatis di dalam aplikasi saat ini.</p>
+              )}
+              <Link href="/kontak" className="inline-flex rounded-full border border-forest px-4 py-2 text-sm font-semibold text-forest">Hubungi tim Kasira</Link>
             </div>
           </section>
 
