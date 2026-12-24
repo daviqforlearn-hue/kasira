@@ -23,7 +23,7 @@ export default async function RiwayatPage() {
   const supabase = createClient();
   const { data: sales } = await supabase
     .from("sales")
-    .select("id, total, paid, change_amount, method, status, alasan_batal, created_at, sale_items(name, qty, price, subtotal)")
+    .select("id, total, paid, change_amount, method, status, alasan_batal, created_at, paid_at, sale_items(name, qty, price, subtotal)")
     .gte("created_at", since.toISOString())
     .order("created_at", { ascending: false })
     .limit(100);
@@ -48,7 +48,7 @@ export default async function RiwayatPage() {
             <header className="flex flex-wrap items-center justify-between gap-2 border-b border-forest/10 px-5 py-3 text-sm">
               <div>
                 <p className="font-medium">
-                  {new Date(s.created_at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}
+                  {new Date(s.paid_at ?? s.created_at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}
                 </p>
                 <p className="text-xs text-ink/50">
                   Struk #{s.id.slice(0, 8).toUpperCase()} · {methodLabel[s.method] ?? s.method}
