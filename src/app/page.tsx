@@ -12,7 +12,7 @@ const features = [
 
 const plans: { name: string; price: number; desc: string; items: string[]; cta: string; href?: string; highlight?: boolean; available?: boolean }[] = [
   { name: "Gratis", price: 0, desc: "Untuk mulai mengelola satu usaha.", items: ["1 kasir", "1 cabang", "300 transaksi per bulan"], cta: "Mulai gratis", href: "/daftar" },
-  { name: "Toko", price: 149000, desc: "Untuk toko dengan aktivitas harian yang terus berjalan.", items: ["Kasir tanpa batas", "1 cabang", "Fitur operasional toko"], cta: "Ajukan aktivasi", href: "/kontak", highlight: true },
+  { name: "Toko", price: 149000, desc: "Untuk usaha dengan aktivitas harian yang terus berjalan.", items: ["Kasir tanpa batas", "1 cabang", "Fitur operasional usaha"], cta: "Ajukan aktivasi", href: "/kontak", highlight: true },
   { name: "Multi-cabang", price: 349000, desc: "Paket untuk beberapa lokasi. Fitur cabang masih dalam pengembangan.", items: ["Rencana hingga 5 cabang", "Pengelolaan stok lintas cabang belum aktif"], cta: "Belum tersedia", available: false },
 ];
 
@@ -92,7 +92,7 @@ export default function Home() {
               <div className="rounded-2xl bg-[#203b11] p-4 sm:p-5"><p className="text-[9px] font-semibold uppercase tracking-[.12em] text-[#9eae8e]">Penjualan hari ini</p><p className="mt-2 text-[clamp(1.2rem,3vw,1.8rem)] font-extrabold tracking-[-.06em] text-[#f0f5e8]">Rp 2,48 jt</p><p className="mt-1 text-[9px] text-[#a8ba92]">Ilustrasi dashboard</p></div>
               <div className="rounded-2xl bg-[#203b11] p-4 sm:p-5"><p className="text-[9px] font-semibold uppercase tracking-[.12em] text-[#9eae8e]">Transaksi</p><p className="mt-2 text-[clamp(1.2rem,3vw,1.8rem)] font-extrabold tracking-[-.06em] text-[#f0f5e8]">38</p><p className="mt-1 text-[9px] text-[#a8ba92]">Hari ini</p></div>
               <div className="col-span-2 rounded-2xl border border-white/10 p-4 sm:p-5">
-                <div className="flex items-center justify-between"><div><p className="text-[11px] font-bold text-[#f0f5e8]">Aktivitas penjualan</p><p className="mt-1 text-[9px] text-[#9eae8e]">Contoh visual, bukan data toko</p></div><span className="rounded-lg bg-[#263f13] px-2.5 py-1.5 text-[9px] font-bold text-[#c9e89a]">7 hari</span></div>
+                <div className="flex items-center justify-between"><div><p className="text-[11px] font-bold text-[#f0f5e8]">Aktivitas penjualan</p><p className="mt-1 text-[9px] text-[#9eae8e]">Contoh visual, bukan data usaha</p></div><span className="rounded-lg bg-[#263f13] px-2.5 py-1.5 text-[9px] font-bold text-[#c9e89a]">7 hari</span></div>
                 <div className="mt-5 flex h-[112px] items-end gap-2 sm:gap-3">
                   {[38,58,45,78,54,92,68].map((h,i)=><div key={i} className="flex h-full flex-1 items-end"><div className={`w-full rounded-t-md ${i===5?"bg-[#b7f000]":"bg-[#55713a]"}`} style={{height:`${h}%`}} /></div>)}
                 </div>
@@ -110,7 +110,7 @@ export default function Home() {
 
       <section className="border-y border-[#e3e4da] bg-[#f5ead8]">
         <div className="mx-auto grid max-w-[1240px] grid-cols-2 gap-6 px-5 py-7 sm:px-8 md:grid-cols-4 lg:px-10">
-          {[["01","Penjualan"],["02","Persediaan"],["03","Tim toko"],["04","Laporan"]].map(([n,t])=><div key={n} className="flex items-center gap-3"><span className="text-[10px] font-bold tracking-widest text-[#4f8d24]">{n}</span><span className="text-[12px] font-bold text-[#505b53]">{t}</span></div>)}
+          {[["01","Penjualan"],["02","Persediaan"],["03","Tim operasional"],["04","Laporan"]].map(([n,t])=><div key={n} className="flex items-center gap-3"><span className="text-[10px] font-bold tracking-widest text-[#4f8d24]">{n}</span><span className="text-[12px] font-bold text-[#505b53]">{t}</span></div>)}
         </div>
       </section>
 
@@ -125,13 +125,13 @@ export default function Home() {
 
       <section className="bg-[#0b4f3f] px-5 py-20 text-[#fbf3e7] sm:px-8 lg:py-24">
         <div className="mx-auto grid max-w-[1240px] gap-10 lg:grid-cols-[1fr_auto] lg:items-end lg:px-2">
-          <div><p className="text-[10px] font-bold uppercase tracking-[.2em] text-[#b7f000]">Coba sebelum memutuskan</p><h2 className="mt-5 max-w-2xl text-4xl font-extrabold leading-[1.05] tracking-[-.065em] sm:text-5xl">Lihat cara kerja Kasira dari tiga sisi.</h2><p className="mt-5 max-w-xl text-[13px] leading-7 text-[#c1cbb7]">Masuk ke simulasi sebagai pemilik, staf kasir, atau pelanggan. Coba alurnya tanpa mengubah data toko sungguhan.</p></div>
+          <div><p className="text-[10px] font-bold uppercase tracking-[.2em] text-[#b7f000]">Coba sebelum memutuskan</p><h2 className="mt-5 max-w-2xl text-4xl font-extrabold leading-[1.05] tracking-[-.065em] sm:text-5xl">Lihat cara kerja Kasira dari tiga sisi.</h2><p className="mt-5 max-w-xl text-[13px] leading-7 text-[#c1cbb7]">Masuk ke simulasi sebagai pemilik, staf kasir, atau pelanggan. Coba alurnya tanpa mengubah data usaha sungguhan.</p></div>
           <Link href="/demo" className="inline-flex w-fit items-center gap-3 rounded-full bg-[#f2eee2] px-6 py-3.5 text-[12px] font-extrabold text-[#183b30] transition hover:-translate-y-1 hover:bg-white">Buka demo interaktif <ArrowUpRight /></Link>
         </div>
       </section>
 
       <section id="harga" className="mx-auto max-w-[1240px] px-5 py-20 sm:px-8 lg:px-10 lg:py-28">
-        <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end"><div><p className="text-[10px] font-extrabold uppercase tracking-[.2em] text-[#4f8d24]">Pilih sesuai kebutuhan</p><h2 className="mt-4 text-4xl font-extrabold tracking-[-.065em] text-[#183b30]">Harga yang jelas.</h2></div><p className="max-w-sm text-[12px] leading-6 text-[#758077]">Mulai dari kebutuhan dasar, lalu sesuaikan ketika operasional toko berkembang.</p></div>
+        <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end"><div><p className="text-[10px] font-extrabold uppercase tracking-[.2em] text-[#4f8d24]">Pilih sesuai kebutuhan</p><h2 className="mt-4 text-4xl font-extrabold tracking-[-.065em] text-[#183b30]">Harga yang jelas.</h2></div><p className="max-w-sm text-[12px] leading-6 text-[#758077]">Mulai dari kebutuhan dasar, lalu sesuaikan ketika operasional usaha berkembang.</p></div>
         <div className="mt-10 grid gap-4 md:grid-cols-3">
           {plans.map((p)=><article key={p.name} className={`flex flex-col rounded-[24px] border p-6 sm:p-7 ${p.highlight?"border-[#174b38] bg-[#f3e5cc] shadow-[0_18px_50px_rgba(32,57,39,.08)]":"border-[#e0e2d8] bg-white/55"}`}>
             <div className="flex items-center justify-between"><h3 className="text-[15px] font-extrabold text-[#174b3b]">{p.name}</h3>{p.highlight&&<span className="rounded-full bg-[#0b4f3f] px-3 py-1 text-[9px] font-bold uppercase tracking-wider text-white">Pilihan populer</span>}</div>
@@ -149,7 +149,7 @@ export default function Home() {
 
       <footer className="bg-[#142d23] px-5 py-10 text-white sm:px-8">
         <div className="mx-auto flex max-w-[1240px] flex-col gap-7 sm:flex-row sm:items-center sm:justify-between"><Link href="/" className="text-xl font-extrabold tracking-[-.06em]">kasira<span className="text-[#b7f000]">.</span></Link><nav aria-label="Navigasi footer" className="flex flex-wrap gap-x-6 gap-y-3 text-[11px] font-semibold text-[#48602f]"><Link href="/fitur" className="hover:text-white">Fitur</Link><Link href="/harga" className="hover:text-white">Harga</Link><Link href="/kontak" className="hover:text-white">Kontak</Link><Link href="/demo" className="hover:text-white">Demo</Link><Link href="/login" className="hover:text-white">Masuk</Link></nav></div>
-        <div className="mx-auto mt-8 max-w-[1240px] border-t border-white/10 pt-6 text-[10px] text-white/40">© {new Date().getFullYear()} Kasira. Sistem operasional toko.</div>
+        <div className="mx-auto mt-8 max-w-[1240px] border-t border-white/10 pt-6 text-[10px] text-white/40">© {new Date().getFullYear()} Kasira. Sistem operasional usaha.</div>
       </footer>
     </main>
   );
