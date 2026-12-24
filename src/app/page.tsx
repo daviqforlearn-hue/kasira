@@ -82,7 +82,7 @@ export default function Home() {
           <a href="#harga" className="hidden text-ink/70 hover:text-ink sm:inline">Harga</a>
           <a href="#tanya" className="hidden text-ink/70 hover:text-ink sm:inline">Tanya</a>
           <Link href="/login" className="text-ink/70 hover:text-ink">Masuk</Link>
-          <Link href="/login?mode=daftar" className="rounded-full bg-forest px-4 py-2 text-white hover:bg-forest/90">
+          <Link href="/daftar" className="rounded-full bg-forest px-4 py-2 text-white hover:bg-forest/90">
             Coba gratis
           </Link>
         </nav>
@@ -100,7 +100,7 @@ export default function Home() {
           dan laporan harian siap saat toko tutup.
         </p>
         <div className="mt-8 flex flex-col items-center gap-3">
-          <Link href="/login?mode=daftar" className="rounded-full bg-forest px-6 py-3 font-medium text-white hover:bg-forest/90">
+          <Link href="/daftar" className="rounded-full bg-forest px-6 py-3 font-medium text-white hover:bg-forest/90">
             Coba gratis
           </Link>
           <a href="#fitur" className="text-sm text-forest underline underline-offset-4">Lihat fitur</a>
@@ -154,7 +154,7 @@ export default function Home() {
                 ))}
               </ul>
               <Link
-                href="/login?mode=daftar"
+                href="/daftar"
                 className={`mt-6 rounded-full py-2.5 text-center text-sm font-medium ${
                   p.highlight ? "bg-forest text-white" : "border border-forest text-forest"
                 }`}
@@ -188,7 +188,7 @@ export default function Home() {
         <p className="mx-auto mt-4 max-w-md text-sm text-white/70">
           Buat akun, tambahkan barang, dan lakukan transaksi pertama hari ini.
         </p>
-        <Link href="/login?mode=daftar" className="mt-8 inline-block rounded-full bg-white px-6 py-3 font-medium text-forest">
+        <Link href="/daftar" className="mt-8 inline-block rounded-full bg-white px-6 py-3 font-medium text-forest">
           Mulai gratis
         </Link>
       </section>
