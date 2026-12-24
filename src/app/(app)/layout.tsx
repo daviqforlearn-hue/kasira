@@ -29,14 +29,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="min-h-screen">
       <IdleLogout />
       <header className="border-b border-forest/10">
-        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-3 sm:px-5 md:flex-row md:items-center md:justify-between md:gap-4 md:py-4">
-          <Link href="/kasir" className="w-fit shrink-0 text-xl font-semibold text-forest">Kasira</Link>
-          <div className="min-w-0 flex-1 md:flex md:justify-center">
+        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-3 sm:px-5 md:flex-row md:items-center md:gap-4 md:py-4">
+          <div className="flex items-center justify-between gap-4 md:contents">
+            <Link href="/kasir" className="shrink-0 text-xl font-semibold text-forest">Kasira</Link>
+            <form action={logout} className="md:order-3 md:shrink-0">
+              <button className="text-sm text-ink/50 hover:text-ink">Keluar</button>
+            </form>
+          </div>
+          <div className="min-w-0 flex-1 md:order-2 md:flex md:justify-center">
             <AppNav links={visible} />
           </div>
-          <form action={logout} className="absolute right-4 top-4 md:static md:shrink-0">
-            <button className="text-sm text-ink/50 hover:text-ink">Keluar</button>
-          </form>
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-6 sm:px-5 sm:py-8">{children}</main>
