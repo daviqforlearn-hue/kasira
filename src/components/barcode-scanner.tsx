@@ -17,11 +17,13 @@ export default function BarcodeScanner({
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const onDetectedRef = useRef(onDetected);
+  const onCloseRef = useRef(onClose);
   const [error, setError] = useState("");
 
   useEffect(() => {
     onDetectedRef.current = onDetected;
-  }, [onDetected]);
+    onCloseRef.current = onClose;
+  }, [onDetected, onClose]);
 
   useEffect(() => {
     let cancelled = false;
@@ -78,6 +80,7 @@ export default function BarcodeScanner({
               if (value) {
                 stop();
                 onDetectedRef.current(value);
+                onCloseRef.current();
                 return;
               }
             } catch {
