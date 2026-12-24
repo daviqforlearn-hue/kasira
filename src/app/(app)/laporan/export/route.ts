@@ -18,10 +18,10 @@ export async function GET(req: Request) {
 
   const { data } = await supabase
     .from("sales")
-    .select("id, created_at, method, total, sale_items(name, qty, price, subtotal)")
-    .gte("created_at", since.toISOString())
-    .neq("status", "dibatalkan")
-    .order("created_at");
+    .select("id, paid_at, method, total, sale_items(name, qty, price, subtotal)")
+    .gte("paid_at", since.toISOString())
+    .eq("status", "selesai")
+    .order("paid_at");
 
   const rows: unknown[][] = [["struk", "tanggal", "metode", "barang", "qty", "harga", "subtotal", "total_struk"]];
   for (const s of data ?? []) {
@@ -29,7 +29,7 @@ export async function GET(req: Request) {
     for (const it of items) {
       rows.push([
         s.id.slice(0, 8).toUpperCase(),
-        new Date(s.created_at).toLocaleString("id-ID"),
+        new Date(s.paid_at).toLocaleString("id-ID"),
         s.method,
         it.name,
         it.qty,
