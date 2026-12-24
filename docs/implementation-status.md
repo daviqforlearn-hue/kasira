@@ -5,25 +5,25 @@ This tracker follows the 30 requirements in the project SRS. A requirement is no
 | ID | Requirement | Status | Remaining acceptance work |
 |---|---|---|---|
 | NFR-001 | Product search under 2 seconds | Not started | Benchmark 5,000 products and two concurrent cashiers. |
-| FR-010 | Recover pending transactions after interruption | In progress | Browser-local cart recovery, product snapshots, 15-minute expiry and idempotent retry are implemented; verify browser restart/network interruption and add a durable server-side draft if cross-device recovery is required. |
+| FR-010 | Recover pending transactions after interruption | In progress | Only browser-local cart draft and idempotent checkout exist; server-side Menunggu Pembayaran, stock reservation/release, 15-minute expiry and cashier confirmation before auto-cancel are not implemented yet. |
 | FR-007 | Open and close cashier shifts | In progress | Staging SQL acceptance passes for opening, checkout, pending-cancel lock, refund cash movement and closing reconciliation; browser acceptance tests remain. |
 | NFR-004 | Backup and restore | Not started | Configure daily backups, 7-day retention and complete a restore drill under four hours. |
 | FR-012 | Cancellation and returns with admin approval | In progress | Staging SQL acceptance passes for approval, stock restoration and cash refund; partial quantity returns and condition-based restocking remain. |
 | FR-008 | Cart and total calculation | In progress | SQL checkout and stock deduction are verified; complete browser cart editing, zero-quantity and over-stock UI tests. |
-| NFR-002 | Password, session and connection security | In progress | Added 30-minute idle logout with background-tab expiry checks; verify in browser and enable Supabase leaked-password protection. |
+| NFR-002 | Password, session and connection security | In progress | Added 30-minute idle logout with background-tab expiry checks; verify in browser and enable Supabase leaked-password protection/session controls. |
 | FR-006 | Minimum-stock alerts | Not started | Add minimum stock thresholds and low-stock warning list. |
 | NFR-003 | Stock consistency under concurrent sales | In progress | Atomic row locking and rollback are implemented; run the two-cashier last-unit concurrency test. |
 | FR-015 | Camera barcode scanning | Not started | Add camera scanning for phones/tablets and manual fallback. |
 | FR-009 | Cash, card, transfer and QRIS payments | In progress | SQL cash checkout and idempotent retry are verified; non-cash methods still need browser acceptance tests with manual proof confirmation. |
 | FR-005 | Stock-in and stocktaking | In progress | Stock adjustments and movement ledger exist; add a dedicated stocktaking workflow. |
-| FR-001 | Authentication and role permissions | In progress | Staging SQL tests verify the private 5-failure/15-minute lockout, successful-login reset, expired-lock reset and tenant access checks; complete browser auth and staff-invite tests. |
+| FR-001 | Authentication and role permissions | In progress | Staging SQL tests verify owner/customer signup metadata, rejection of user-controlled staff flags, private 5-failure/15-minute lockout, success/expiry reset and tenant checks; complete browser auth and staff-invite tests. |
 | FR-014 | Important activity logs | In progress | Login, staff, sales, stock, shift and cancellation events are logged; verify coverage and immutability. |
 | FR-004 | Search by barcode or name | In progress | Name/SKU search and keyboard-wedge barcode entry exist; camera scanning remains separate. |
 | FR-002 | Admin manages users | In progress | Add staff, change role, reset password and deactivate are implemented; complete invite/deactivation end-to-end tests. |
 | FR-013 | Sales, top products, stock and shift reports | In progress | Existing sales reporting exists; add shift reconciliation, cashier/hour/product filters, gross profit and CSV/Excel acceptance tests. |
 | FR-011 | Print and reprint receipts | In progress | Added 58 mm print stylesheet, store logo/name, cashier email, payment summary, server-side print counter and COPY marker for reprints; verify on browser and a real thermal printer. |
 | FR-003 | Product and category management | In progress | Product CRUD and validation exist; add categories, duplicate barcode checks and inactive products. |
-| FR-017 | Store registration | In progress | Owner/customer account selection and store creation exist; add address and payment-method setup. |
+| FR-017 | Store registration | In progress | Staging SQL verifies owner signup creates a store and customer signup does not; address and payment-method setup remain. |
 | FR-018 | Subscription plans and limits | In progress | Plan selection exists; enforce limits, 14-day trial and non-destructive plan changes. |
 | FR-022 | Digital receipt and store logo | Not started | Add shareable receipt and include store name/logo. |
 | FR-023 | Import products from Excel/CSV | Not started | Add column mapping, validation and row-level error report. |
