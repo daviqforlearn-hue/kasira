@@ -17,7 +17,7 @@ body {
 
 @media print {
   @page {
-    size: 58mm auto;
+    /* Paper width is controlled by the thermal printer driver. */
     margin: 3mm;
   }
 
