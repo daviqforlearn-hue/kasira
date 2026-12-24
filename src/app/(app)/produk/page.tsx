@@ -1,21 +1,56 @@
 import { requireManager } from "@/lib/auth-role";
 import { createClient } from "@/lib/supabase/server";
-import { createProduct, deleteProduct, restock, updateProduct } from "@/app/actions";
+import { createProduct, deleteProduct, restock, updateProduct, createCategory, updateCategory, deleteCategory } from "@/app/actions";
 import { rupiah } from "@/lib/format";
 
 export default async function ProdukPage() {
   await requireManager();
   const supabase = createClient();
-  const { data: products } = await supabase
-    .from("products")
-    .select("id, sku, name, price, cost, stock, min_stock")
-    .order("name");
+  const [{ data: products }, { data: categories }] = await Promise.all([
+    supabase
+      .from("products")
+      .select("id, sku, name, price, cost, stock, min_stock, category_id")
+      .order("name"),
+    supabase
+      .from("product_categories")
+      .select("id, name")
+      .order("name"),
+  ]);
+  const categoryNames = new Map((categories ?? []).map((category) => [category.id, category.name]));
 
   const input = "w-full rounded-lg border border-forest/15 bg-white px-3 py-2 text-sm outline-none focus:border-forest";
 
   return (
     <div className="space-y-8">
       <h1 className="text-2xl font-semibold tracking-tight">Produk</h1>
+
+      <section className="space-y-3 rounded-2xl border border-forest/10 bg-white p-5">
+        <div>
+          <h2 className="font-semibold">Kategori produk</h2>
+          <p className="text-xs text-ink/60">Kategori hanya berlaku untuk toko ini. Menghapus kategori tidak menghapus produk.</p>
+        </div>
+        <form action={createCategory} className="flex flex-wrap gap-2">
+          <input name="name" required maxLength={80} placeholder="Nama kategori baru" className={`${input} min-w-[220px] flex-1`} />
+          <button className="rounded-full bg-forest px-4 py-2 text-sm font-medium text-white">Tambah kategori</button>
+        </form>
+        {(categories ?? []).length > 0 && (
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {(categories ?? []).map((category) => (
+              <div key={category.id} className="flex items-center gap-2 rounded-lg border border-forest/10 p-2">
+                <form action={updateCategory} className="flex min-w-0 flex-1 gap-2">
+                  <input type="hidden" name="id" value={category.id} />
+                  <input name="name" defaultValue={category.name} required maxLength={80} className="min-w-0 flex-1 rounded-lg border border-forest/15 px-2 py-1.5 text-sm" />
+                  <button className="text-xs text-forest">Simpan</button>
+                </form>
+                <form action={deleteCategory}>
+                  <input type="hidden" name="id" value={category.id} />
+                  <button className="text-xs text-red-700">Hapus</button>
+                </form>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       <form action={createProduct} className="grid gap-3 rounded-2xl border border-forest/10 bg-white p-5 sm:grid-cols-2 lg:grid-cols-7">
         <input name="sku" placeholder="Barcode / SKU" className={input} />
@@ -24,6 +59,10 @@ export default async function ProdukPage() {
         <input name="cost" type="number" min="0" placeholder="Harga modal" className={input} />
         <input name="stock" type="number" min="0" placeholder="Stok awal" className={input} />
         <input name="min_stock" type="number" min="0" max="1000000000" placeholder="Stok minimum (0 = mati)" className={input} />
+        <select name="category_id" defaultValue="" className={input}>
+          <option value="">Tanpa kategori</option>
+          {(categories ?? []).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+        </select>
         <button className="rounded-full bg-forest py-2 text-sm font-medium text-white sm:col-span-2 lg:col-span-7">
           Tambah produk
         </button>
@@ -35,6 +74,7 @@ export default async function ProdukPage() {
             <tr>
               <th className="px-4 py-3 font-medium">Barang</th>
               <th className="px-4 py-3 font-medium">Barcode</th>
+              <th className="px-4 py-3 font-medium">Kategori</th>
               <th className="px-4 py-3 font-medium">Harga</th>
               <th className="px-4 py-3 font-medium">Stok</th>
               <th className="px-4 py-3 font-medium">Stok minimum</th>
@@ -47,6 +87,7 @@ export default async function ProdukPage() {
               <tr key={p.id} className="border-b border-forest/5 last:border-0">
                 <td className="px-4 py-3 font-medium">{p.name}</td>
                 <td className="px-4 py-3 text-ink/60">{p.sku || "-"}</td>
+                <td className="px-4 py-3 text-ink/60">{p.category_id ? categoryNames.get(p.category_id) ?? "—" : "—"}</td>
                 <td className="px-4 py-3">{rupiah(Number(p.price))}</td>
                 <td className={`px-4 py-3 ${Number(p.min_stock) > 0 && p.stock <= p.min_stock ? "font-semibold text-red-700" : ""}`}>{p.stock}</td>
                 <td className="px-4 py-3 tabular-nums">{Number(p.min_stock) > 0 ? p.min_stock : "—"}</td>
@@ -71,6 +112,12 @@ export default async function ProdukPage() {
                         <label className="grid gap-1 text-xs text-ink/60">Stok minimum (0 untuk menonaktifkan)
                           <input name="min_stock" type="number" min="0" max="1000000000" defaultValue={Number(p.min_stock)} className={input} />
                         </label>
+                        <label className="grid gap-1 text-xs text-ink/60">Kategori
+                          <select name="category_id" defaultValue={p.category_id ?? ""} className={input}>
+                            <option value="">Tanpa kategori</option>
+                            {(categories ?? []).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+                          </select>
+                        </label>
                         <button className="rounded-full bg-forest py-2 text-sm font-medium text-white">Simpan perubahan</button>
                       </form>
                     </details>
@@ -84,7 +131,7 @@ export default async function ProdukPage() {
             ))}
             {(!products || products.length === 0) && (
               <tr>
-                <td colSpan={7} className="px-4 py-10 text-center text-ink/50">Belum ada produk.</td>
+                <td colSpan={8} className="px-4 py-10 text-center text-ink/50">Belum ada produk.</td>
               </tr>
             )}
           </tbody>
