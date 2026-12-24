@@ -5,7 +5,7 @@ This tracker follows the 30 requirements in the project SRS. A requirement is no
 | ID | Requirement | Status | Remaining acceptance work |
 |---|---|---|---|
 | NFR-001 | Product search under 2 seconds | Not started | Benchmark 5,000 products and two concurrent cashiers. |
-| FR-010 | Recover pending transactions after interruption | Not started | Persist pending carts/transactions, resume after browser restart, enforce the 15-minute rule. |
+| FR-010 | Recover pending transactions after interruption | In progress | Browser-local cart recovery, product snapshots, 15-minute expiry and idempotent retry are implemented; verify browser restart/network interruption and add a durable server-side draft if cross-device recovery is required. |
 | FR-007 | Open and close cashier shifts | In progress | Shift schema, open/close UI, cash reconciliation, cancellation cash movements and SQL tests are in Staging; run full CI and browser acceptance tests. |
 | NFR-004 | Backup and restore | Not started | Configure daily backups, 7-day retention and complete a restore drill under four hours. |
 | FR-012 | Cancellation and returns with admin approval | In progress | Full cancellation approval, stock restoration and cash-refund ledger exist; partial quantity returns and condition-based restocking remain. |
