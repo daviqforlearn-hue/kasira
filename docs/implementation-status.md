@@ -15,7 +15,7 @@ This tracker follows the 30 requirements in the project SRS. A requirement is no
 | NFR-003 | Stock consistency under concurrent sales | In progress | Atomic row locking and rollback are implemented; run the two-cashier last-unit concurrency test. |
 | FR-015 | Camera barcode scanning | Not started | Add camera scanning for phones/tablets and manual fallback. |
 | FR-009 | Cash, card, transfer and QRIS payments | In progress | SQL cash checkout and idempotent retry are verified; non-cash methods still need browser acceptance tests with manual proof confirmation. |
-| FR-005 | Stock-in and stocktaking | In progress | Stock adjustments and movement ledger exist; add a dedicated stocktaking workflow. |
+| FR-005 | Stock-in and stocktaking | In progress | Added manager-only per-product stocktake UI and atomic RPC: records physical count, calculates signed difference, updates stock under row lock and writes adjustment ledger; zero-difference checks create no zero-quantity movement. SQL acceptance passes; batch sessions, scan-assisted counting and browser workflow remain. |
 | FR-001 | Authentication and role permissions | In progress | Staging SQL tests verify owner/customer signup metadata, rejection of user-controlled staff flags, private 5-failure/15-minute lockout, success/expiry reset and tenant checks; complete browser auth and staff-invite tests. |
 | FR-014 | Important activity logs | In progress | Login, staff, sales, stock, shift and cancellation events are logged; verify coverage and immutability. |
 | FR-004 | Search by barcode or name | In progress | Name/SKU search and keyboard-wedge barcode entry exist; camera scanning remains separate. |
