@@ -27,6 +27,7 @@ export default async function StokPage() {
       .from("products")
       .select("id, name, sku, stock, min_stock")
       .gt("min_stock", 0)
+      .eq("active", true)
       .order("stock", { ascending: true }),
   ]);
   const lowStock = (lowStockProducts ?? []).filter((product) => Number(product.stock) <= Number(product.min_stock));
