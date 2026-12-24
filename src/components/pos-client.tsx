@@ -13,6 +13,7 @@ const quick = [20000, 50000, 100000];
 type PosDraft = {
   createdAt: number;
   cart: Record<string, number>;
+  products: Record<string, Product>;
   paid: string;
   method: string;
   request: { signature: string; id: string } | null;
@@ -29,6 +30,7 @@ export default function PosClient({ products, storeId, userId }: {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [cart, setCart] = useState<Record<string, number>>({});
+  const [draftProducts, setDraftProducts] = useState<Record<string, Product>>({});
   const [paid, setPaid] = useState("");
   const [method, setMethod] = useState("tunai");
   const [paymentConfirmed, setPaymentConfirmed] = useState(false);
@@ -39,7 +41,10 @@ export default function PosClient({ products, storeId, userId }: {
   const [msg, setMsg] = useState<Msg>(null);
   const [pending, start] = useTransition();
 
-  const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
+  const byId = useMemo(
+    () => new Map([...Object.values(draftProducts), ...products].map((p) => [p.id, p])),
+    [products, draftProducts]
+  );
 
   useEffect(() => {
     if (draftReady) return;
@@ -55,10 +60,12 @@ export default function PosClient({ products, storeId, userId }: {
 
       const restoredCart: Record<string, number> = {};
       for (const [id, quantity] of Object.entries(draft.cart ?? {})) {
-        const product = byId.get(id);
+        const currentProduct = byId.get(id);
+        const snapshot = draft.products?.[id];
+        const product = currentProduct ?? snapshot;
         if (!product || !Number.isSafeInteger(quantity) || quantity <= 0) continue;
-        const available = Math.min(quantity, product.stock);
-        if (available > 0) restoredCart[id] = available;
+        if (!currentProduct) setDraftProducts((existing) => ({ ...existing, [id]: product }));
+        restoredCart[id] = quantity;
       }
       if (Object.keys(restoredCart).length === 0) {
         localStorage.removeItem(draftKey);
@@ -88,9 +95,15 @@ export default function PosClient({ products, storeId, userId }: {
       return;
     }
     if (!draftCreatedAtRef.current) draftCreatedAtRef.current = Date.now();
+    const productSnapshots: Record<string, Product> = {};
+    for (const id of Object.keys(cart)) {
+      const product = byId.get(id);
+      if (product) productSnapshots[id] = product;
+    }
     const draft: PosDraft = {
       createdAt: draftCreatedAtRef.current,
       cart,
+      products: productSnapshots,
       paid,
       method,
       request: requestRef.current,
@@ -100,7 +113,7 @@ export default function PosClient({ products, storeId, userId }: {
     } catch {
       setMsg({ type: "err", text: "Transaksi tetap berjalan, tetapi penyimpanan sementara di perangkat tidak tersedia." });
     }
-  }, [draftReady, cart, paid, method, draftKey]);
+  }, [draftReady, cart, draftProducts, byId, paid, method, draftKey]);
 
   const lines = Object.entries(cart)
     .map(([id, qty]) => ({ product: byId.get(id)!, qty }))
@@ -181,6 +194,10 @@ export default function PosClient({ products, storeId, userId }: {
       localStorage.setItem(draftKey, JSON.stringify({
         createdAt: draftCreatedAtRef.current,
         cart,
+        products: Object.fromEntries(Object.keys(cart).flatMap((id) => {
+          const product = byId.get(id);
+          return product ? [[id, product]] : [];
+        })),
         paid,
         method,
         request: requestRef.current,
@@ -201,6 +218,7 @@ export default function PosClient({ products, storeId, userId }: {
       requestRef.current = null;
       setMsg({ type: "ok", text: `Transaksi berhasil. Kembalian ${rupiah(change)}` });
       setCart({});
+      setDraftProducts({});
       setPaid("");
       setPaymentConfirmed(false);
       router.refresh();
