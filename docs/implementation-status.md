@@ -5,7 +5,7 @@ This tracker follows the 30 requirements in the project SRS. A requirement is no
 | ID | Requirement | Status | Remaining acceptance work |
 |---|---|---|---|
 | NFR-001 | Product search under 2 seconds | Not started | Benchmark 5,000 products and two concurrent cashiers. |
-| FR-010 | Recover pending transactions after interruption | In progress | Only browser-local cart draft and idempotent checkout exist; server-side Menunggu Pembayaran, stock reservation/release, 15-minute expiry and cashier confirmation before auto-cancel are not implemented yet. |
+| FR-010 | Recover pending transactions after interruption | In progress | Server-side Menunggu Pembayaran now reserves stock, stores expiry at 15 minutes, supports idempotent retry, and requires cashier confirmation before payment finalization or stock release; SQL tests pass, browser/device recovery tests remain. |
 | FR-007 | Open and close cashier shifts | In progress | Staging SQL acceptance passes for opening, checkout, pending-cancel lock, refund cash movement and closing reconciliation; browser acceptance tests remain. |
 | NFR-004 | Backup and restore | Not started | Configure daily backups, 7-day retention and complete a restore drill under four hours. |
 | FR-012 | Cancellation and returns with admin approval | In progress | Staging SQL acceptance passes for approval, stock restoration and cash refund; partial quantity returns and condition-based restocking remain. |
@@ -20,7 +20,7 @@ This tracker follows the 30 requirements in the project SRS. A requirement is no
 | FR-014 | Important activity logs | In progress | Login, staff, sales, stock, shift and cancellation events are logged; verify coverage and immutability. |
 | FR-004 | Search by barcode or name | In progress | Name/SKU search and keyboard-wedge barcode entry exist; camera scanning remains separate. |
 | FR-002 | Admin manages users | In progress | Add staff, change role, reset password and deactivate are implemented; complete invite/deactivation end-to-end tests. |
-| FR-013 | Sales, top products, stock and shift reports | In progress | Existing sales reporting exists; add shift reconciliation, cashier/hour/product filters, gross profit and CSV/Excel acceptance tests. |
+| FR-013 | Sales, top products, stock and shift reports | In progress | Sales totals and CSV export now use paid_at and completed status so unpaid pending transactions are excluded; add shift reconciliation, cashier/hour/product filters, gross profit and CSV/Excel acceptance tests. |
 | FR-011 | Print and reprint receipts | In progress | Added 58 mm print stylesheet, store logo/name, cashier email, payment summary, server-side print counter and COPY marker for reprints; verify on browser and a real thermal printer. |
 | FR-003 | Product and category management | In progress | Product CRUD and validation exist; add categories, duplicate barcode checks and inactive products. |
 | FR-017 | Store registration | In progress | Staging SQL verifies owner signup creates a store and customer signup does not; address and payment-method setup remain. |
@@ -45,4 +45,4 @@ This tracker follows the 30 requirements in the project SRS. A requirement is no
 6. Multi-branch and offline synchronization.
 7. Backup/restore drill, performance benchmark and full responsive regression testing.
 
-All database migrations and application changes are currently isolated to the Staging project and the `fix/audit-auth-and-sales` branch. Do not promote them to Production until the Preview/CI checks and acceptance tests pass.
+Security review note: Supabase reports 9 authenticated-executable SECURITY DEFINER RPCs. They are intentional for atomic POS operations; each checks auth.uid() and store membership/manager role, uses an empty search_path, and is not executable by anon. Security Advisor reports no critical findings. Continue reviewing these functions as features expand.\n\nAll database migrations and application changes are currently isolated to the Staging project and the `fix/audit-auth-and-sales` branch. Do not promote them to Production until the Preview/CI checks and acceptance tests pass.
