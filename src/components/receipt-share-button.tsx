@@ -70,6 +70,14 @@ export default function ReceiptShareButton({ saleId }: { saleId: string }) {
             <button type="button" onClick={copyLink} className="rounded-full bg-forest px-3 py-1.5 text-xs text-white">
               Salin tautan
             </button>
+            <a
+              href={`https://wa.me/?text=${encodeURIComponent(`Berikut struk belanja Anda: ${share.url}`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-full border border-forest px-3 py-1.5 text-xs text-forest"
+            >
+              Bagikan via WhatsApp
+            </a>
             <button type="button" onClick={revokeLink} disabled={pending} className="rounded-full border border-red-700 px-3 py-1.5 text-xs text-red-700 disabled:opacity-50">
               {pending ? "Memproses..." : "Cabut tautan"}
             </button>
