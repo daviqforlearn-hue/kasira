@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { confirmPendingSale, cancelPendingSale } from "@/app/actions";
 import { rupiah } from "@/lib/format";
@@ -22,8 +22,20 @@ export default function PendingSaleCard({ sale }: { sale: PendingSale }) {
   const [confirmedNoPayment, setConfirmedNoPayment] = useState(false);
   const [message, setMessage] = useState("");
   const [pending, startTransition] = useTransition();
+  const [now, setNow] = useState<number | null>(null);
 
-  const expired = new Date(sale.expires_at).getTime() <= Date.now();
+  useEffect(() => {
+    const update = () => setNow(Date.now());
+    update();
+    const timer = setInterval(update, 15000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const expiresAt = new Date(sale.expires_at).getTime();
+  const expired = now !== null && Number.isFinite(expiresAt) && expiresAt <= now;
+  const remainingMinutes = now === null || !Number.isFinite(expiresAt)
+    ? null
+    : Math.max(0, Math.ceil((expiresAt - now) / 60000));
   const total = Number(sale.total);
 
   function confirmPayment() {
@@ -79,7 +91,7 @@ export default function PendingSaleCard({ sale }: { sale: PendingSale }) {
           </p>
         </div>
         <span className={expired ? "rounded-full bg-red-100 px-2 py-1 text-xs text-red-700" : "rounded-full bg-amber-100 px-2 py-1 text-xs text-amber-800"}>
-          {expired ? "Melewati 15 menit" : "Menunggu pembayaran"}
+          {now === null ? "Menunggu pembayaran" : expired ? "Melewati 15 menit" : `Sisa ${remainingMinutes} menit`}
         </span>
       </div>
 
