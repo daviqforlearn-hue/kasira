@@ -402,7 +402,7 @@ export async function updateStore(formData: FormData) {
   const name = String(formData.get("name") ?? "").trim();
   const address = String(formData.get("address") ?? "").trim();
   const businessType = String(formData.get("business_type") ?? "retail");
-  if (!["retail", "rental", "service", "general"].includes(businessType)) throw new Error("Jenis usaha tidak valid");
+  if (!["retail", "rental"].includes(businessType)) throw new Error("Jenis usaha tidak valid");
   if (!name || name.length > 100) throw new Error("Nama toko wajib diisi (maksimal 100 karakter)");
   if (address.length > 250) throw new Error("Alamat maksimal 250 karakter");
   const taxEnabled = formData.get("tax_enabled") === "1";
