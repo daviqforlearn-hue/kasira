@@ -7,6 +7,7 @@ declare
   v_booking uuid;
   v_booking2 uuid;
   v_payment uuid;
+  v_maintenance uuid;
   v_rejected boolean := false;
   v_total numeric;
 begin
@@ -18,6 +19,16 @@ begin
 
   insert into public.rental_assets(store_id,asset_code,name,billing_unit,daily_rate,deposit_amount)
   values(v_store,'CAR-001','Mobil Test','daily',500000,100000) returning id into v_asset;
+
+  insert into public.rental_maintenance(store_id,asset_id,title,description,cost,status)
+  values(v_store,v_asset,'Servis berkala','Ganti oli dan filter',250000,'scheduled')
+  returning id into v_maintenance;
+  update public.rental_maintenance set status='in_progress' where id=v_maintenance;
+  update public.rental_maintenance set status='completed', completed_at=now() where id=v_maintenance;
+  if not exists(select 1 from public.rental_maintenance where id=v_maintenance and status='completed' and completed_at is not null and cost=250000) then
+    raise exception 'Rental maintenance lifecycle or cost record failed';
+  end if;
+
 
   insert into public.rental_bookings(store_id,asset_id,booking_code,customer_name,starts_at,ends_at,status,billing_unit)
   values(v_store,v_asset,'','Pelanggan Test','2027-01-01 08:00+07','2027-01-03 08:00+07','confirmed','daily')
