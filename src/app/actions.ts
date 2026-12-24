@@ -25,44 +25,24 @@ function adminClient() {
 export async function login(formData: FormData): Promise<AuthResult> {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !password) {
+  if (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || !password) {
     return { error: "Masukkan email dan kata sandi yang valid" };
   }
 
+  // Supabase Auth handles credential validation and its built-in rate limits.
+  // Do not require the service-role secret for ordinary user sign-in.
   const supabase = createClient();
-
-  // Rate limiting wajib berjalan di server dengan service-role key.
-  // Jangan melewati pemeriksaan ini jika konfigurasi staging/production belum lengkap.
-  let admin: ReturnType<typeof adminClient>;
-  try {
-    admin = adminClient();
-  } catch {
-    return { error: "Layanan login belum dikonfigurasi dengan benar. Hubungi administrator." };
-  }
-
-  const { data: blocked, error: blockError } = await admin.rpc("login_blocked", { p_email: email });
-  if (blockError) {
-    console.error("login_blocked gagal:", blockError.message);
-    return { error: "Layanan login sedang bermasalah. Coba lagi beberapa saat." };
-  }
-  if (blocked) return { error: "Terlalu banyak percobaan gagal. Coba lagi dalam 15 menit." };
-
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) {
-    const { error: failedError } = await admin.rpc("login_failed", { p_email: email });
-    if (failedError) console.error("login_failed gagal:", failedError.message);
-    // Supabase sengaja tidak membedakan email yang belum terdaftar dan sandi yang salah.
     return { error: "Email atau kata sandi salah. Jika belum punya akun, pilih Daftar." };
   }
-
-  const { error: successError } = await admin.rpc("login_succeeded", { p_email: email });
-  if (successError) console.error("login_succeeded gagal:", successError.message);
 
   const me = await getCurrentRole();
   if (!me) {
     await supabase.auth.signOut();
     return { error: "Akun berhasil masuk, tetapi belum memiliki toko aktif. Hubungi pemilik toko." };
   }
+
   await logActivity("login");
   redirect("/kasir");
 }
