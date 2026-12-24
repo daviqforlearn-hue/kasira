@@ -14,8 +14,8 @@ export default function AturSandiPage() {
     setError(null);
     start(async () => {
       const password = String(formData.get("password") ?? "");
-      if (password.length < 6) {
-        setError("Kata sandi minimal 6 karakter");
+      if (password.length < 8) {
+        setError("Kata sandi minimal 8 karakter");
         return;
       }
       const { error } = await createClient().auth.updateUser({ password });
@@ -35,7 +35,7 @@ export default function AturSandiPage() {
         <p className="text-sm text-ink/70">Buat kata sandi untuk akun Kasira Anda.</p>
         <label className="block text-sm">
           <span className="mb-1 block text-ink/70">Kata sandi baru</span>
-          <input name="password" type="password" minLength={6} required className="w-full rounded-lg border border-forest/15 px-3 py-2.5 outline-none focus:border-forest" />
+          <input name="password" type="password" minLength={8} required className="w-full rounded-lg border border-forest/15 px-3 py-2.5 outline-none focus:border-forest" />
         </label>
         {error && <p className="text-sm text-red-700">{error}</p>}
         <button disabled={pending} className="w-full rounded-full bg-forest py-3 font-medium text-white disabled:opacity-60">
