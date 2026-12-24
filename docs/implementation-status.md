@@ -16,7 +16,7 @@ This tracker follows the 30 requirements in the project SRS. A requirement is no
 | FR-015 | Camera barcode scanning | Not started | Add camera scanning for phones/tablets and manual fallback. |
 | FR-009 | Cash, card, transfer and QRIS payments | In progress | Cash validation, non-cash confirmation, exact non-cash amount and idempotent checkout are implemented; complete UI acceptance tests. |
 | FR-005 | Stock-in and stocktaking | In progress | Stock adjustments and movement ledger exist; add a dedicated stocktaking workflow. |
-| FR-001 | Authentication and role permissions | In progress | Owner/customer/staff separation, server-side role checks and RLS are implemented; configure the specified 5-failure/15-minute lockout. |
+| FR-001 | Authentication and role permissions | In progress | Owner/customer/staff separation, server-side role checks, RLS and a private 5-failure/15-minute lockout are implemented in Staging; add the service-role environment variable to Production at release and verify Supabase built-in limits. |
 | FR-014 | Important activity logs | In progress | Login, staff, sales, stock, shift and cancellation events are logged; verify coverage and immutability. |
 | FR-004 | Search by barcode or name | In progress | Name/SKU search and keyboard-wedge barcode entry exist; camera scanning remains separate. |
 | FR-002 | Admin manages users | In progress | Add staff, change role, reset password and deactivate are implemented; complete invite/deactivation end-to-end tests. |
