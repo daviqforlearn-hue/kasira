@@ -41,6 +41,9 @@ export async function createProduct(formData: FormData) {
   const cost = Number(formData.get("cost") ?? 0);
   const stock = Number(formData.get("stock") ?? 0);
   const minStock = Number(formData.get("min_stock") ?? 0);
+  const categoryRaw = String(formData.get("category_id") ?? "").trim();
+  const categoryId = categoryRaw || null;
+  if (categoryId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(categoryId)) throw new Error("Kategori tidak valid");
   if (!name || name.length > 150) throw new Error("Nama produk wajib diisi (maksimal 150 karakter)");
   if (skuInput.length > 64) throw new Error("SKU maksimal 64 karakter");
   if (!Number.isFinite(price) || price < 0 || !Number.isFinite(cost) || cost < 0) {
@@ -58,6 +61,7 @@ export async function createProduct(formData: FormData) {
     cost,
     stock,
     min_stock: minStock,
+    category_id: categoryId,
   });
   if (error) throw new Error(error.message);
   await logActivity("tambah_produk", { barang: name });
@@ -74,6 +78,9 @@ export async function updateProduct(formData: FormData) {
   const price = Number(formData.get("price") ?? 0);
   const cost = Number(formData.get("cost") ?? 0);
   const minStock = Number(formData.get("min_stock") ?? 0);
+  const categoryRaw = String(formData.get("category_id") ?? "").trim();
+  const categoryId = categoryRaw || null;
+  if (categoryId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(categoryId)) throw new Error("Kategori tidak valid");
   const skuInput = String(formData.get("sku") ?? "").trim();
   const sku = skuInput || `AUTO-${crypto.randomUUID()}`;
   if (!name || name.length > 150) throw new Error("Nama produk wajib diisi (maksimal 150 karakter)");
@@ -92,6 +99,7 @@ export async function updateProduct(formData: FormData) {
       price,
       cost,
       min_stock: minStock,
+      category_id: categoryId,
     })
     .eq("id", id);
   if (error) throw new Error(error.message);
@@ -688,6 +696,49 @@ export async function stocktakeProduct(formData: FormData) {
   } catch {}
   revalidatePath("/stok");
   revalidatePath("/stok/opname");
+  revalidatePath("/produk");
+  revalidatePath("/kasir");
+}
+
+
+export async function createCategory(formData: FormData) {
+  const me = await getCurrentRole();
+  if (!me || me.role === "kasir" || me.role === "pelanggan") throw new Error("Tidak punya akses");
+  const name = String(formData.get("name") ?? "").trim();
+  if (!name || name.length > 80) throw new Error("Nama kategori wajib diisi (maksimal 80 karakter)");
+  const supabase = createClient();
+  const { error } = await supabase.from("product_categories").insert({ store_id: me.storeId, name });
+  if (error) throw new Error(error.message);
+  try { await logActivity("tambah_kategori", { kategori: name }); } catch {}
+  revalidatePath("/produk");
+  revalidatePath("/kasir");
+}
+
+export async function updateCategory(formData: FormData) {
+  const me = await getCurrentRole();
+  if (!me || me.role === "kasir" || me.role === "pelanggan") throw new Error("Tidak punya akses");
+  const id = String(formData.get("id") ?? "");
+  const name = String(formData.get("name") ?? "").trim();
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) throw new Error("Kategori tidak valid");
+  if (!name || name.length > 80) throw new Error("Nama kategori wajib diisi (maksimal 80 karakter)");
+  const supabase = createClient();
+  const { error } = await supabase.from("product_categories").update({ name }).eq("id", id).eq("store_id", me.storeId);
+  if (error) throw new Error(error.message);
+  try { await logActivity("ubah_kategori", { kategori: name }); } catch {}
+  revalidatePath("/produk");
+  revalidatePath("/kasir");
+}
+
+export async function deleteCategory(formData: FormData) {
+  const me = await getCurrentRole();
+  if (!me || me.role === "kasir" || me.role === "pelanggan") throw new Error("Tidak punya akses");
+  const id = String(formData.get("id") ?? "");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) throw new Error("Kategori tidak valid");
+  const supabase = createClient();
+  const { data: old } = await supabase.from("product_categories").select("name").eq("id", id).eq("store_id", me.storeId).maybeSingle();
+  const { error } = await supabase.from("product_categories").delete().eq("id", id).eq("store_id", me.storeId);
+  if (error) throw new Error(error.message);
+  try { await logActivity("hapus_kategori", { kategori: old?.name ?? id }); } catch {}
   revalidatePath("/produk");
   revalidatePath("/kasir");
 }
