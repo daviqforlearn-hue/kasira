@@ -118,9 +118,18 @@ export default function DemoPage() {
     setNotice(`Pesanan ${id} selesai.`);
   }
   function updateStock(product: Product) {
-    const next = Number(stockDraft[product.id] ?? product.stock);
-    if (!Number.isInteger(next) || next < 0) { setNotice("Masukkan stok berupa bilangan bulat 0 atau lebih."); return; }
+    const raw = stockDraft[product.id] ?? String(product.stock);
+    const next = Number(raw);
+    if (raw.trim() === "" || !Number.isSafeInteger(next) || next < 0) {
+      setNotice("Masukkan stok berupa bilangan bulat yang valid, 0 atau lebih.");
+      return;
+    }
     setProducts(current => current.map(p => p.id === product.id ? { ...p, stock: next } : p));
+    setStockDraft(current => {
+      const updated = { ...current };
+      delete updated[product.id];
+      return updated;
+    });
     setNotice(`Stok ${product.name} diperbarui menjadi ${next}.`);
   }
   function resetDemo() {
