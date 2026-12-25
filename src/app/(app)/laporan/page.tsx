@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { rupiah } from "@/lib/format";
 
 type SaleRow = { id: string; total: number; paid_at: string | null; cashier_id: string | null };
-type ItemRow = { id: string; name: string; qty: number; line_total: number };
+type ItemRow = { id: string; name: string; qty: number; line_total: number; cost_snapshot: number | null };
 
 export default async function LaporanPage() {
   const me = await requireManager();
@@ -34,7 +34,7 @@ export default async function LaporanPage() {
   for (let offset = 0; ; offset += pageSize) {
     const { data, error } = await supabase
       .from("sale_items")
-      .select("id, name, qty, line_total, sales!inner(paid_at, status, store_id)")
+      .select("id, name, qty, line_total, cost_snapshot, sales!inner(paid_at, status, store_id)")
       .eq("sales.store_id", me.storeId)
       .gte("sales.paid_at", since.toISOString())
       .eq("sales.status", "selesai")
@@ -97,12 +97,22 @@ export default async function LaporanPage() {
   const sumToday = today.reduce((sum, sale) => sum + netSale(sale), 0);
   const sum30 = all.reduce((sum, sale) => sum + netSale(sale), 0);
 
-  const topMap = new Map<string, { qty: number; omzet: number }>();
+  const topMap = new Map<string, { qty: number; omzet: number; laba: number }>();
+  let grossProfit = 0;
+  let costCoveredLines = 0;
   for (const item of items) {
-    const current = topMap.get(item.name) ?? { qty: 0, omzet: 0 };
+    const current = topMap.get(item.name) ?? { qty: 0, omzet: 0, laba: 0 };
     const returned = returnedByLine.get(item.id) ?? { qty: 0, subtotal: 0 };
-    current.qty += Math.max(0, Number(item.qty) - returned.qty);
-    current.omzet += Math.max(0, Number(item.line_total) - returned.subtotal);
+    const remainingQty = Math.max(0, Number(item.qty) - returned.qty);
+    const netRevenue = Math.max(0, Number(item.line_total) - returned.subtotal);
+    current.qty += remainingQty;
+    current.omzet += netRevenue;
+    if (item.cost_snapshot !== null && item.cost_snapshot !== undefined) {
+      const lineProfit = netRevenue - Number(item.cost_snapshot) * remainingQty;
+      current.laba += lineProfit;
+      grossProfit += lineProfit;
+      costCoveredLines += 1;
+    }
     topMap.set(item.name, current);
   }
   const top = [...topMap.entries()].sort((a, b) => b[1].omzet - a[1].omzet).slice(0, 10);
@@ -121,13 +131,14 @@ export default async function LaporanPage() {
     { label: "Penjualan hari ini", value: rupiah(sumToday), sub: `${today.length} transaksi` },
     { label: "Penjualan 30 hari", value: rupiah(sum30), sub: `${all.length} transaksi` },
     { label: "Rata-rata per transaksi", value: rupiah(all.length ? sum30 / all.length : 0), sub: "30 hari terakhir" },
+    { label: "Laba kotor terdata", value: rupiah(grossProfit), sub: `${costCoveredLines} rincian dengan snapshot modal` },
   ];
 
   return (
     <div className="space-y-8">
       <h1 className="text-2xl font-semibold tracking-tight">Laporan</h1>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {cards.map((card) => (
           <div key={card.label} className="rounded-2xl border border-forest/10 bg-white p-5">
             <p className="text-sm text-ink/60">{card.label}</p>
@@ -198,6 +209,7 @@ export default async function LaporanPage() {
               <span><span className="mr-3 text-ink/40">{index + 1}</span>{name}</span>
               <span className="text-right">
                 <span className="block font-medium">{rupiah(value.omzet)}</span>
+                <span className="block text-xs text-ink/50">Laba kotor: {rupiah(value.laba)}</span>
                 <span className="text-xs text-ink/50">{value.qty} terjual</span>
               </span>
             </li>
