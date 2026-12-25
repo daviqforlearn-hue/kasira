@@ -396,11 +396,33 @@ export async function checkout(
   return { id: data as string };
 }
 
-function parsePromotionDate(value: string): Date {
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) throw new Error("Tanggal event tidak valid.");
+function parseJakartaDateTime(value: string): Date {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value);
+  if (!match) throw new Error("Format tanggal dan jam tidak valid.");
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const daysPerMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+  if (year < 1 || month < 1 || month > 12 || day < 1 || day > daysPerMonth[month - 1] || hour > 23 || minute > 59) {
+    throw new Error("Tanggal dan jam tidak valid.");
+  }
+
   const date = new Date(`${value}:00+07:00`);
-  if (!Number.isFinite(date.getTime())) throw new Error("Tanggal event tidak valid.");
+  if (!Number.isFinite(date.getTime())) throw new Error("Tanggal dan jam tidak valid.");
   return date;
+}
+
+function parsePromotionDate(value: string): Date {
+  try {
+    return parseJakartaDateTime(value);
+  } catch {
+    throw new Error("Tanggal event tidak valid.");
+  }
 }
 
 export async function createPromotionEvent(formData: FormData) {
@@ -1217,10 +1239,8 @@ export async function createRentalBooking(formData: FormData) {
   if (!RENTAL_ID.test(assetId)) throw new Error("Aset rental tidak valid.");
   if (!customerName || customerName.length > 120) throw new Error("Nama pelanggan wajib diisi (maksimal 120 karakter).");
   if (phone.length > 32 || email.length > 160 || notes.length > 1000) throw new Error("Data pelanggan atau catatan terlalu panjang.");
-  const localDateTime = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
-  if (!localDateTime.test(startRaw) || !localDateTime.test(endRaw)) throw new Error("Tanggal dan jam booking tidak valid.");
-  const startsAt = new Date(`${startRaw}:00+07:00`);
-  const endsAt = new Date(`${endRaw}:00+07:00`);
+  const startsAt = parseJakartaDateTime(startRaw);
+  const endsAt = parseJakartaDateTime(endRaw);
   if (!Number.isFinite(startsAt.getTime()) || !Number.isFinite(endsAt.getTime()) || endsAt <= startsAt) throw new Error("Waktu selesai harus setelah waktu mulai.");
   if (startsAt.getTime() < Date.now() - 5 * 60 * 1000) throw new Error("Waktu mulai booking tidak boleh di masa lalu.");
   const supabase = createClient();
