@@ -397,7 +397,7 @@ export async function checkout(
 }
 
 function parsePromotionDate(value: string): Date {
-  if (!/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$/.test(value)) throw new Error("Tanggal event tidak valid.");
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) throw new Error("Tanggal event tidak valid.");
   const date = new Date(`${value}:00+07:00`);
   if (!Number.isFinite(date.getTime())) throw new Error("Tanggal event tidak valid.");
   return date;
