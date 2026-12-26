@@ -41,7 +41,7 @@ test.describe("public demo role and branch workflows", () => {
 
     await page.getByRole("button", { name: /Online · klik untuk offline/ }).click();
     await page.getByLabel("Harga anggota aktif").check();
-    await expect(page.getByRole("button", { name: /Air Mineral 600 ml/ })).toContainText(/3\\.800/);
+    await expect(page.getByRole("button", { name: /Air Mineral 600 ml/ })).toContainText("3.800");
     await page.getByRole("button", { name: /Air Mineral 600 ml/ }).click();
     await page.getByRole("button", { name: "Selesaikan transaksi" }).click();
     await expect(page.getByRole("status")).toContainText("tersimpan di antrean perangkat");
