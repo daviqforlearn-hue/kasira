@@ -10,7 +10,7 @@ export default async function ProdukPage() {
   const [{ data: products }, { data: categories }] = await Promise.all([
     supabase
       .from("products")
-      .select("id, sku, name, price, cost, stock, min_stock, category_id, active")
+      .select("id, sku, name, price, cost, stock, min_stock, category_id, active, variant_label, expiry_date, warranty_months")
       .order("name"),
     supabase
       .from("product_categories")
@@ -62,6 +62,9 @@ export default async function ProdukPage() {
         <input name="cost" type="number" min="0" placeholder="Harga modal" className={input} />
         <input name="stock" type="number" min="0" placeholder="Stok awal" className={input} />
         <input name="min_stock" type="number" min="0" max="1000000000" placeholder="Stok minimum (0 = mati)" className={input} />
+        <input name="variant_label" maxLength={120} placeholder="Varian (opsional)" className={input} />
+        <label className="grid gap-1 text-xs text-ink/60">Tanggal kedaluwarsa<input name="expiry_date" type="date" className={input} /></label>
+        <label className="grid gap-1 text-xs text-ink/60">Garansi (bulan)<input name="warranty_months" type="number" min="0" max="120" className={input} /></label>
         <select name="category_id" defaultValue="" className={input}>
           <option value="">Tanpa kategori</option>
           {(categories ?? []).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
@@ -77,6 +80,9 @@ export default async function ProdukPage() {
             <tr>
               <th className="px-4 py-3 font-medium">Barang</th>
               <th className="px-4 py-3 font-medium">Barcode</th>
+              <th className="px-4 py-3 font-medium">Varian</th>
+              <th className="px-4 py-3 font-medium">Kedaluwarsa</th>
+              <th className="px-4 py-3 font-medium">Garansi</th>
               <th className="px-4 py-3 font-medium">Kategori</th>
               <th className="px-4 py-3 font-medium">Harga</th>
               <th className="px-4 py-3 font-medium">Stok</th>
@@ -91,6 +97,9 @@ export default async function ProdukPage() {
               <tr key={p.id} className="border-b border-forest/5 last:border-0">
                 <td className="px-4 py-3 font-medium">{p.name}</td>
                 <td className="px-4 py-3 text-ink/60">{p.sku || "-"}</td>
+                <td className="px-4 py-3 text-ink/60">{p.variant_label || "—"}</td>
+                <td className="px-4 py-3 text-ink/60">{p.expiry_date ?? "—"}</td>
+                <td className="px-4 py-3 text-ink/60">{p.warranty_months == null ? "—" : `${p.warranty_months} bln`}</td>
                 <td className="px-4 py-3 text-ink/60">{p.category_id ? categoryNames.get(p.category_id) ?? "—" : "—"}</td>
                 <td className="px-4 py-3">{rupiah(Number(p.price))}</td>
                 <td className={`px-4 py-3 ${Number(p.min_stock) > 0 && p.stock <= p.min_stock ? "font-semibold text-red-700" : ""}`}>{p.stock}</td>
@@ -116,6 +125,9 @@ export default async function ProdukPage() {
                         <input name="cost" type="number" min="0" defaultValue={Number(p.cost)} placeholder="Harga modal" className={input} />
                         <label className="grid gap-1 text-xs text-ink/60">Stok minimum (0 untuk menonaktifkan)
                           <input name="min_stock" type="number" min="0" max="1000000000" defaultValue={Number(p.min_stock)} className={input} />
+                        <label className="grid gap-1 text-xs text-ink/60">Varian<input name="variant_label" maxLength={120} defaultValue={p.variant_label ?? ""} className={input} /></label>
+                        <label className="grid gap-1 text-xs text-ink/60">Kedaluwarsa<input name="expiry_date" type="date" defaultValue={p.expiry_date ?? ""} className={input} /></label>
+                        <label className="grid gap-1 text-xs text-ink/60">Garansi (bulan)<input name="warranty_months" type="number" min="0" max="120" defaultValue={p.warranty_months ?? ""} className={input} /></label>
                         </label>
                         <label className="grid gap-1 text-xs text-ink/60">Kategori
                           <select name="category_id" defaultValue={p.category_id ?? ""} className={input}>

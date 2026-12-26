@@ -34,6 +34,14 @@ export async function createProduct(formData: FormData) {
   const cost = Number(formData.get("cost") ?? 0);
   const stock = Number(formData.get("stock") ?? 0);
   const minStock = Number(formData.get("min_stock") ?? 0);
+  const variantLabel = String(formData.get("variant_label") ?? "").trim();
+  const expiryRaw = String(formData.get("expiry_date") ?? "").trim();
+  const warrantyRaw = String(formData.get("warranty_months") ?? "").trim();
+  const expiryDate = expiryRaw || null;
+  const warrantyMonths = warrantyRaw === "" ? null : Number(warrantyRaw);
+  if (variantLabel.length > 120) throw new Error("Varian maksimal 120 karakter");
+  if (expiryDate && (!/^\d{4}-\d{2}-\d{2}$/.test(expiryDate) || Number.isNaN(Date.parse(expiryDate)))) throw new Error("Tanggal kedaluwarsa tidak valid");
+  if (warrantyMonths !== null && (!Number.isSafeInteger(warrantyMonths) || warrantyMonths < 0 || warrantyMonths > 120)) throw new Error("Garansi harus 0 sampai 120 bulan");
   const categoryRaw = String(formData.get("category_id") ?? "").trim();
   const categoryId = categoryRaw || null;
   if (categoryId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(categoryId)) throw new Error("Kategori tidak valid");
@@ -55,6 +63,9 @@ export async function createProduct(formData: FormData) {
     stock,
     min_stock: minStock,
     category_id: categoryId,
+    variant_label: variantLabel,
+    expiry_date: expiryDate,
+    warranty_months: warrantyMonths,
   });
   if (error?.code === "23505") throw new Error("Barcode / SKU sudah digunakan di toko ini.");
   if (error) throw new Error(error.message);
@@ -72,6 +83,14 @@ export async function updateProduct(formData: FormData) {
   const price = Number(formData.get("price") ?? 0);
   const cost = Number(formData.get("cost") ?? 0);
   const minStock = Number(formData.get("min_stock") ?? 0);
+  const variantLabel = String(formData.get("variant_label") ?? "").trim();
+  const expiryRaw = String(formData.get("expiry_date") ?? "").trim();
+  const warrantyRaw = String(formData.get("warranty_months") ?? "").trim();
+  const expiryDate = expiryRaw || null;
+  const warrantyMonths = warrantyRaw === "" ? null : Number(warrantyRaw);
+  if (variantLabel.length > 120) throw new Error("Varian maksimal 120 karakter");
+  if (expiryDate && (!/^\d{4}-\d{2}-\d{2}$/.test(expiryDate) || Number.isNaN(Date.parse(expiryDate)))) throw new Error("Tanggal kedaluwarsa tidak valid");
+  if (warrantyMonths !== null && (!Number.isSafeInteger(warrantyMonths) || warrantyMonths < 0 || warrantyMonths > 120)) throw new Error("Garansi harus 0 sampai 120 bulan");
   const categoryRaw = String(formData.get("category_id") ?? "").trim();
   const categoryId = categoryRaw || null;
   if (categoryId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(categoryId)) throw new Error("Kategori tidak valid");
@@ -94,6 +113,9 @@ export async function updateProduct(formData: FormData) {
       cost,
       min_stock: minStock,
       category_id: categoryId,
+      variant_label: variantLabel,
+      expiry_date: expiryDate,
+      warranty_months: warrantyMonths,
     })
     .eq("id", id);
   if (error?.code === "23505") throw new Error("Barcode / SKU sudah digunakan di toko ini.");
