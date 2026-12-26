@@ -19,6 +19,10 @@ export default async function ProdukPage() {
     supabase.from("product_serials").select("id, product_id, serial_number, status, warranty_starts_at, warranty_ends_at, note, products(name)").order("created_at", { ascending: false }).limit(200),
   ]);
   const categoryNames = new Map((categories ?? []).map((category) => [category.id, category.name]));
+  const today = new Date().toISOString().slice(0, 10);
+  const alertLimit = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const expiryAlerts = (products ?? []).filter((product) => product.active && product.expiry_date && product.expiry_date <= alertLimit).sort((a, b) => String(a.expiry_date).localeCompare(String(b.expiry_date)));
+  const expiredCount = expiryAlerts.filter((product) => String(product.expiry_date) < today).length;
 
   const input = "w-full rounded-lg border border-forest/15 bg-white px-3 py-2 text-sm outline-none focus:border-forest";
 
@@ -27,6 +31,14 @@ export default async function ProdukPage() {
       <h1 className="text-2xl font-semibold tracking-tight">Produk</h1>
 
       <ProductCsvImport />
+
+      <section className="space-y-3 rounded-2xl border border-amber-500/25 bg-amber-50/50 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div><h2 className="font-semibold">Peringatan kedaluwarsa</h2><p className="text-sm text-ink/60">Produk aktif yang sudah kedaluwarsa atau mencapai tanggal kedaluwarsa dalam 30 hari.</p></div>
+          <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-amber-800">{expiredCount} kedaluwarsa · {expiryAlerts.length - expiredCount} mendekati</span>
+        </div>
+        {expiryAlerts.length ? <div className="overflow-x-auto"><table className="w-full min-w-[520px] text-left text-sm"><thead className="border-b border-amber-900/10 text-ink/60"><tr><th className="px-3 py-2">Produk</th><th className="px-3 py-2">SKU</th><th className="px-3 py-2">Tanggal</th><th className="px-3 py-2">Stok</th><th className="px-3 py-2">Status</th></tr></thead><tbody>{expiryAlerts.map((product) => { const expired = String(product.expiry_date) < today; return <tr key={product.id} className="border-b border-amber-900/5"><td className="px-3 py-2 font-medium">{product.name}{product.variant_label ? ` — ${product.variant_label}` : ""}</td><td className="px-3 py-2 text-ink/60">{product.sku}</td><td className="px-3 py-2 tabular-nums">{product.expiry_date}</td><td className="px-3 py-2">{product.stock}</td><td className={`px-3 py-2 text-xs font-semibold ${expired ? "text-red-700" : "text-amber-800"}`}>{expired ? "Kedaluwarsa" : "Segera kedaluwarsa"}</td></tr>; })}</tbody></table></div> : <p className="rounded-lg bg-white/70 px-3 py-4 text-sm text-ink/60">Tidak ada produk aktif yang kedaluwarsa dalam 30 hari ke depan.</p>}
+      </section>
 
       <section className="space-y-4 rounded-2xl border border-forest/10 bg-white p-5">
         <div><h2 className="font-semibold">Nomor seri dan garansi per unit</h2><p className="text-sm text-ink/60">Catat unit satu per satu. Nomor seri harus unik di dalam toko ini.</p></div>
@@ -147,12 +159,10 @@ export default async function ProdukPage() {
                         <input name="sku" defaultValue={p.sku} placeholder="Barcode / SKU" className={input} />
                         <input name="price" type="number" min="0" defaultValue={Number(p.price)} required placeholder="Harga jual" className={input} />
                         <input name="cost" type="number" min="0" defaultValue={Number(p.cost)} placeholder="Harga modal" className={input} />
-                        <label className="grid gap-1 text-xs text-ink/60">Stok minimum (0 untuk menonaktifkan)
-                          <input name="min_stock" type="number" min="0" max="1000000000" defaultValue={Number(p.min_stock)} className={input} />
+                        <label className="grid gap-1 text-xs text-ink/60">Stok minimum (0 untuk menonaktifkan)<input name="min_stock" type="number" min="0" max="1000000000" defaultValue={Number(p.min_stock)} className={input} /></label>
                         <label className="grid gap-1 text-xs text-ink/60">Varian<input name="variant_label" maxLength={120} defaultValue={p.variant_label ?? ""} className={input} /></label>
                         <label className="grid gap-1 text-xs text-ink/60">Kedaluwarsa<input name="expiry_date" type="date" defaultValue={p.expiry_date ?? ""} className={input} /></label>
                         <label className="grid gap-1 text-xs text-ink/60">Garansi (bulan)<input name="warranty_months" type="number" min="0" max="120" defaultValue={p.warranty_months ?? ""} className={input} /></label>
-                        </label>
                         <label className="grid gap-1 text-xs text-ink/60">Kategori
                           <select name="category_id" defaultValue={p.category_id ?? ""} className={input}>
                             <option value="">Tanpa kategori</option>
