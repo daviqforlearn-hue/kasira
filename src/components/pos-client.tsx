@@ -151,7 +151,8 @@ export default function PosClient({ products, categories, customers, pricing, st
       if (Object.keys(draftProducts).length > 0) setDraftProducts({});
       return;
     }
-    draftCreatedAtRef.current = Date.now();
+    // Keep the original draft age: editing the cart must not extend its 24-hour lifetime.
+    if (draftCreatedAtRef.current === null) draftCreatedAtRef.current = Date.now();
     const productSnapshots: Record<string, Product> = {};
     for (const id of Object.keys(cart)) {
       const product = byId.get(id);
