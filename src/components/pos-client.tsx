@@ -70,8 +70,10 @@ export default function PosClient({ products, categories, customers, pricing, pa
   const [cart, setCart] = useState<Record<string, number>>({});
   const [draftProducts, setDraftProducts] = useState<Record<string, Product>>({});
   const [paid, setPaid] = useState("");
-  const acceptedPaymentMethods = paymentMethods.filter((value) => Object.prototype.hasOwnProperty.call(paymentMethodLabels, value));
-  const availablePaymentMethods = acceptedPaymentMethods.length ? acceptedPaymentMethods : ["tunai"];
+  const availablePaymentMethods = useMemo(() => {
+    const accepted = paymentMethods.filter((value) => Object.prototype.hasOwnProperty.call(paymentMethodLabels, value));
+    return accepted.length ? accepted : ["tunai"];
+  }, [paymentMethods]);
   const [method, setMethod] = useState(availablePaymentMethods[0]);
   const [selectedCustomerId, setSelectedCustomerId] = useState("");
   const [paymentConfirmed, setPaymentConfirmed] = useState(false);
@@ -165,7 +167,7 @@ export default function PosClient({ products, categories, customers, pricing, pa
     } finally {
       setDraftReady(true);
     }
-  }, [draftKey, byId, draftReady, customers, removeDraft]);
+  }, [draftKey, byId, draftReady, customers, removeDraft, availablePaymentMethods]);
 
   useEffect(() => {
     if (!draftReady) return;
