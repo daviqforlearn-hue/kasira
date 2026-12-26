@@ -17,7 +17,7 @@ const methodLabel: Record<string, string> = {
 export default async function StrukPage({ params }: { params: { id: string } }) {
   const supabase = createClient();
   const me = await getCurrentRole();
-  if (!me) notFound();
+  if (!me || me.role === "pelanggan" || !me.storeId) notFound();
   const branchId = await getActiveBranchId(me.storeId, me.userId);
   const { data: sale } = await supabase
     .from("sales")
