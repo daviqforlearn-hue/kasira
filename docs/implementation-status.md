@@ -52,7 +52,7 @@ Security review note: Supabase reports 12 authenticated-executable SECURITY DEFI
 
 ## Security and CI cross-check (Staging)
 
-Performance Advisor previously flagged eight unindexed foreign keys across promotion and rental tables. Added migration `20261226201939_index_rental_and_promotion_foreign_keys.sql` to Staging and repository with matching version. Catalog verification confirmed covering indexes for the flagged `created_by`, `store_id`, `asset_id`, `booking_id`, and `payment_id` references. Advisor's subsequent snapshot still lists unused-index INFO findings; those are not treated as missing-index failures, and no index was dropped without workload evidence.
+Re-ran the FR-024 rental lifecycle acceptance on Staging; it passed (no SQL exception). Performance Advisor previously flagged eight unindexed foreign keys across promotion and rental tables. Added migration `20261226201939_index_rental_and_promotion_foreign_keys.sql` to Staging and repository with matching version. Catalog verification confirmed covering indexes for the flagged `created_by`, `store_id`, `asset_id`, `booking_id`, and `payment_id` references. Added `supabase/tests/nfr_fk_index_coverage.sql`; the same eight-column coverage assertions passed on Staging. Advisor's subsequent snapshot still lists unused-index INFO findings; those are not treated as missing-index failures, and no index was dropped without workload evidence.
 
 Added `supabase/tests/security_definer_rpc_access.sql` as a repeatable regression check for the 12 authenticated POS RPCs. The script asserts that `anon` cannot execute them, `authenticated` retains the required POS execution grants, and each function pins an empty `search_path`. The same assertions executed successfully against Staging on 2026-12-27.
 
