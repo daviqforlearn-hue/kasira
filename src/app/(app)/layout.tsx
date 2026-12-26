@@ -18,6 +18,7 @@ const links = [
   { href: "/pengaturan/pengguna", label: "Pengguna", managerOnly: true },
   { href: "/pengaturan/cabang", label: "Cabang", managerOnly: true },
   { href: "/pengaturan/offline", label: "Sinkronisasi offline", managerOnly: true },
+  { href: "/notifikasi", label: "Notifikasi", managerOnly: true },
   { href: "/pengaturan/pelanggan", label: "Pelanggan", managerOnly: true },
   { href: "/pengaturan/log", label: "Log aktivitas", managerOnly: true },
   { href: "/pengaturan", label: "Pengaturan", managerOnly: false },
@@ -29,14 +30,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (me.role === "pelanggan") redirect("/pelanggan");
 
   const supabase = createClient();
-  const [{ data: store }, { data: branches }, { data: preference }] = await Promise.all([
+  const [{ data: store }, { data: branches }, { data: preference }, { count: unreadNotifications }] = await Promise.all([
     supabase.from("stores").select("business_type").eq("id", me.storeId).maybeSingle(),
     supabase.from("store_branches").select("id, code, name, is_primary").eq("store_id", me.storeId).eq("active", true).order("is_primary", { ascending: false }).order("name"),
     supabase.from("user_branch_preferences").select("branch_id").eq("user_id", me.userId).eq("store_id", me.storeId).maybeSingle(),
+    supabase.from("notifications").select("id", { count: "exact", head: true }).eq("recipient_id", me.userId).is("read_at", null),
   ]);
   const activeBranchId = preference?.branch_id ?? branches?.find((branch) => branch.is_primary)?.id ?? branches?.[0]?.id;
   const isKasir = me.role === "kasir";
-  const visible = links.filter((link) => !(isKasir && link.managerOnly));
+  const visible = links.filter((link) => !(isKasir && link.managerOnly)).map((link) => link.href === "/notifikasi" && (unreadNotifications ?? 0) > 0 ? { ...link, label: `Notifikasi (${unreadNotifications})` } : link);
   if (store?.business_type === "rental" && !isKasir) {
     visible.splice(1, 0, { href: "/rental", label: "Aset rental", managerOnly: true }, { href: "/rental/booking", label: "Booking", managerOnly: true });
   }

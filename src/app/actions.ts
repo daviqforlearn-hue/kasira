@@ -1521,6 +1521,31 @@ export async function resolveProductSerialWarranty(formData: FormData) {
   revalidatePath("/produk");
 }
 
+export async function markNotificationRead(formData: FormData) {
+  const me = await getCurrentRole();
+  if (!me || me.role === "kasir" || me.role === "pelanggan") throw new Error("Tidak punya akses");
+  const id = String(formData.get("notification_id") ?? "");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) throw new Error("Notifikasi tidak valid");
+  const supabase = createClient();
+  const { data, error } = await supabase.from("notifications").update({ read_at: new Date().toISOString() })
+    .eq("id", id).eq("recipient_id", me.userId).is("read_at", null).select("id").maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("Notifikasi sudah dibaca atau tidak tersedia");
+  revalidatePath("/notifikasi");
+  revalidatePath("/", "layout");
+}
+
+export async function markAllNotificationsRead() {
+  const me = await getCurrentRole();
+  if (!me || me.role === "kasir" || me.role === "pelanggan") throw new Error("Tidak punya akses");
+  const supabase = createClient();
+  const { error } = await supabase.from("notifications").update({ read_at: new Date().toISOString() })
+    .eq("recipient_id", me.userId).is("read_at", null);
+  if (error) throw new Error(error.message);
+  revalidatePath("/notifikasi");
+  revalidatePath("/", "layout");
+}
+
 export async function switchActiveBranch(formData: FormData) {
   const me = await getCurrentRole();
   if (!me || me.role === "pelanggan") throw new Error("Tidak punya akses");
