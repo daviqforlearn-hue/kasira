@@ -16,9 +16,10 @@ export default async function ProdukPage() {
       .from("product_categories")
       .select("id, name")
       .order("name"),
-    supabase.from("product_serials").select("id, product_id, serial_number, status, warranty_starts_at, warranty_ends_at, note, products(name)").order("created_at", { ascending: false }).limit(200),
+    supabase.from("product_serials").select("id, product_id, serial_number, status, warranty_starts_at, warranty_ends_at, note").order("created_at", { ascending: false }).limit(200),
   ]);
   const categoryNames = new Map((categories ?? []).map((category) => [category.id, category.name]));
+  const productNames = new Map((products ?? []).map((product) => [product.id, product.name]));
   const today = new Date().toISOString().slice(0, 10);
   const alertLimit = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const expiryAlerts = (products ?? []).filter((product) => product.active && product.expiry_date && product.expiry_date <= alertLimit).sort((a, b) => String(a.expiry_date).localeCompare(String(b.expiry_date)));
@@ -56,7 +57,7 @@ export default async function ProdukPage() {
         <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm">
           <thead className="border-b border-forest/10 text-ink/60"><tr><th className="px-3 py-2">Produk</th><th className="px-3 py-2">Nomor seri</th><th className="px-3 py-2">Status</th><th className="px-3 py-2">Garansi</th><th className="px-3 py-2">Catatan</th></tr></thead>
           <tbody>
-            {(serials ?? []).map((s) => <tr key={s.id} className="border-b border-forest/5"><td className="px-3 py-2">{Array.isArray(s.products) ? s.products[0]?.name : s.products?.name ?? "Produk"}</td><td className="px-3 py-2 font-mono">{s.serial_number}</td><td className="px-3 py-2">{s.status}</td><td className="px-3 py-2">{s.warranty_starts_at ?? "—"} – {s.warranty_ends_at ?? "—"}</td><td className="px-3 py-2 text-ink/60">{s.note || "—"}</td></tr>)}
+            {(serials ?? []).map((s) => <tr key={s.id} className="border-b border-forest/5"><td className="px-3 py-2">{productNames.get(s.product_id) ?? "Produk"}</td><td className="px-3 py-2 font-mono">{s.serial_number}</td><td className="px-3 py-2">{s.status}</td><td className="px-3 py-2">{s.warranty_starts_at ?? "—"} – {s.warranty_ends_at ?? "—"}</td><td className="px-3 py-2 text-ink/60">{s.note || "—"}</td></tr>)}
             {(!serials || serials.length === 0) && <tr><td colSpan={5} className="px-3 py-6 text-center text-ink/50">Belum ada nomor seri yang dicatat.</td></tr>}
           </tbody>
         </table></div>
