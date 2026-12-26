@@ -488,10 +488,16 @@ export async function updateStore(formData: FormData) {
   if (!me || me.role === "kasir" || me.role === "pelanggan") throw new Error("Tidak punya akses");
   const name = String(formData.get("name") ?? "").trim();
   const address = String(formData.get("address") ?? "").trim();
+  const paymentMethods = formData.getAll("payment_methods").map((value) => String(value));
   const businessType = String(formData.get("business_type") ?? "retail");
   if (!["retail", "rental"].includes(businessType)) throw new Error("Jenis usaha tidak valid");
   if (!name || name.length > 100) throw new Error("Nama toko wajib diisi (maksimal 100 karakter)");
   if (address.length > 250) throw new Error("Alamat maksimal 250 karakter");
+  const allowedPaymentMethods = ["tunai", "kartu", "transfer", "qris"];
+  if (paymentMethods.length < 1 || paymentMethods.some((method) => !allowedPaymentMethods.includes(method)) ||
+      new Set(paymentMethods).size !== paymentMethods.length) {
+    throw new Error("Pilih minimal satu metode pembayaran yang valid");
+  }
   const taxEnabled = formData.get("tax_enabled") === "1";
   const taxRateRaw = String(formData.get("tax_rate") ?? "0").trim();
   const taxRate = Number(taxRateRaw);
@@ -510,6 +516,7 @@ export async function updateStore(formData: FormData) {
   const supabase = createClient();
   const patch: Record<string, unknown> = {
     name, address,
+    payment_methods: paymentMethods,
     business_type: businessType,
     tax_enabled: taxEnabled,
     tax_rate: taxRate,
