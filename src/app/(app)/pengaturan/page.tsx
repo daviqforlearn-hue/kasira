@@ -16,7 +16,7 @@ const planInfo: Record<string, { label: string; items: string[] }> = {
   },
   multi: {
     label: "Multi-cabang",
-    items: ["Sampai 5 cabang (belum tersedia)", "Pengelolaan stok lintas cabang belum aktif"],
+    items: ["Hingga 5 cabang", "Transfer stok antar cabang", "Laporan gabungan dan per cabang", "Akses staf berdasarkan cabang"],
   },
 };
 
@@ -184,7 +184,7 @@ export default async function PengaturanPage() {
               {store?.plan === "gratis" ? (
                 <p className="text-sm text-ink/60">Paket Gratis aktif. Untuk meminta aktivasi paket berbayar, hubungi tim Kasira melalui halaman kontak. Paket tidak akan berubah sebelum aktivasi dikonfirmasi.</p>
               ) : store?.plan === "multi" ? (
-                <p className="text-sm text-amber-800">Paket Multi-cabang tercatat pada akun, tetapi pengelolaan cabang belum tersedia. Jangan gunakan paket ini untuk operasional beberapa lokasi sebelum fitur cabang diaktifkan.</p>
+                <p className="text-sm text-ink/60">Paket Multi-cabang aktif. Kelola lokasi melalui <Link href="/pengaturan/cabang" className="font-semibold text-forest underline">Pengaturan Cabang</Link>. Stok dapat dipindahkan antar cabang dan laporan tersedia secara gabungan maupun per cabang. Anggota staf hanya dapat mengakses cabang yang ditugaskan.</p>
               ) : (
                 <p className="text-sm text-ink/60">Paket berbayar diaktifkan melalui konfirmasi tim Kasira. Tidak ada pembayaran otomatis di dalam aplikasi saat ini.</p>
               )}
