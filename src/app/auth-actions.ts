@@ -47,6 +47,8 @@ export async function signupAccount(formData: FormData): Promise<AuthResult> {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
   const storeName = String(formData.get("nama_toko") ?? "").trim();
+  const storeAddress = String(formData.get("alamat_toko") ?? "").trim();
+  const paymentMethods = formData.getAll("payment_methods").map((value) => String(value));
 
   if (!["pemilik", "pelanggan"].includes(accountType)) {
     return { error: "Pilih jenis akun terlebih dahulu." };
@@ -55,8 +57,19 @@ export async function signupAccount(formData: FormData): Promise<AuthResult> {
     return { error: "Masukkan alamat email yang valid." };
   }
   if (password.length < 8) return { error: "Kata sandi minimal 8 karakter." };
-  if (accountType === "pemilik" && !storeName) {
-    return { error: "Nama toko wajib diisi untuk akun pemilik." };
+  if (accountType === "pemilik" && (!storeName || storeName.length > 100)) {
+    return { error: "Nama toko wajib diisi (maksimal 100 karakter)." };
+  }
+  if (accountType === "pemilik" && (!storeAddress || storeAddress.length > 250)) {
+    return { error: "Alamat usaha wajib diisi (maksimal 250 karakter)." };
+  }
+  const allowedPaymentMethods = ["tunai", "kartu", "transfer", "qris"];
+  if (accountType === "pemilik" && (
+    paymentMethods.length < 1 ||
+    paymentMethods.some((method) => !allowedPaymentMethods.includes(method)) ||
+    new Set(paymentMethods).size !== paymentMethods.length
+  )) {
+    return { error: "Pilih minimal satu metode pembayaran yang valid." };
   }
 
   const supabase = createClient();
@@ -68,7 +81,11 @@ export async function signupAccount(formData: FormData): Promise<AuthResult> {
       ...(emailRedirectTo ? { emailRedirectTo } : {}),
       data: {
         account_type: accountType,
-        ...(accountType === "pemilik" ? { nama_toko: storeName } : {}),
+        ...(accountType === "pemilik" ? {
+          nama_toko: storeName,
+          alamat_toko: storeAddress,
+          payment_methods: paymentMethods,
+        } : {}),
       },
     },
   });
