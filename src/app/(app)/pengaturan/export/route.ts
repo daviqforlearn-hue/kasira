@@ -19,7 +19,7 @@ export async function GET(req: Request) {
   ]);
   if (categoryError) return new Response("Gagal membaca kategori.", { status: 500 });
   const categoryNames = new Map((categories ?? []).map((item) => [item.id, item.name]));
-  const rows: unknown[][] = [[
+  const rows: (string | number | null)[][] = [[
     "barcode", "nama", "kategori", "harga_jual", "harga_modal", "stok",
     "stok_minimum", "status", "dibuat",
   ]];
@@ -43,7 +43,7 @@ export async function GET(req: Request) {
     if (!data || data.length < pageSize) break;
   }
   if (format === "xlsx") {
-    const workbook = createXlsx(rows as (string | number | null)[][], "Produk");
+    const workbook = createXlsx(rows, "Produk");
     return new Response(new Uint8Array(workbook), {
       headers: {
         "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
