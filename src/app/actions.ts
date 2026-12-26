@@ -1553,3 +1553,18 @@ export async function syncOfflineCashSale(input: {
  if(result.status==="synced"){revalidatePath("/kasir");revalidatePath("/riwayat");revalidatePath("/laporan");}
  return {status:result.status,reason:result.reason,saleId:result.sale_id};
 }
+
+export async function resolveOfflineSaleConflict(formData: FormData) {
+  const me = await getCurrentRole();
+  if (!me || me.role === "kasir" || me.role === "pelanggan") throw new Error("Hanya pengelola yang dapat menyelesaikan konflik transaksi offline.");
+  const id = String(formData.get("offline_sale_id") ?? "");
+  const action = String(formData.get("resolution_action") ?? "");
+  const note = String(formData.get("note") ?? "").trim();
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) || !["retry", "reject"].includes(action) || note.length > 500) throw new Error("Resolusi transaksi tidak valid.");
+  const supabase = createClient();
+  const { error } = await supabase.rpc("resolve_offline_sale_conflict", { p_offline_sale_id: id, p_action: action, p_note: note });
+  if (error) throw new Error(error.message);
+  await logActivity("resolusi_transaksi_offline", { offline_sale_id: id, action, note });
+  revalidatePath("/pengaturan/offline");
+  revalidatePath("/kasir");
+}

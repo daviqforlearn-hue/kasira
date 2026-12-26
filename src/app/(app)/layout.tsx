@@ -16,6 +16,7 @@ const links = [
   { href: "/riwayat", label: "Riwayat", managerOnly: false },
   { href: "/pengaturan/pengguna", label: "Pengguna", managerOnly: true },
   { href: "/pengaturan/cabang", label: "Cabang", managerOnly: true },
+  { href: "/pengaturan/offline", label: "Sinkronisasi offline", managerOnly: true },
   { href: "/pengaturan/pelanggan", label: "Pelanggan", managerOnly: true },
   { href: "/pengaturan/log", label: "Log aktivitas", managerOnly: true },
   { href: "/pengaturan", label: "Pengaturan", managerOnly: false },
