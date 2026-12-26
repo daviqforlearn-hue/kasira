@@ -1,0 +1,1 @@
+-- No-op migration marker recorded by the initial Staging migration attempt.
