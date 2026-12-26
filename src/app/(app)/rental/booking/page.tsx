@@ -1,4 +1,4 @@
-import { requireManager } from "@/lib/auth-role";
+import { requireManager, getActiveBranchId } from "@/lib/auth-role";
 import { createClient } from "@/lib/supabase/server";
 import { createRentalBooking, updateRentalBookingStatus, recordRentalPayment, recordRentalRefund } from "@/app/actions";
 import Link from "next/link";
@@ -24,10 +24,11 @@ const whatsappUrl = (booking: { booking_code: string; customer_name: string; cus
 export default async function RentalBookingPage() {
   const me = await requireManager();
   const supabase = createClient();
+  const branchId = await getActiveBranchId(me.storeId, me.userId);
   const [{ data: store }, { data: assets }, { data: bookings }] = await Promise.all([
     supabase.from("stores").select("business_type").eq("id", me.storeId).single(),
-    supabase.from("rental_assets").select("id,asset_code,name").eq("store_id", me.storeId).eq("status","available").order("name"),
-    supabase.from("rental_bookings").select("id,booking_code,asset_id,customer_name,customer_phone,starts_at,ends_at,status,rental_total,deposit_snapshot,notes,rental_payments(id,amount,status,method,reference,rental_refunds(amount))").eq("store_id", me.storeId).order("starts_at", { ascending: false }).limit(100),
+    supabase.from("rental_assets").select("id,asset_code,name").eq("store_id", me.storeId).eq("branch_id", branchId ?? "").eq("status","available").order("name"),
+    supabase.from("rental_bookings").select("id,booking_code,asset_id,customer_name,customer_phone,starts_at,ends_at,status,rental_total,deposit_snapshot,notes,rental_payments(id,amount,status,method,reference,rental_refunds(amount))").eq("store_id", me.storeId).eq("branch_id", branchId ?? "").order("starts_at", { ascending: false }).limit(100),
   ]);
   if (store?.business_type !== "rental") return <section className="rounded-3xl border border-forest/10 bg-white p-7"><h1 className="text-2xl font-semibold">Mode rental belum aktif</h1><Link href="/pengaturan" className="mt-4 inline-flex text-sm font-semibold text-forest underline">Aktifkan di Pengaturan</Link></section>;
   const available = assets ?? [];

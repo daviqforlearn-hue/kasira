@@ -1,4 +1,4 @@
-import { requireManager } from "@/lib/auth-role";
+import { requireManager, getActiveBranchId } from "@/lib/auth-role";
 import { createClient } from "@/lib/supabase/server";
 import { createRentalAsset, createRentalMaintenance, updateRentalMaintenanceStatus, updateRentalAsset, updateRentalAssetStatus } from "@/app/actions";
 import Link from "next/link";
@@ -9,11 +9,12 @@ const money = (value: number) => new Intl.NumberFormat("id-ID", { style: "curren
 export default async function RentalPage() {
   const me = await requireManager();
   const supabase = createClient();
+  const branchId = await getActiveBranchId(me.storeId, me.userId);
   const [{ data: store }, { data: assets }, { data: bookings }, { data: maintenance }] = await Promise.all([
     supabase.from("stores").select("business_type").eq("id", me.storeId).single(),
-    supabase.from("rental_assets").select("id,asset_code,name,category,billing_unit,hourly_rate,daily_rate,deposit_amount,status").eq("store_id", me.storeId).order("created_at", { ascending: false }),
-    supabase.from("rental_bookings").select("id,status").eq("store_id", me.storeId).in("status", ["pending","confirmed","ongoing"]),
-    supabase.from("rental_maintenance").select("id,title,description,cost,status,starts_at,completed_at,asset_id,rental_assets(name,asset_code)").eq("store_id", me.storeId).order("starts_at", { ascending: false }).limit(50),
+    supabase.from("rental_assets").select("id,asset_code,name,category,billing_unit,hourly_rate,daily_rate,deposit_amount,status").eq("store_id", me.storeId).eq("branch_id", branchId ?? "").order("created_at", { ascending: false }),
+    supabase.from("rental_bookings").select("id,status").eq("store_id", me.storeId).eq("branch_id", branchId ?? "").in("status", ["pending","confirmed","ongoing"]),
+    supabase.from("rental_maintenance").select("id,title,description,cost,status,starts_at,completed_at,asset_id,rental_assets(name,asset_code)").eq("store_id", me.storeId).eq("branch_id", branchId ?? "").order("starts_at", { ascending: false }).limit(50),
   ]);
   if (store?.business_type !== "rental") {
     return <section className="max-w-2xl rounded-3xl border border-forest/10 bg-white p-7"><p className="text-xs font-bold uppercase tracking-widest text-forest/60">Kasira Rental</p><h1 className="mt-3 text-2xl font-semibold">Aktifkan mode usaha rental</h1><p className="mt-2 text-sm leading-6 text-ink/60">Pilih jenis usaha Rental pada Pengaturan untuk mengaktifkan pengelolaan aset dan booking.</p><Link href="/pengaturan" className="mt-5 inline-flex rounded-full bg-forest px-5 py-2.5 text-sm font-semibold text-white">Buka pengaturan</Link></section>;
