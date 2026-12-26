@@ -114,7 +114,7 @@ export default async function KasirPage() {
       )}
       {shift ? (
         <PosClient
-          key={`${me.storeId}:${me.userId}`}
+          key={`${me.storeId}:${me.userId}:${(storePricing?.payment_methods ?? ["tunai"]).join(",")}`}
           products={products ?? []}
           categories={categories ?? []}
           customers={(customers ?? []).map((customer) => ({
