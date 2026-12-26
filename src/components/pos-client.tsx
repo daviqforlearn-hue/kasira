@@ -10,6 +10,12 @@ import { rupiah } from "@/lib/format";
 type Product = { id: string; sku: string; name: string; price: number; stock: number; category_id?: string | null };
 type Customer = { id: string; name: string; member_code: string; discount_percent: number };
 type Pricing = { taxEnabled: boolean; taxRate: number; roundingIncrement: number; roundingMode: "nearest" | "up" | "down" };
+const paymentMethodLabels: Record<string, string> = {
+  tunai: "Tunai",
+  kartu: "Kartu debit/kredit",
+  transfer: "Transfer",
+  qris: "QRIS",
+};
 type PendingSale = {
   id: string;
   subtotal: number;
@@ -41,11 +47,12 @@ type PosDraft = {
 const draftLifetimeMs = 24 * 60 * 60 * 1000;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export default function PosClient({ products, categories, customers, pricing, storeId, userId, pendingSales }: {
+export default function PosClient({ products, categories, customers, pricing, paymentMethods, storeId, userId, pendingSales }: {
   products: Product[];
   categories: { id: string; name: string }[];
   customers: Customer[];
   pricing: Pricing;
+  paymentMethods: string[];
   storeId: string;
   userId: string;
   pendingSales: PendingSale[];
@@ -60,7 +67,9 @@ export default function PosClient({ products, categories, customers, pricing, st
   const [cart, setCart] = useState<Record<string, number>>({});
   const [draftProducts, setDraftProducts] = useState<Record<string, Product>>({});
   const [paid, setPaid] = useState("");
-  const [method, setMethod] = useState("tunai");
+  const acceptedPaymentMethods = paymentMethods.filter((value) => Object.prototype.hasOwnProperty.call(paymentMethodLabels, value));
+  const availablePaymentMethods = acceptedPaymentMethods.length ? acceptedPaymentMethods : ["tunai"];
+  const [method, setMethod] = useState(availablePaymentMethods[0]);
   const [selectedCustomerId, setSelectedCustomerId] = useState("");
   const [paymentConfirmed, setPaymentConfirmed] = useState(false);
   const requestRef = useRef<{ signature: string; id: string } | null>(null);
@@ -130,7 +139,7 @@ export default function PosClient({ products, categories, customers, pricing, st
       draftCreatedAtRef.current = draft.createdAt;
       setCart(restoredCart);
       setPaid(typeof draft.paid === "string" ? draft.paid : "");
-      setMethod(["tunai", "transfer", "qris", "kartu"].includes(draft.method) ? draft.method : "tunai");
+      setMethod(availablePaymentMethods.includes(draft.method) ? draft.method : availablePaymentMethods[0]);
       setSelectedCustomerId(typeof draft.customerId === "string" && customers.some((customer) => customer.id === draft.customerId) ? draft.customerId : "");
       if (draft.request && uuidPattern.test(draft.request.id) && typeof draft.request.signature === "string") {
         requestRef.current = draft.request;
@@ -198,6 +207,13 @@ export default function PosClient({ products, categories, customers, pricing, st
   const total = roundMoney(rounded);
   const roundingAdjustment = roundMoney(total - beforeRounding);
   const paidNum = Number(paid) || 0;
+  useEffect(() => {
+    if (!availablePaymentMethods.includes(method)) {
+      setMethod(availablePaymentMethods[0]);
+      setPaymentConfirmed(false);
+    }
+  }, [method, availablePaymentMethods.join("|")]);
+
   const change = method === "tunai" ? paidNum - total : 0;
 
   useEffect(() => {
@@ -569,10 +585,9 @@ export default function PosClient({ products, categories, customers, pricing, st
           <div className="pt-3">
             <label className="mb-1 block text-ink/70">Metode</label>
             <select value={method} onChange={(e) => { setMethod(e.target.value); setPaymentConfirmed(false); }} className="w-full rounded-lg border border-forest/15 bg-white px-3 py-2">
-              <option value="tunai">Tunai</option>
-              <option value="transfer">Transfer</option>
-              <option value="qris">QRIS</option>
-              <option value="kartu">Kartu</option>
+              {availablePaymentMethods.map((value) => (
+                <option key={value} value={value}>{paymentMethodLabels[value]}</option>
+              ))}
             </select>
           </div>
 
