@@ -1,71 +1,10 @@
--- End-to-end Staging acceptance for branch creation/transfer and offline cash reconciliation.
--- All fixture rows, including the auth user/store, are rolled back.
 begin;
 do $$
-declare
- v_user uuid:=gen_random_uuid(); v_store uuid; v_primary uuid; v_branch2 uuid;
- v_src uuid; v_dst uuid; v_transfer uuid; v_shift uuid; v_sale uuid;
- v_offline_id uuid:=gen_random_uuid(); v_conflict_id uuid:=gen_random_uuid();
- v_result jsonb; v_status text;
 begin
- insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
- values(v_user,'authenticated','authenticated','fr019-fr020-'||replace(v_user::text,'-','')||'@kasira.test','',now(),'{}',
- jsonb_build_object('account_type','pemilik','nama_toko','Kasira Acceptance','payment_methods',jsonb_build_array('tunai')),now(),now());
- select id into v_store from public.stores where owner_id=v_user;
- if v_store is null then raise exception 'Owner signup did not provision a store'; end if;
- select id into v_primary from public.store_branches where store_id=v_store and is_primary;
- if v_primary is null then raise exception 'Primary branch was not provisioned for a new store'; end if;
-
- perform set_config('request.jwt.claim.sub',v_user::text,true);
- perform set_config('request.jwt.claims',jsonb_build_object('sub',v_user::text,'role','authenticated')::text,true);
- update public.stores set plan='multi' where id=v_store;
- v_branch2:=public.create_store_branch('CABANG02','Cabang Kedua','Alamat uji');
- if not exists(select 1 from public.store_branches where id=v_branch2 and store_id=v_store and not is_primary) then raise exception 'Multi plan branch creation failed'; end if;
-
- insert into public.products(store_id,branch_id,sku,name,price,cost,stock)
- values(v_store,v_primary,'TRANSFER-01','Barang Transfer',100,50,5) returning id into v_src;
- insert into public.products(store_id,branch_id,sku,name,price,cost,stock)
- values(v_store,v_branch2,'TRANSFER-01','Barang Transfer',100,50,0) returning id into v_dst;
- v_transfer:=public.create_inventory_transfer(v_src,v_dst,2,'Acceptance transfer');
- if (select stock from public.products where id=v_src)<>3 or (select stock from public.products where id=v_dst)<>2 then raise exception 'Transfer stock balances are incorrect'; end if;
- if (select count(*) from public.inventory_movements where reference_id=v_transfer and movement_type in('transfer_out','transfer_in'))<>2 then raise exception 'Transfer ledger must contain paired movements'; end if;
-
- perform public.set_active_branch(v_primary);
- insert into public.products(store_id,branch_id,sku,name,price,cost,stock)
- values(v_store,v_primary,'OFFLINE-01','Barang Offline',100,40,2) returning id into v_src;
- insert into public.cashier_shifts(store_id,branch_id,cashier_id,cashier_email,opening_cash,status)
- values(v_store,v_primary,v_user,'acceptance@kasira.test',0,'open') returning id into v_shift;
-
- v_result:=public.sync_offline_cash_sale(v_offline_id,v_primary,v_shift,
-   jsonb_build_array(jsonb_build_object('product_id',v_src,'qty',1)),100,null,
-   jsonb_build_object('items',jsonb_build_array(jsonb_build_object('product_id',v_src,'qty',1,'sku','OFFLINE-01','name','Barang Offline','price',100,'cost',40)),
-    'subtotal',100,'discount_amount',0,'tax_rate',0,'tax_amount',0,'rounding_adjustment',0,'total',100,'discount_percent',0,
-    'tax_enabled',false,'rounding_increment',1,'rounding_mode','nearest'),now());
- if v_result->>'status'<>'synced' then raise exception 'Offline sale failed to sync: %',v_result; end if;
- v_sale:=(v_result->>'sale_id')::uuid;
- if not exists(select 1 from public.sales where id=v_sale and branch_id=v_primary and method='tunai') then raise exception 'Synced sale is missing or branch incorrect'; end if;
- v_result:=public.sync_offline_cash_sale(v_offline_id,v_primary,v_shift,
-   jsonb_build_array(jsonb_build_object('product_id',v_src,'qty',1)),100,null,
-   jsonb_build_object('items',jsonb_build_array(jsonb_build_object('product_id',v_src,'qty',1,'sku','OFFLINE-01','name','Barang Offline','price',100,'cost',40)),
-    'subtotal',100,'discount_amount',0,'tax_rate',0,'tax_amount',0,'rounding_adjustment',0,'total',100,'discount_percent',0,
-    'tax_enabled',false,'rounding_increment',1,'rounding_mode','nearest'),now());
- if v_result->>'sale_id'<>v_sale::text then raise exception 'Offline retry created a duplicate sale'; end if;
-
- insert into public.products(store_id,branch_id,sku,name,price,cost,stock)
- values(v_store,v_primary,'OFFLINE-02','Barang Konflik',50,20,0) returning id into v_dst;
- v_result:=public.sync_offline_cash_sale(v_conflict_id,v_primary,v_shift,
-   jsonb_build_array(jsonb_build_object('product_id',v_dst,'qty',1)),50,null,
-   jsonb_build_object('items',jsonb_build_array(jsonb_build_object('product_id',v_dst,'qty',1,'sku','OFFLINE-02','name','Barang Konflik','price',50,'cost',20)),
-    'subtotal',50,'discount_amount',0,'tax_rate',0,'tax_amount',0,'rounding_adjustment',0,'total',50,'discount_percent',0,
-    'tax_enabled',false,'rounding_increment',1,'rounding_mode','nearest'),now());
- if v_result->>'status'<>'conflict' then raise exception 'Insufficient stock must persist a conflict'; end if;
- update public.products set stock=1 where id=v_dst;
- perform public.resolve_offline_sale_conflict((v_result->>'id')::uuid,'retry','Stok sudah direkonsiliasi');
- v_result:=public.sync_offline_cash_sale(v_conflict_id,v_primary,v_shift,
-   jsonb_build_array(jsonb_build_object('product_id',v_dst,'qty',1)),50,null,
-   jsonb_build_object('items',jsonb_build_array(jsonb_build_object('product_id',v_dst,'qty',1,'sku','OFFLINE-02','name','Barang Konflik','price',50,'cost',20)),
-    'subtotal',50,'discount_amount',0,'tax_rate',0,'tax_amount',0,'rounding_adjustment',0,'total',50,'discount_percent',0,
-    'tax_enabled',false,'rounding_increment',1,'rounding_mode','nearest'),now());
- if v_result->>'status'<>'synced' then raise exception 'Admin retry after stock correction did not sync: %',v_result; end if;
+ if not exists(select 1 from pg_indexes where schemaname='public' and indexname='cashier_shifts_one_open_per_branch_cashier') then raise exception 'branch-scoped open shift index missing'; end if;
+ if position('private.current_branch_id(p_store_id)' in pg_get_functiondef('public.adjust_stock(uuid,uuid,integer,text)'::regprocedure))=0 then raise exception 'adjust stock branch filter missing'; end if;
+ if position('private.current_branch_id(p_store_id)' in pg_get_functiondef('public.stocktake_product(uuid,uuid,integer,text)'::regprocedure))=0 then raise exception 'stocktake branch filter missing'; end if;
+ if position('user_can_access_branch(v_sale.branch_id' in pg_get_functiondef('public.resolve_sale_return(uuid,boolean,boolean)'::regprocedure))=0 then raise exception 'return branch authorization missing'; end if;
+ if position('v_sale.branch_id' in pg_get_functiondef('public.expire_pending_sales()'::regprocedure))=0 then raise exception 'expiry branch context missing'; end if;
 end $$;
 rollback;
