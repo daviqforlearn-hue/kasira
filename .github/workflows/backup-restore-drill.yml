@@ -54,6 +54,14 @@ jobs:
           echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.gpg] https://apt.postgresql.org/pub/repos/apt $(. /etc/os-release && echo "$VERSION_CODENAME")-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
           sudo apt-get update
           sudo apt-get install --yes postgresql-client-16
+          pg16_bin="$RUNNER_TEMP/postgresql-16-bin"
+          mkdir -p "$pg16_bin"
+          for tool in psql createdb pg_dump pg_restore; do
+            test -x "/usr/lib/postgresql/16/bin/$tool"
+            ln -s "/usr/lib/postgresql/16/bin/$tool" "$pg16_bin/$tool"
+          done
+          echo "$pg16_bin" >> "$GITHUB_PATH"
+          export PATH="$pg16_bin:$PATH"
           pg_dump --version
           pg_restore --version
 
