@@ -13,7 +13,7 @@ const features = [
 const plans: { name: string; price: number; desc: string; items: string[]; cta: string; href?: string; highlight?: boolean; available?: boolean }[] = [
   { name: "Gratis", price: 0, desc: "Untuk mulai mengelola satu usaha.", items: ["1 kasir", "1 cabang", "300 transaksi per bulan"], cta: "Mulai gratis", href: "/daftar" },
   { name: "Toko", price: 149000, desc: "Untuk usaha dengan aktivitas harian yang terus berjalan.", items: ["Kasir tanpa batas", "1 cabang", "Fitur operasional usaha"], cta: "Ajukan aktivasi", href: "/kontak", highlight: true },
-  { name: "Multi-cabang", price: 349000, desc: "Paket untuk beberapa lokasi. Fitur cabang masih dalam pengembangan.", items: ["Rencana hingga 5 cabang", "Pengelolaan stok lintas cabang belum aktif"], cta: "Belum tersedia", available: false },
+  { name: "Multi-cabang", price: 349000, desc: "Kelola beberapa lokasi dalam satu akun dengan stok dan laporan yang terhubung.", items: ["Hingga 5 cabang", "Transfer stok antar cabang", "Laporan konsolidasi per cabang"], cta: "Ajukan aktivasi", href: "/kontak" },
 ];
 
 const faqs = [
