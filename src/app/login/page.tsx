@@ -96,10 +96,30 @@ function LoginForm() {
               </fieldset>
 
               {accountType === "pemilik" && (
-                <label className="block text-sm">
-                  <span className="mb-1 block text-ink/70">Nama toko</span>
-                  <input name="nama_toko" required className="w-full rounded-lg border border-forest/15 px-3 py-2.5 outline-none focus:border-forest" />
-                </label>
+                <>
+                  <label className="block text-sm">
+                    <span className="mb-1 block text-ink/70">Nama toko</span>
+                    <input name="nama_toko" required maxLength={100} autoComplete="organization" className="w-full rounded-lg border border-forest/15 px-3 py-2.5 outline-none focus:border-forest" />
+                  </label>
+                  <label className="block text-sm">
+                    <span className="mb-1 block text-ink/70">Alamat usaha</span>
+                    <textarea name="alamat_toko" required maxLength={250} rows={2} autoComplete="street-address" className="w-full rounded-lg border border-forest/15 px-3 py-2.5 outline-none focus:border-forest" />
+                  </label>
+                  <fieldset className="space-y-2">
+                    <legend className="text-sm font-medium text-ink">Metode pembayaran yang diterima</legend>
+                    {[
+                      ["tunai", "Tunai"],
+                      ["kartu", "Kartu debit/kredit"],
+                      ["transfer", "Transfer bank"],
+                      ["qris", "QRIS"],
+                    ].map(([value, label]) => (
+                      <label key={value} className="flex min-h-11 items-center gap-3 rounded-lg border border-forest/15 px-3 py-2 text-sm">
+                        <input type="checkbox" name="payment_methods" value={value} defaultChecked={value === "tunai"} className="h-4 w-4 accent-forest" />
+                        {label}
+                      </label>
+                    ))}
+                  </fieldset>
+                </>
               )}
             </>
           )}
