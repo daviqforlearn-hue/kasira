@@ -15,8 +15,7 @@ begin
  v_old:='if not found or v_sale.store_id not in (select private.member_store_ids()) then';
  if position(v_old in v_def)=0 then raise exception 'confirm_pending_sale authorization anchor changed'; end if;
  v_def:=replace(v_def,v_old,'if not found or v_sale.store_id not in (select private.member_store_ids()) or not private.user_can_access_branch(v_sale.branch_id,false) then');
- v_old:='if not exists (\n    select 1 from public.cashier_shifts';
- v_old:=replace(v_old,'\n',chr(10));
+ v_old:='if not exists(' || chr(10) || '    select 1 from public.cashier_shifts';
  if position(v_old in v_def)=0 then raise exception 'confirm_pending_sale shift anchor changed'; end if;
  v_def:=replace(v_def,v_old,'perform set_config(''app.branch_id'',v_sale.branch_id::text,true);' || chr(10) || v_old);
  execute v_def;

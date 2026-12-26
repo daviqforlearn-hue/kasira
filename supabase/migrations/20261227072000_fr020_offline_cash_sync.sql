@@ -135,13 +135,14 @@ begin
 
  begin
   v_sale:=public.create_sale(p_items,p_paid,'tunai',v_store,p_idempotency_key,p_customer_id);
+  if (select total from public.sales where id=v_sale) <> coalesce((p_snapshot->>'total')::numeric,-1) then raise exception 'Total transaksi berubah sejak transaksi offline dibuat; perlu pemeriksaan admin.'; end if;
   update public.offline_sales set status='synced',sale_id=v_sale,conflict_reason='',synced_at=now(),updated_at=now() where id=v_id;
   insert into public.activity_logs(store_id,branch_id,user_id,action,detail)
   values(v_store,p_branch_id,auth.uid(),'offline_sale_synced',jsonb_build_object('offline_sale_id',v_id,'sale_id',v_sale));
   return jsonb_build_object('id',v_id,'status','synced','sale_id',v_sale);
  exception when others then
   get stacked diagnostics v_reason=message_text;
-  update public.offline_sales set status=case when v_reason ilike '%stok%' or v_reason ilike '%shift%' then 'conflict' else 'failed' end,
+  update public.offline_sales set status=case when v_reason ilike '%stok%' or v_reason ilike '%shift%' or v_reason ilike '%berubah%' then 'conflict' else 'failed' end,
     conflict_reason=left(v_reason,500),updated_at=now() where id=v_id;
   insert into public.activity_logs(store_id,branch_id,user_id,action,detail)
   values(v_store,p_branch_id,auth.uid(),'offline_sale_sync_failed',jsonb_build_object('offline_sale_id',v_id,'reason',left(v_reason,500)));
