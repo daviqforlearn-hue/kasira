@@ -41,6 +41,7 @@ begin
 
   select id into v_store from public.stores where owner_id=v_user;
   if v_store is null then raise exception 'Owner signup did not create a store'; end if;
+  update public.stores set payment_methods=array['tunai','transfer']::text[] where id=v_store;
 
   update public.stores
   set tax_enabled=true,tax_rate=11,rounding_increment=100,rounding_mode='nearest'
