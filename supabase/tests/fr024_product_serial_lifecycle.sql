@@ -70,6 +70,21 @@ begin
  if has_table_privilege('authenticated','public.product_serials','update') then
   raise exception 'Authenticated users can bypass the serial lifecycle RPC';
  end if;
+ if not has_table_privilege('authenticated','public.sale_return_serials','select')
+   or has_table_privilege('authenticated','public.sale_return_serials','insert')
+   or has_table_privilege('authenticated','public.sale_return_serials','update')
+   or has_table_privilege('authenticated','public.sale_return_serials','delete')
+   or has_table_privilege('anon','public.sale_return_serials','select') then
+  raise exception 'Sale return serial grants are not read-only and role-scoped';
+ end if;
+ if not has_table_privilege('authenticated','public.product_serial_events','select')
+   or has_table_privilege('authenticated','public.product_serial_events','insert') then
+  raise exception 'Serial event history grants are not read-only';
+ end if;
+ if not (select relrowsecurity from pg_class where oid='public.sale_return_serials'::regclass)
+   or not (select relrowsecurity from pg_class where oid='public.product_serial_events'::regclass) then
+  raise exception 'Serial audit/return relations must enforce RLS';
+ end if;
  if not has_function_privilege('authenticated','public.resolve_product_serial_warranty(uuid,text)','execute') then
   raise exception 'Warranty resolution RPC is not granted to authenticated';
  end if;
