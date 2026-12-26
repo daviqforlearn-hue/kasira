@@ -53,6 +53,6 @@ export async function getActiveBranchId(storeId: string, userId: string): Promis
   const supabase = createClient();
   const { data: preference } = await supabase.from("user_branch_preferences").select("branch_id").eq("user_id", userId).eq("store_id", storeId).maybeSingle();
   if (preference?.branch_id) return preference.branch_id;
-  const { data: primary } = await supabase.from("store_branches").select("id").eq("store_id", storeId).eq("is_primary", true).eq("active", true).maybeSingle();
+  const { data: primary } = await supabase.from("store_branches").select("id").eq("store_id", storeId).eq("active", true).order("is_primary", { ascending: false }).order("name").limit(1).maybeSingle();
   return primary?.id ?? null;
 }
