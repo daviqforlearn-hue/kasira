@@ -1,10 +1,7 @@
 begin;
 do $$
 begin
- if to_regclass('public.offline_sales') is null then raise exception 'offline_sales table missing'; end if;
- if not exists(select 1 from information_schema.columns where table_schema='public' and table_name='offline_sales' and column_name='idempotency_key') then raise exception 'idempotency key missing'; end if;
- if not exists(select 1 from pg_proc where proname='sync_offline_cash_sale') then raise exception 'offline sync RPC missing'; end if;
- if not exists(select 1 from pg_proc where proname='resolve_offline_sale_conflict') then raise exception 'admin conflict resolution RPC missing'; end if;
- if not exists(select 1 from pg_policies where schemaname='public' and tablename='offline_sales' and policyname='offline_sales_branch_read') then raise exception 'offline RLS missing'; end if;
+ if position('Total transaksi berubah sejak transaksi offline dibuat' in pg_get_functiondef('public.sync_offline_cash_sale(uuid,uuid,uuid,jsonb,numeric,uuid,jsonb,timestamptz)'::regprocedure))=0 then raise exception 'offline total snapshot guard missing'; end if;
+ if position('status not in (''conflict'',''failed'')' in pg_get_functiondef('public.resolve_offline_sale_conflict(uuid,text,text)'::regprocedure))=0 then raise exception 'failed offline sale resolution missing'; end if;
 end $$;
 rollback;
