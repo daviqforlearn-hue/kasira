@@ -79,9 +79,27 @@ begin
    'subtotal',50,'discount_amount',0,'tax_rate',0,'tax_amount',0,'rounding_adjustment',0,'total',50,'discount_percent',0,'tax_enabled',false,'rounding_increment',1,'rounding_mode','nearest'),now());
  if v_result->>'status'<>'synced' then raise exception 'Admin retry after stock correction failed: %',v_result; end if;
 
- delete from public.store_members where store_id=v_store and user_id=v_staff;
  perform set_config('request.jwt.claim.sub',v_staff::text,true);
  perform set_config('request.jwt.claims',jsonb_build_object('sub',v_staff::text,'role','authenticated')::text,true);
- if private.user_can_access_branch(v_branch2,false) then raise exception 'Deleted store member retained branch access'; end if;
-end $$;
+ perform set_config('test.primary_branch',v_primary::text,true);
+ perform set_config('test.assigned_branch',v_branch2::text,true);
+ perform set_config('test.store_id',v_store::text,true);
+ perform set_config('test.staff_id',v_staff::text,true);
+end $;
+
+set local role authenticated;
+do $
+begin
+ if exists(select 1 from public.products where branch_id=current_setting('test.primary_branch')::uuid) then raise exception 'RLS exposed unassigned branch inventory'; end if;
+ if not exists(select 1 from public.products where branch_id=current_setting('test.assigned_branch')::uuid) then raise exception 'RLS hid assigned branch inventory'; end if;
+end $;
+reset role;
+
+do $
+begin
+ delete from public.store_members where store_id=current_setting('test.store_id')::uuid and user_id=current_setting('test.staff_id')::uuid;
+ perform set_config('request.jwt.claim.sub',current_setting('test.staff_id'),true);
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('test.staff_id'),'role','authenticated')::text,true);
+ if private.user_can_access_branch(current_setting('test.assigned_branch')::uuid,false) then raise exception 'Deleted store member retained branch access'; end if;
+end $;
 rollback;
