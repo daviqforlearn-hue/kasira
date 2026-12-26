@@ -60,7 +60,20 @@ begin
  if not exists(select 1 from public.product_serials where id=v_serial1 and status='warranty' and sale_item_id is null) then
   raise exception 'Damaged return did not move serial to warranty status';
  end if;
- if (select count(*) from public.product_serial_events where product_serial_id in(v_serial1,v_serial2))<6 then
+ perform public.resolve_product_serial_warranty(v_serial1,'returned');
+ if not exists(select 1 from public.product_serials where id=v_serial1 and status='returned' and sale_item_id is null) then
+  raise exception 'Warranty resolution did not return repaired serial to stock';
+ end if;
+ if (select stock from public.products where id=v_product)<>2 then
+  raise exception 'Warranty repair did not increase product stock atomically';
+ end if;
+ if has_table_privilege('authenticated','public.product_serials','update') then
+  raise exception 'Authenticated users can bypass the serial lifecycle RPC';
+ end if;
+ if not has_function_privilege('authenticated','public.resolve_product_serial_warranty(uuid,text)','execute') then
+  raise exception 'Warranty resolution RPC is not granted to authenticated';
+ end if;
+ if (select count(*) from public.product_serial_events where product_serial_id in(v_serial1,v_serial2))<8 then
   raise exception 'Serial event history is incomplete';
  end if;
  update public.stores set plan='multi' where id=v_store;
@@ -69,7 +82,7 @@ begin
  values(v_store,v_destination_branch,'FR024-LIFE','Unit Serial Lifecycle',100000,0,true) returning id into v_destination_product;
  perform set_config('app.branch_id',v_branch::text,true);
  perform public.create_inventory_transfer(v_product,v_destination_product,1,'Uji transfer serial antar cabang');
- if not exists(select 1 from public.product_serials where id=v_serial2 and branch_id=v_destination_branch and product_id=v_destination_product and status='in_stock') then
+ if not exists(select 1 from public.product_serials where id in(v_serial1,v_serial2) and branch_id=v_destination_branch and product_id=v_destination_product and status in('in_stock','returned')) then
   raise exception 'Inventory transfer did not move the matching serial to destination branch';
  end if;
 end;
