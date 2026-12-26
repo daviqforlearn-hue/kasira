@@ -21,8 +21,17 @@ age --decrypt --identity "$identity_file" --output "$dump_file" "$backup_file"
 pg_restore --list "$dump_file" > "$tmpdir/contents.txt"
 test -s "$tmpdir/contents.txt"
 
-# Use a newly provisioned recovery project. This script intentionally does not drop or clean schemas.
-pg_restore --no-owner --no-acl --exit-on-error --dbname="$RECOVERY_DATABASE_URL" "$dump_file"
+# Restore into a blank, isolated PostgreSQL database with compatible extensions. Never target Production.
+psql "$RECOVERY_DATABASE_URL" --set ON_ERROR_STOP=1 <<'ROLES'
+do $roles$
+begin
+  if not exists(select 1 from pg_roles where rolname='anon') then create role anon nologin; end if;
+  if not exists(select 1 from pg_roles where rolname='authenticated') then create role authenticated nologin; end if;
+  if not exists(select 1 from pg_roles where rolname='service_role') then create role service_role nologin bypassrls; end if;
+end
+$roles$;
+ROLES
+pg_restore --no-owner --no-acl --single-transaction --exit-on-error --dbname="$RECOVERY_DATABASE_URL" "$dump_file"
 
 psql "$RECOVERY_DATABASE_URL" --set ON_ERROR_STOP=1 <<'SQL'
 do $restore$
@@ -48,4 +57,4 @@ union all select 'sales',count(*) from public.sales
 union all select 'branches',count(*) from public.store_branches;
 SQL
 
-echo "Restore drill passed. Recovery project was not promoted or connected to Production."
+echo "Restore drill passed. Isolated recovery database was not promoted or connected to Production."
