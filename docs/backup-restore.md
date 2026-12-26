@@ -18,8 +18,7 @@ The scheduled workflow runs only from the repository's default branch. Until the
 3. Verify the encrypted file using `sha256sum --check SHA256SUMS`.
 4. Decrypt it in a trusted recovery environment with the private age identity:
    `age --decrypt --identity /secure/path/backup.agekey --output kasira.dump kasira.dump.age`.
-5. Restore to a separate, isolated Supabase recovery project first. Do not restore over Production as the first recovery attempt:
-   `pg_restore --no-owner --no-acl --exit-on-error --dbname="$RECOVERY_DATABASE_URL" kasira.dump`.
+5. Restore to a newly provisioned, isolated Supabase recovery project first. Set `BACKUP_AGE_IDENTITY` and `RECOVERY_DATABASE_URL`, then run `scripts/restore-drill.sh kasira.dump.age`. The script decrypts, restores without dropping existing schemas, and checks required tables, RLS and checkout RPC presence. Do not point it at Production.
 6. Validate schema migrations, row counts for stores/products/sales, RLS policies, RPC execution, Auth sign-in, and any required Storage objects.
 7. Only after business-owner approval, plan the Production cutover. Preserve the pre-restore Production state before any destructive action.
 

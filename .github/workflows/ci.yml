@@ -34,6 +34,8 @@ jobs:
           node-version: 20
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Shell script syntax
+        run: bash -n scripts/restore-drill.sh
       - name: ESLint
         run: npm run lint
       - name: TypeScript check
