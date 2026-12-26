@@ -207,13 +207,6 @@ export default function PosClient({ products, categories, customers, pricing, pa
   const total = roundMoney(rounded);
   const roundingAdjustment = roundMoney(total - beforeRounding);
   const paidNum = Number(paid) || 0;
-  useEffect(() => {
-    if (!availablePaymentMethods.includes(method)) {
-      setMethod(availablePaymentMethods[0]);
-      setPaymentConfirmed(false);
-    }
-  }, [method, availablePaymentMethods.join("|")]);
-
   const change = method === "tunai" ? paidNum - total : 0;
 
   useEffect(() => {
