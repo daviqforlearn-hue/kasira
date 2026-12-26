@@ -1,7 +1,7 @@
 begin;
 do $$
 begin
- if position('user_can_access_branch(v_branch' in pg_get_functiondef('public.create_receipt_share_atomic(uuid,uuid,uuid,text,timestamp with time zone)'::regprocedure))=0 then raise exception 'receipt share branch authorization missing'; end if;
- if position('user_can_access_branch(v_branch' in pg_get_functiondef('public.record_receipt_print(uuid)'::regprocedure))=0 then raise exception 'receipt print branch authorization missing'; end if;
+ if not exists(select 1 from pg_trigger where tgname='branch_members_validate_tenant' and not tgisinternal) then raise exception 'branch tenant membership guard missing'; end if;
+ if not exists(select 1 from pg_trigger where tgname='store_members_deactivate_branch_access' and not tgisinternal) then raise exception 'deleted staff membership cleanup missing'; end if;
 end $$;
 rollback;
