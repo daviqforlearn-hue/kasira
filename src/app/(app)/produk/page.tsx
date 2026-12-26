@@ -25,6 +25,7 @@ export default async function ProdukPage() {
   ]);
   const categoryNames = new Map((categories ?? []).map((category) => [category.id, category.name]));
   const productNames = new Map((products ?? []).map((product) => [product.id, product.name]));
+  const serialProducts = (products ?? []).filter((product) => product.active && product.track_serials);
   const today = new Date().toISOString().slice(0, 10);
   const alertLimit = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const expiryAlerts = (products ?? []).filter((product) => product.active && product.expiry_date && product.expiry_date <= alertLimit).sort((a, b) => String(a.expiry_date).localeCompare(String(b.expiry_date)));
@@ -49,15 +50,15 @@ export default async function ProdukPage() {
       <section className="space-y-4 rounded-2xl border border-forest/10 bg-white p-5">
         <div><h2 className="font-semibold">Nomor seri dan garansi per unit</h2><p className="text-sm text-ink/60">Catat unit satu per satu. Nomor seri harus unik di dalam toko ini.</p></div>
         <form action={createProductSerial} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
-          <select name="product_id" required defaultValue="" className={input}>
-            <option value="" disabled>Pilih produk</option>
-            {(products ?? []).filter((p) => p.active).map((p) => <option key={p.id} value={p.id}>{p.name}{p.variant_label ? ` — ${p.variant_label}` : ""}</option>)}
+          <select name="product_id" required defaultValue="" disabled={serialProducts.length === 0} className={input}>
+            <option value="" disabled>{serialProducts.length ? "Pilih produk berserial" : "Belum ada produk berserial"}</option>
+            {serialProducts.map((p) => <option key={p.id} value={p.id}>{p.name}{p.variant_label ? ` — ${p.variant_label}` : ""}</option>)}
           </select>
           <input name="serial_number" required maxLength={120} placeholder="Nomor seri / IMEI" className={input} />
           <label className="grid gap-1 text-xs text-ink/60">Mulai garansi<input name="warranty_starts_at" type="date" className={input} /></label>
           <label className="grid gap-1 text-xs text-ink/60">Akhir garansi<input name="warranty_ends_at" type="date" className={input} /></label>
           <input name="note" maxLength={250} placeholder="Catatan (opsional)" className={input} />
-          <button className="rounded-full bg-forest px-4 py-2 text-sm font-medium text-white">Simpan nomor seri</button>
+          <button disabled={serialProducts.length === 0} className="rounded-full bg-forest px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50">Simpan nomor seri</button>
         </form>
         <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm">
           <thead className="border-b border-forest/10 text-ink/60"><tr><th className="px-3 py-2">Produk</th><th className="px-3 py-2">Nomor seri</th><th className="px-3 py-2">Status</th><th className="px-3 py-2">Garansi</th><th className="px-3 py-2">Catatan</th><th className="px-3 py-2">Tindakan</th></tr></thead>
