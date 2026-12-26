@@ -106,7 +106,7 @@ export function readXlsx(buffer: Buffer): string[][] {
   for (const rowMatch of sheet.toString("utf8").matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
     const row: string[] = [];
     for (const cellMatch of rowMatch[1].matchAll(/<c\b([^>]*)>([\s\S]*?)<\/c>/g)) {
-      const tag = cellMatch[0], meta = cellMatch[1], body = cellMatch[2];
+      const meta = cellMatch[1], body = cellMatch[2];
       const ref = attr(meta, "r") ?? "A1", col = /^[A-Z]+/.exec(ref)?.[0] ?? "A";
       let index = 0; for (const ch of col) index = index * 26 + ch.charCodeAt(0) - 64; index--;
       const type = attr(meta, "t"), value = /<v\b[^>]*>([\s\S]*?)<\/v>/.exec(body)?.[1] ?? "";
