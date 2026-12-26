@@ -31,7 +31,7 @@ export default async function PengaturanPage() {
 
   const supabase = createClient();
   const [{ data: store }, { data: { user } }] = await Promise.all([
-    supabase.from("stores").select("id, name, address, plan, business_type, logo_url, tax_enabled, tax_rate, rounding_increment, rounding_mode").single(),
+    supabase.from("stores").select("id, name, address, payment_methods, plan, business_type, logo_url, tax_enabled, tax_rate, rounding_increment, rounding_mode").single(),
     supabase.auth.getUser(),
   ]);
   const plan = planInfo[store?.plan ?? "gratis"] ?? planInfo.gratis;
@@ -60,8 +60,22 @@ export default async function PengaturanPage() {
               </label>
               <label className="block text-sm">
                 <span className="mb-1 block text-ink/70">Alamat</span>
-                <textarea name="address" defaultValue={store.address} rows={3} className={input} />
+                <textarea name="address" defaultValue={store.address} rows={3} maxLength={250} className={input} />
               </label>
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-medium text-ink">Metode pembayaran yang diterima</legend>
+                {[
+                  ["tunai", "Tunai"],
+                  ["kartu", "Kartu debit/kredit"],
+                  ["transfer", "Transfer bank"],
+                  ["qris", "QRIS"],
+                ].map(([value, label]) => (
+                  <label key={value} className="flex min-h-11 items-center gap-3 rounded-lg border border-forest/15 px-3 py-2 text-sm">
+                    <input type="checkbox" name="payment_methods" value={value} defaultChecked={(store.payment_methods ?? ["tunai"]).includes(value)} className="h-4 w-4 accent-forest" />
+                    {label}
+                  </label>
+                ))}
+              </fieldset>
               <div className="space-y-3 rounded-xl border border-forest/10 bg-sand/30 p-4">
                 <h3 className="text-sm font-semibold">Pajak dan pembulatan</h3>
                 <label className="flex items-center gap-2 text-sm">
