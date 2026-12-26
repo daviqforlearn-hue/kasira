@@ -3,8 +3,8 @@ import { getCurrentRole } from "@/lib/auth-role";
 
 function csvCell(v: unknown) {
   const raw = v === null || v === undefined ? "" : String(v);
-  const safe = /^[\\t\\r ]*[=+\\-@]/.test(raw) ? "'" + raw : raw;
-  return /[",\\n\\r]/.test(safe) ? '"' + safe.replace(/"/g, '""') + '"' : safe;
+  const safe = /^[\t\r ]*[=+\-@]/.test(raw) ? "'" + raw : raw;
+  return /[",\n\r]/.test(safe) ? '"' + safe.replace(/"/g, '""') + '"' : safe;
 }
 
 const header = [
@@ -35,7 +35,7 @@ export async function GET(req: Request) {
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       try {
-        controller.enqueue(encoder.encode("\\uFEFF" + header.map(csvCell).join(",") + "\\r\\n"));
+        controller.enqueue(encoder.encode("\uFEFF" + header.map(csvCell).join(",") + "\r\n"));
         const pageSize = 250;
         for (let offset = 0; ; offset += pageSize) {
           let query = supabase
@@ -91,7 +91,7 @@ export async function GET(req: Request) {
               ].map(csvCell).join(","));
             }
           }
-          if (lines.length) controller.enqueue(encoder.encode(lines.join("\\r\\n") + "\\r\\n"));
+          if (lines.length) controller.enqueue(encoder.encode(lines.join("\r\n") + "\r\n"));
           if (sales.length < pageSize) break;
         }
         controller.close();
