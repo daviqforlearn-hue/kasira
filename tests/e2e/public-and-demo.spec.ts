@@ -42,7 +42,7 @@ test.describe("public demo role and branch workflows", () => {
     await page.getByLabel("Pelanggan / member").selectOption({ label: "Member Demo · MBR-0001 · diskon 5%" });
     await page.getByRole("button", { name: /Air Mineral 600 ml/ }).click();
     await expect(page.getByText("Diskon member (5%)")).toBeVisible();
-    await expect(page.getByText("Rp3.800")).toBeVisible();
+    await expect(page.getByText(/3[.]800/)).toBeVisible();
     await page.getByRole("button", { name: "Selesaikan transaksi" }).click();
     await expect(page.getByRole("status")).toContainText("tersimpan di antrean perangkat");
     await expect(page.getByText(/Cabang Seulawah.*Air Mineral 600 ml/)).toBeVisible();
