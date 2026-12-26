@@ -1,7 +1,105 @@
+-- End-to-end acceptance for multi-branch isolation, stock transfers and offline cash sync.
+-- Every fixture is rolled back.
 begin;
-do $$
+do $fr019$
+declare
+ v_user uuid:=gen_random_uuid(); v_staff uuid:=gen_random_uuid(); v_other uuid:=gen_random_uuid();
+ v_store uuid; v_primary uuid; v_branch2 uuid; v_src uuid; v_dst uuid; v_transfer uuid;
+ v_shift uuid; v_sale uuid; v_result jsonb; v_offline_id uuid:=gen_random_uuid(); v_conflict_id uuid:=gen_random_uuid();
 begin
- if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in('create_inventory_transfer','create_store_branch','set_active_branch','sync_offline_cash_sale','resolve_offline_sale_conflict') and p.prosecdef) then raise exception 'Public RPC wrappers must be SECURITY INVOKER'; end if;
- if (select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='private' and p.proname in('create_inventory_transfer_internal','create_store_branch_internal','set_active_branch_internal','sync_offline_cash_sale_internal','resolve_offline_sale_conflict_internal') and p.prosecdef)<>5 then raise exception 'Private privileged implementations missing'; end if;
-end $$;
+ insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
+ values(v_user,'authenticated','authenticated','fr019-owner-'||replace(v_user::text,'-','')||'@kasira.test','',now(),'{}',
+ jsonb_build_object('account_type','pemilik','nama_toko','Kasira Acceptance','payment_methods',jsonb_build_array('tunai')),now(),now());
+ select id into v_store from public.stores where owner_id=v_user;
+ if v_store is null then raise exception 'Owner signup did not provision a store'; end if;
+ select id into v_primary from public.store_branches where store_id=v_store and is_primary;
+ if v_primary is null then raise exception 'New store primary branch was not provisioned'; end if;
+ perform set_config('request.jwt.claim.sub',v_user::text,true);
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',v_user::text,'role','authenticated')::text,true);
+ update public.stores set plan='multi' where id=v_store;
+ v_branch2:=public.create_store_branch('CABANG02','Cabang Kedua','Alamat uji');
+ if not exists(select 1 from public.store_branches where id=v_branch2 and store_id=v_store and not is_primary) then raise exception 'Multi branch creation failed'; end if;
+
+ insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
+ values(v_staff,'authenticated','authenticated','fr019-staff-'||replace(v_staff::text,'-','')||'@kasira.test','',now(),'{}','{"staff":"true"}',now(),now());
+ insert into public.store_members(store_id,user_id,email,role,active) values(v_store,v_staff,'fr019-staff@kasira.test','kasir',true);
+ update public.branch_members set active=false where branch_id=v_primary and user_id=v_staff;
+ insert into public.branch_members(branch_id,store_id,user_id,role,active) values(v_branch2,v_store,v_staff,'kasir',true);
+ perform set_config('request.jwt.claim.sub',v_staff::text,true);
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',v_staff::text,'role','authenticated')::text,true);
+ if private.user_can_access_branch(v_primary,false) then raise exception 'Staff can access an unassigned branch'; end if;
+ if not private.user_can_access_branch(v_branch2,false) then raise exception 'Staff cannot access assigned branch'; end if;
+ if private.user_can_access_branch(v_branch2,true) then raise exception 'Cashier was escalated to branch manager'; end if;
+ perform public.set_active_branch(v_branch2);
+ if private.current_branch_id(v_store)<>v_branch2 then raise exception 'Active branch preference did not switch'; end if;
+ insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
+ values(v_other,'authenticated','authenticated','fr019-outsider-'||replace(v_other::text,'-','')||'@kasira.test','',now(),'{}','{"staff":"true"}',now(),now());
+ begin
+  insert into public.branch_members(branch_id,store_id,user_id,role,active) values(v_branch2,v_store,v_other,'kasir',true);
+  raise exception 'Non-member account was granted branch access';
+ exception when sqlstate '23514' then null;
+ end;
+
+ perform set_config('request.jwt.claim.sub',v_user::text,true);
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',v_user::text,'role','authenticated')::text,true);
+ insert into public.products(store_id,branch_id,sku,name,price,cost,stock) values(v_store,v_primary,'TRANSFER-01','Barang Transfer',100,50,5) returning id into v_src;
+ insert into public.products(store_id,branch_id,sku,name,price,cost,stock) values(v_store,v_branch2,'TRANSFER-01','Barang Transfer',100,50,0) returning id into v_dst;
+ v_transfer:=public.create_inventory_transfer(v_src,v_dst,2,'Acceptance transfer');
+ if (select stock from public.products where id=v_src)<>3 or (select stock from public.products where id=v_dst)<>2 then raise exception 'Transfer stock balances incorrect'; end if;
+ if (select count(*) from public.inventory_movements where reference_id=v_transfer and movement_type in('transfer_out','transfer_in'))<>2 then raise exception 'Transfer ledger must contain paired movements'; end if;
+
+ perform public.set_active_branch(v_primary);
+ insert into public.products(store_id,branch_id,sku,name,price,cost,stock) values(v_store,v_primary,'OFFLINE-01','Barang Offline',100,40,2) returning id into v_src;
+ insert into public.cashier_shifts(store_id,branch_id,cashier_id,cashier_email,opening_cash,status)
+ values(v_store,v_primary,v_user,'acceptance@kasira.test',0,'open') returning id into v_shift;
+ v_result:=public.sync_offline_cash_sale(v_offline_id,v_primary,v_shift,
+  jsonb_build_array(jsonb_build_object('product_id',v_src,'qty',1)),100,null,
+  jsonb_build_object('items',jsonb_build_array(jsonb_build_object('product_id',v_src,'qty',1,'sku','OFFLINE-01','name','Barang Offline','price',100,'cost',40)),
+   'subtotal',100,'discount_amount',0,'tax_rate',0,'tax_amount',0,'rounding_adjustment',0,'total',100,'discount_percent',0,'tax_enabled',false,'rounding_increment',1,'rounding_mode','nearest'),now());
+ if v_result->>'status'<>'synced' then raise exception 'Offline cash sale failed: %',v_result; end if;
+ v_sale:=(v_result->>'sale_id')::uuid;
+ if not exists(select 1 from public.sales where id=v_sale and branch_id=v_primary and method='tunai') then raise exception 'Synced sale missing or wrong branch'; end if;
+ v_result:=public.sync_offline_cash_sale(v_offline_id,v_primary,v_shift,
+  jsonb_build_array(jsonb_build_object('product_id',v_src,'qty',1)),100,null,
+  jsonb_build_object('items',jsonb_build_array(jsonb_build_object('product_id',v_src,'qty',1,'sku','OFFLINE-01','name','Barang Offline','price',100,'cost',40)),
+   'subtotal',100,'discount_amount',0,'tax_rate',0,'tax_amount',0,'rounding_adjustment',0,'total',100,'discount_percent',0,'tax_enabled',false,'rounding_increment',1,'rounding_mode','nearest'),now());
+ if v_result->>'sale_id'<>v_sale::text then raise exception 'Idempotent retry created duplicate sale'; end if;
+
+ insert into public.products(store_id,branch_id,sku,name,price,cost,stock) values(v_store,v_primary,'OFFLINE-02','Barang Konflik',50,20,0) returning id into v_dst;
+ v_result:=public.sync_offline_cash_sale(v_conflict_id,v_primary,v_shift,
+  jsonb_build_array(jsonb_build_object('product_id',v_dst,'qty',1)),50,null,
+  jsonb_build_object('items',jsonb_build_array(jsonb_build_object('product_id',v_dst,'qty',1,'sku','OFFLINE-02','name','Barang Konflik','price',50,'cost',20)),
+   'subtotal',50,'discount_amount',0,'tax_rate',0,'tax_amount',0,'rounding_adjustment',0,'total',50,'discount_percent',0,'tax_enabled',false,'rounding_increment',1,'rounding_mode','nearest'),now());
+ if v_result->>'status'<>'conflict' then raise exception 'Insufficient stock must persist a conflict'; end if;
+ update public.products set stock=1 where id=v_dst;
+ perform public.resolve_offline_sale_conflict((v_result->>'id')::uuid,'retry','Stok sudah direkonsiliasi');
+ v_result:=public.sync_offline_cash_sale(v_conflict_id,v_primary,v_shift,
+  jsonb_build_array(jsonb_build_object('product_id',v_dst,'qty',1)),50,null,
+  jsonb_build_object('items',jsonb_build_array(jsonb_build_object('product_id',v_dst,'qty',1,'sku','OFFLINE-02','name','Barang Konflik','price',50,'cost',20)),
+   'subtotal',50,'discount_amount',0,'tax_rate',0,'tax_amount',0,'rounding_adjustment',0,'total',50,'discount_percent',0,'tax_enabled',false,'rounding_increment',1,'rounding_mode','nearest'),now());
+ if v_result->>'status'<>'synced' then raise exception 'Admin retry after stock correction failed: %',v_result; end if;
+
+ perform set_config('request.jwt.claim.sub',v_staff::text,true);
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',v_staff::text,'role','authenticated')::text,true);
+ perform set_config('test.primary_branch',v_primary::text,true);
+ perform set_config('test.assigned_branch',v_branch2::text,true);
+ perform set_config('test.store_id',v_store::text,true);
+ perform set_config('test.staff_id',v_staff::text,true);
+end $fr019$;
+
+set local role authenticated;
+do $fr019$
+begin
+ if exists(select 1 from public.products where branch_id=current_setting('test.primary_branch')::uuid) then raise exception 'RLS exposed unassigned branch inventory'; end if;
+ if not exists(select 1 from public.products where branch_id=current_setting('test.assigned_branch')::uuid) then raise exception 'RLS hid assigned branch inventory'; end if;
+end $fr019$;
+reset role;
+
+do $fr019$
+begin
+ delete from public.store_members where store_id=current_setting('test.store_id')::uuid and user_id=current_setting('test.staff_id')::uuid;
+ perform set_config('request.jwt.claim.sub',current_setting('test.staff_id'),true);
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('test.staff_id'),'role','authenticated')::text,true);
+ if private.user_can_access_branch(current_setting('test.assigned_branch')::uuid,false) then raise exception 'Deleted store member retained branch access'; end if;
+end $fr019$;
 rollback;
