@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 const plans: { name: string; price: number; description: string; limits: string[]; featured: boolean; href?: string; cta: string; available?: boolean }[] = [
   { name: "Gratis", price: 0, description: "Untuk mulai menata operasional satu usaha.", limits: ["1 kasir", "1 cabang", "Maksimal 300 transaksi per bulan"], featured: false, href: "/daftar", cta: "Mulai gratis" },
   { name: "Toko", price: 149000, description: "Untuk usaha dengan aktivitas harian yang terus berjalan.", limits: ["Kasir tanpa batas", "1 cabang", "Operasional usaha dan laporan"], featured: true, href: "/kontak", cta: "Ajukan aktivasi" },
-  { name: "Multi-cabang", price: 349000, description: "Paket untuk beberapa lokasi. Fitur cabang masih dalam pengembangan.", limits: ["Rencana hingga 5 cabang", "Pengelolaan stok lintas cabang belum aktif"], featured: false, available: false, cta: "Belum tersedia" },
+  { name: "Multi-cabang", price: 349000, description: "Kelola beberapa lokasi dalam satu akun dengan stok dan laporan yang terhubung.", limits: ["Hingga 5 cabang", "Transfer stok antar cabang", "Laporan konsolidasi dan rincian per cabang"], featured: false, href: "/kontak", cta: "Ajukan aktivasi" },
 ];
 
 const questions = [
