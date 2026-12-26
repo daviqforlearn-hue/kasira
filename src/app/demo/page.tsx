@@ -42,8 +42,6 @@ export default function DemoPage() {
   const [cash, setCash] = useState("50000");
   const [notice, setNotice] = useState("");
   const [shiftOpenByBranch, setShiftOpenByBranch] = useState<Record<number, boolean>>({ 1: true, 2: true });
-  const shiftOpen = shiftOpenByBranch[activeBranchId] ?? false;
-  function setShiftOpen(next: boolean) { setShiftOpenByBranch(current => ({ ...current, [activeBranchId]: next })); }
   const [openingCash] = useState(500000);
   const [closingCash, setClosingCash] = useState("524500");
   const [stockDraft, setStockDraft] = useState<Record<number, string>>({});
@@ -61,6 +59,8 @@ export default function DemoPage() {
   const [editingProductId, setEditingProductId] = useState<number | null>(null);
   const [branches, setBranches] = useState<DemoBranch[]>([{ id: 1, name: "Cabang Utama" }, { id: 2, name: "Cabang Seulawah" }]);
   const [activeBranchId, setActiveBranchId] = useState(1);
+  const shiftOpen = shiftOpenByBranch[activeBranchId] ?? false;
+  function setShiftOpen(next: boolean) { setShiftOpenByBranch(current => ({ ...current, [activeBranchId]: next })); }
   const [transferTargetId, setTransferTargetId] = useState(2);
   const [newBranchName, setNewBranchName] = useState("");
   const [transferProductId, setTransferProductId] = useState(1);
