@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { checkout, createPendingSale, searchProducts } from "@/app/actions";
+import { checkout, createPendingSale, searchProducts, syncOfflineCashSale } from "@/app/actions";
+import { listOfflineSales, removeOfflineSale, saveOfflineSale, type OfflineSaleDraft } from "@/lib/offline-sales";
 import PendingSaleCard from "@/components/pending-sale-card";
 import BarcodeScanner from "@/components/barcode-scanner";
 import { rupiah } from "@/lib/format";
 
-type Product = { id: string; sku: string; name: string; price: number; stock: number; category_id?: string | null };
+type Product = { id: string; sku: string; name: string; price: number; cost?: number; stock: number; category_id?: string | null };
 type Customer = { id: string; name: string; member_code: string; discount_percent: number };
 type Pricing = { taxEnabled: boolean; taxRate: number; roundingIncrement: number; roundingMode: "nearest" | "up" | "down" };
 const paymentMethodLabels: Record<string, string> = {
@@ -47,7 +48,7 @@ type PosDraft = {
 const draftLifetimeMs = 24 * 60 * 60 * 1000;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export default function PosClient({ products, categories, customers, pricing, paymentMethods, storeId, userId, pendingSales }: {
+export default function PosClient({ products, categories, customers, pricing, paymentMethods, storeId, userId, branchId, shiftId, pendingSales }: {
   products: Product[];
   categories: { id: string; name: string }[];
   customers: Customer[];
@@ -55,6 +56,8 @@ export default function PosClient({ products, categories, customers, pricing, pa
   paymentMethods: string[];
   storeId: string;
   userId: string;
+  branchId: string;
+  shiftId: string;
   pendingSales: PendingSale[];
 }) {
   const router = useRouter();
@@ -78,6 +81,7 @@ export default function PosClient({ products, categories, customers, pricing, pa
   const draftKey = `kasira:pos-draft:${storeId}:${userId}`;
   const [msg, setMsg] = useState<Msg>(null);
   const [isOnline, setIsOnline] = useState(true);
+  const [offlineQueue, setOfflineQueue] = useState<OfflineSaleDraft[]>([]);
   const [pending, start] = useTransition();
 
   const byId = useMemo(
@@ -92,15 +96,26 @@ export default function PosClient({ products, categories, customers, pricing, pa
   }, [draftKey]);
 
   useEffect(() => {
-    const updateOnlineStatus = () => setIsOnline(navigator.onLine);
-    updateOnlineStatus();
-    window.addEventListener("online", updateOnlineStatus);
-    window.addEventListener("offline", updateOnlineStatus);
-    return () => {
-      window.removeEventListener("online", updateOnlineStatus);
-      window.removeEventListener("offline", updateOnlineStatus);
-    };
-  }, []);
+    let active=true;
+    const refresh=async()=>{try{const items=await listOfflineSales();if(active)setOfflineQueue(items.filter(x=>x.storeId===storeId&&x.userId===userId));}catch{if(active)setMsg({type:"err",text:"Penyimpanan offline tidak tersedia."});}};
+    void refresh();
+    const updateOnlineStatus=()=>setIsOnline(navigator.onLine);
+    updateOnlineStatus();window.addEventListener("online",updateOnlineStatus);window.addEventListener("offline",updateOnlineStatus);
+    return()=>{active=false;window.removeEventListener("online",updateOnlineStatus);window.removeEventListener("offline",updateOnlineStatus);};
+  },[storeId,userId]);
+  const syncOfflineQueue=useCallback(async()=>{
+    if(!navigator.onLine)return;
+    const items=(await listOfflineSales()).filter(x=>x.storeId===storeId&&x.userId===userId);
+    for(const item of items){try{
+      await saveOfflineSale({...item,status:"syncing"});
+      const result=await syncOfflineCashSale(item);
+      if("error" in result){const queued={...item,status:"queued" as const,reason:result.error};await saveOfflineSale(queued);setOfflineQueue(q=>q.map(x=>x.idempotencyKey===item.idempotencyKey?queued:x));continue;}
+      if(result.status==="synced"||result.status==="rejected"){await removeOfflineSale(item.idempotencyKey);setOfflineQueue(q=>q.filter(x=>x.idempotencyKey!==item.idempotencyKey));}
+      else{const updated={...item,status:result.status==="conflict"?"conflict" as const:"failed" as const,reason:result.reason??"Sinkronisasi belum berhasil."};await saveOfflineSale(updated);setOfflineQueue(q=>q.map(x=>x.idempotencyKey===item.idempotencyKey?updated:x));}
+    }catch{await saveOfflineSale({...item,status:"queued",reason:"Koneksi terputus saat sinkronisasi."}).catch(()=>{});}}
+    router.refresh();
+  },[storeId,userId,router]);
+  useEffect(()=>{if(!isOnline)return;void syncOfflineQueue();window.addEventListener("online",syncOfflineQueue);return()=>window.removeEventListener("online",syncOfflineQueue);},[isOnline,syncOfflineQueue]);
 
   useEffect(() => {
     if (draftReady) return;
@@ -380,10 +395,16 @@ export default function PosClient({ products, categories, customers, pricing, pa
     });
   }
 
-  function pay() {
-    if (lines.length === 0) return;
-    if (!isOnline) {
-      setMsg({ type: "err", text: "Koneksi terputus. Keranjang tersimpan di perangkat, tetapi penjualan belum tercatat. Sambungkan internet sebelum menerima pembayaran." });
+  async function pay() {
+    if(lines.length===0)return;
+    if(!isOnline){
+      if(method!=="tunai"){setMsg({type:"err",text:"Mode offline hanya mendukung pembayaran tunai."});return;}
+      if(paidNum<total){setMsg({type:"err",text:"Nominal tunai masih kurang."});return;}
+      if(!branchId||!shiftId){setMsg({type:"err",text:"Cabang atau shift tidak valid. Transaksi tidak disimpan."});return;}
+      const signature=JSON.stringify({items:lines.map(l=>({product_id:l.product.id,qty:l.qty})),paid:paidNum,customerId:selectedCustomerId||null});
+      if(!requestRef.current||requestRef.current.signature!==signature)requestRef.current={signature,id:crypto.randomUUID()};
+      const item:OfflineSaleDraft={idempotencyKey:requestRef.current.id,storeId,userId,branchId,shiftId,items:lines.map(l=>({product_id:l.product.id,qty:l.qty})),paid:paidNum,customerId:selectedCustomerId||null,clientCreatedAt:new Date().toISOString(),status:"queued",snapshot:{items:lines.map(l=>({product_id:l.product.id,qty:l.qty,sku:l.product.sku,name:l.product.name,price:l.product.price,cost:Number(l.product.cost??0)})),subtotal,discount_amount:discountAmount,tax_rate:effectiveTaxRate,tax_amount:taxAmount,rounding_adjustment:roundingAdjustment,total,discount_percent:discountPercent,tax_enabled:pricing.taxEnabled,rounding_increment:pricing.roundingIncrement,rounding_mode:pricing.roundingMode}};
+      start(async()=>{try{await saveOfflineSale(item);setOfflineQueue(q=>[...q.filter(x=>x.idempotencyKey!==item.idempotencyKey),item]);requestRef.current=null;setCart({});setDraftProducts({});setPaid("");setPaymentConfirmed(false);setMsg({type:"ok",text:"Transaksi tunai tersimpan di antrean perangkat dan akan disinkronkan saat koneksi kembali."});}catch{setMsg({type:"err",text:"Penyimpanan offline gagal. Transaksi belum tercatat; jangan anggap pembayaran tersimpan."});}});
       return;
     }
     if (method === "tunai" && paidNum < total) {
@@ -446,7 +467,8 @@ export default function PosClient({ products, categories, customers, pricing, pa
 
   return (
     <div className="space-y-4">
-      {!isOnline && <p role="alert" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">Mode offline: keranjang disimpan sementara di perangkat. Penjualan belum dapat dicatat dan jangan menerima pembayaran sampai koneksi kembali.</p>}
+      {!isOnline && <p role="alert" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">Mode offline aktif. Hanya pembayaran tunai yang dapat dicatat ke antrean IndexedDB dan disinkronkan saat koneksi kembali.</p>}
+      {offlineQueue.length>0&&<section className="mb-4 rounded-xl border border-forest/15 bg-white p-4"><div className="flex justify-between gap-2"><h2 className="font-semibold">Antrean transaksi offline</h2><span className="text-xs text-ink/55">{offlineQueue.length} transaksi</span></div><ul className="mt-2 space-y-2 text-sm">{offlineQueue.map(item=><li key={item.idempotencyKey} className="flex flex-wrap justify-between gap-2 border-t border-forest/10 pt-2"><span>#{item.idempotencyKey.slice(0,8).toUpperCase()} · {rupiah(item.snapshot.total)}</span><span className={item.status==="conflict"?"font-semibold text-red-700":"text-ink/60"}>{item.status==="conflict"?"Konflik — perlu admin":item.status==="syncing"?"Menyinkronkan":"Menunggu sinkronisasi"}{item.reason ? " · "+item.reason : ""}</span></li>)}</ul></section>}
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
       <section>
         {pendingSales.length > 0 && (
@@ -637,7 +659,7 @@ export default function PosClient({ products, categories, customers, pricing, pa
         </button>
         <button
           onClick={pay}
-          disabled={pending || !isOnline || lines.length === 0 || (method !== "tunai" && !paymentConfirmed)}
+          disabled={pending || lines.length === 0 || (method !== "tunai" && (!isOnline || !paymentConfirmed))}
           className="mt-5 w-full rounded-full bg-forest py-3 font-medium text-white disabled:opacity-50"
         >
           {pending ? "Menyimpan..." : "Bayar"}

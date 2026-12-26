@@ -19,7 +19,7 @@ export default async function KasirPage() {
   const [{ data: products }, { data: categories }, { data: shift }, { data: pendingSales }, { data: customers }, { data: storePricing }, { data: lowStockProducts }] = await Promise.all([
     supabase
       .from("products")
-      .select("id, sku, name, price, stock, min_stock, category_id")
+      .select("id, sku, name, price, cost, stock, min_stock, category_id")
       .eq("store_id", me.storeId)
       .eq("active", true)
       .order("name")
@@ -30,7 +30,7 @@ export default async function KasirPage() {
       .order("name"),
     supabase
       .from("cashier_shifts")
-      .select("id, opened_at, opening_cash")
+      .select("id, branch_id, opened_at, opening_cash")
       .eq("store_id", me.storeId)
       .eq("cashier_id", me.userId)
       .eq("status", "open")
@@ -132,6 +132,8 @@ export default async function KasirPage() {
           }}
           storeId={me.storeId}
           userId={me.userId}
+          branchId={shift.branch_id}
+          shiftId={shift.id}
           pendingSales={(pendingSales ?? []).map((sale) => ({
             id: sale.id,
             subtotal: Number(sale.subtotal),

@@ -1531,3 +1531,21 @@ export async function assignBranchMember(formData: FormData) {
   await logActivity("penugasan_anggota_cabang", { user_id: userId, branch_id: branchId, role });
   revalidatePath("/pengaturan/cabang");
 }
+
+export async function syncOfflineCashSale(input: {
+ idempotencyKey:string;storeId:string;userId:string;branchId:string;shiftId:string;items:CheckoutItem[];paid:number;customerId:string|null;clientCreatedAt:string;
+ snapshot:{items:{product_id:string;qty:number;sku:string;name:string;price:number;cost:number}[];subtotal:number;discount_amount:number;tax_rate:number;tax_amount:number;rounding_adjustment:number;total:number;discount_percent:number;tax_enabled:boolean;rounding_increment:number;rounding_mode:"nearest"|"up"|"down"};
+}):Promise<{error:string}|{status:string;reason?:string;saleId?:string}> {
+ const me=await getCurrentRole();
+ if(!me||me.role==="pelanggan"||me.storeId!==input.storeId||me.userId!==input.userId)return {error:"Identitas sesi tidak cocok dengan transaksi offline."};
+ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+ if(![input.idempotencyKey,input.branchId,input.shiftId].every(v=>uuid.test(v))||!Array.isArray(input.items)||input.items.length<1||input.items.length>200||!Number.isFinite(input.paid)||input.paid<0||!input.snapshot||!Array.isArray(input.snapshot.items)||!Number.isFinite(Date.parse(input.clientCreatedAt)))return {error:"Snapshot transaksi offline tidak valid."};
+ if(input.items.some(item=>!uuid.test(item.product_id)||!Number.isSafeInteger(item.qty)||item.qty<1||item.qty>999999))return {error:"Daftar barang offline tidak valid."};
+ const supabase=createClient();
+ const {data,error}=await supabase.rpc("sync_offline_cash_sale",{p_idempotency_key:input.idempotencyKey,p_branch_id:input.branchId,p_shift_id:input.shiftId,p_items:input.items,p_paid:input.paid,p_customer_id:input.customerId,p_snapshot:input.snapshot,p_client_created_at:input.clientCreatedAt});
+ if(error)return {error:error.message};
+ const result=data as {status?:string;reason?:string;sale_id?:string};
+ if(!result?.status)return {error:"Server tidak mengembalikan status sinkronisasi."};
+ if(result.status==="synced"){revalidatePath("/kasir");revalidatePath("/riwayat");revalidatePath("/laporan");}
+ return {status:result.status,reason:result.reason,saleId:result.sale_id};
+}
