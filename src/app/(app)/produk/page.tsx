@@ -1,13 +1,13 @@
 import { requireManager } from "@/lib/auth-role";
 import { createClient } from "@/lib/supabase/server";
-import { createProduct, deleteProduct, restock, updateProduct, createCategory, updateCategory, deleteCategory, activateProduct } from "@/app/actions";
+import { createProduct, createProductSerial, deleteProduct, restock, updateProduct, createCategory, updateCategory, deleteCategory, activateProduct } from "@/app/actions";
 import { rupiah } from "@/lib/format";
 import ProductCsvImport from "@/components/product-csv-import";
 
 export default async function ProdukPage() {
   await requireManager();
   const supabase = createClient();
-  const [{ data: products }, { data: categories }] = await Promise.all([
+  const [{ data: products }, { data: categories }, { data: serials }] = await Promise.all([
     supabase
       .from("products")
       .select("id, sku, name, price, cost, stock, min_stock, category_id, active, variant_label, expiry_date, warranty_months")
@@ -16,6 +16,7 @@ export default async function ProdukPage() {
       .from("product_categories")
       .select("id, name")
       .order("name"),
+    supabase.from("product_serials").select("id, product_id, serial_number, status, warranty_starts_at, warranty_ends_at, note, products(name)").order("created_at", { ascending: false }).limit(200),
   ]);
   const categoryNames = new Map((categories ?? []).map((category) => [category.id, category.name]));
 
@@ -26,6 +27,29 @@ export default async function ProdukPage() {
       <h1 className="text-2xl font-semibold tracking-tight">Produk</h1>
 
       <ProductCsvImport />
+
+      <section className="space-y-4 rounded-2xl border border-forest/10 bg-white p-5">
+        <div><h2 className="font-semibold">Nomor seri dan garansi per unit</h2><p className="text-sm text-ink/60">Catat unit satu per satu. Nomor seri harus unik di dalam toko ini.</p></div>
+        <form action={createProductSerial} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
+          <select name="product_id" required defaultValue="" className={input}>
+            <option value="" disabled>Pilih produk</option>
+            {(products ?? []).filter((p) => p.active).map((p) => <option key={p.id} value={p.id}>{p.name}{p.variant_label ? ` — ${p.variant_label}` : ""}</option>)}
+          </select>
+          <input name="serial_number" required maxLength={120} placeholder="Nomor seri / IMEI" className={input} />
+          <label className="grid gap-1 text-xs text-ink/60">Mulai garansi<input name="warranty_starts_at" type="date" className={input} /></label>
+          <label className="grid gap-1 text-xs text-ink/60">Akhir garansi<input name="warranty_ends_at" type="date" className={input} /></label>
+          <input name="note" maxLength={250} placeholder="Catatan (opsional)" className={input} />
+          <button className="rounded-full bg-forest px-4 py-2 text-sm font-medium text-white">Simpan nomor seri</button>
+        </form>
+        <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm">
+          <thead className="border-b border-forest/10 text-ink/60"><tr><th className="px-3 py-2">Produk</th><th className="px-3 py-2">Nomor seri</th><th className="px-3 py-2">Status</th><th className="px-3 py-2">Garansi</th><th className="px-3 py-2">Catatan</th></tr></thead>
+          <tbody>
+            {(serials ?? []).map((s) => <tr key={s.id} className="border-b border-forest/5"><td className="px-3 py-2">{Array.isArray(s.products) ? s.products[0]?.name : s.products?.name ?? "Produk"}</td><td className="px-3 py-2 font-mono">{s.serial_number}</td><td className="px-3 py-2">{s.status}</td><td className="px-3 py-2">{s.warranty_starts_at ?? "—"} – {s.warranty_ends_at ?? "—"}</td><td className="px-3 py-2 text-ink/60">{s.note || "—"}</td></tr>)}
+            {(!serials || serials.length === 0) && <tr><td colSpan={5} className="px-3 py-6 text-center text-ink/50">Belum ada nomor seri yang dicatat.</td></tr>}
+          </tbody>
+        </table></div>
+      </section>
+
 
       <section className="space-y-3 rounded-2xl border border-forest/10 bg-white p-5">
         <div>

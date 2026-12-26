@@ -1453,3 +1453,34 @@ export async function updateRentalAssetStatus(formData: FormData) {
   revalidatePath("/rental");
   revalidatePath("/rental/booking");
 }
+
+
+export async function createProductSerial(formData: FormData) {
+  const me = await getCurrentRole();
+  if (!me || me.role === "kasir" || me.role === "pelanggan") throw new Error("Tidak punya akses");
+  const productId = String(formData.get("product_id") ?? "").trim();
+  const serialNumber = String(formData.get("serial_number") ?? "").trim();
+  const warrantyStart = String(formData.get("warranty_starts_at") ?? "").trim() || null;
+  const warrantyEnd = String(formData.get("warranty_ends_at") ?? "").trim() || null;
+  const note = String(formData.get("note") ?? "").trim();
+  if (!/^[0-9a-f-]{36}$/i.test(productId)) throw new Error("Produk tidak valid");
+  if (!serialNumber || serialNumber.length > 120) throw new Error("Nomor seri wajib diisi (maksimal 120 karakter)");
+  if (note.length > 250) throw new Error("Catatan maksimal 250 karakter");
+  const validDate = (value: string | null) => !value || (/^\\d{4}-\\d{2}-\\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)));
+  if (!validDate(warrantyStart) || !validDate(warrantyEnd) || (warrantyStart && warrantyEnd && warrantyEnd < warrantyStart)) {
+    throw new Error("Rentang tanggal garansi tidak valid");
+  }
+  const supabase = createClient();
+  const { error } = await supabase.from("product_serials").insert({
+    store_id: me.storeId,
+    product_id: productId,
+    serial_number: serialNumber,
+    warranty_starts_at: warrantyStart,
+    warranty_ends_at: warrantyEnd,
+    note,
+  });
+  if (error?.code === "23505") throw new Error("Nomor seri sudah terdaftar di toko ini.");
+  if (error) throw new Error(error.message);
+  await logActivity("tambah_serial_produk", { product_id: productId, serial_number: serialNumber });
+  revalidatePath("/produk");
+}
