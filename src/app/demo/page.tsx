@@ -5,10 +5,10 @@ import { useMemo, useState } from "react";
 
 type Role = "owner" | "staff" | "customer";
 type Product = { id: number; sku: string; name: string; category: string; price: number; cost: number; stock: number };
-type Sale = { id: string; time: string; items: number; total: number; cost: number; method: string; cashier: string };
+type Sale = { id: string; time: string; items: number; total: number; cost: number; method: string; cashier: string; branchId?: number };
 type Promotion = { id: number; name: string; code: string; percent: number; active: boolean };
 type DemoBranch = { id: number; name: string };
-type DemoOfflineSale = { id: string; items: { productId: number; name: string; qty: number; price: number; cost: number }[]; total: number; time: string; status: "menunggu" | "konflik" };
+type DemoOfflineSale = { id: string; branchId: number; items: { productId: number; name: string; qty: number; price: number; cost: number }[]; total: number; time: string; status: "menunggu" | "konflik" };
 type DemoRentalUnit = { id: number; name: string; plate: string; rate: number; status: "tersedia" | "disewa" | "perawatan" };
 type DemoRentalBooking = { id: string; customer: string; unitId: number; start: string; end: string; total: number; status: "menunggu" | "dikonfirmasi" | "berjalan" | "selesai" | "dibatalkan" };
 
@@ -123,12 +123,12 @@ export default function DemoPage() {
     if (!isOnline && method !== "Tunai") return setNotice("Saat offline hanya pembayaran tunai yang dapat masuk antrean.");
     if (method === "Tunai" && (!Number.isSafeInteger(received) || received < total)) return setNotice("Uang diterima harus berupa angka rupiah bulat dan mencukupi.");
     if (!isOnline) {
-      const queued: DemoOfflineSale = { id: `OFF-${Date.now().toString().slice(-6)}`, items: cartRows.map(p => ({ productId: p.id, name: p.name, qty: p.qty, price: p.price, cost: p.cost })), total, time: clock(), status: "menunggu" };
+      const queued: DemoOfflineSale = { id: `OFF-${Date.now().toString().slice(-6)}`, branchId: activeBranchId, items: cartRows.map(p => ({ productId: p.id, name: p.name, qty: p.qty, price: p.price, cost: p.cost })), total, time: clock(), status: "menunggu" };
       setOfflineQueue(current => [...current, queued]);
       clearCart(); setNotice(`Transaksi tunai ${queued.id} tersimpan di antrean perangkat. Stok server belum berubah.`);
       return;
     }
-    const sale: Sale = { id: `KS-${1049 + sales.length - initialSales.length}`, time: clock(), items: cartRows.reduce((n, p) => n + p.qty, 0), total, cost: cartRows.reduce((n, p) => n + p.cost * p.qty, 0), method, cashier: "Ayu (Demo)" };
+    const sale: Sale = { id: `KS-${1049 + sales.length - initialSales.length}`, time: clock(), items: cartRows.reduce((n, p) => n + p.qty, 0), total, cost: cartRows.reduce((n, p) => n + p.cost * p.qty, 0), method, cashier: "Ayu (Demo)", branchId: activeBranchId };
     setSales(current => [sale, ...current]);
     setBranchStocks(current => ({ ...current, [activeBranchId]: { ...current[activeBranchId], ...Object.fromEntries(cartRows.map(p => [p.id, (current[activeBranchId]?.[p.id] ?? 0) - p.qty])) } }));
     clearCart(); setCash("50000"); setNotice(`Transaksi ${sale.id} berhasil. ${method === "Tunai" ? `Kembalian ${money(change)}.` : "Pembayaran simulasi tercatat."}`);
@@ -155,11 +155,12 @@ export default function DemoPage() {
   function syncOfflineQueue() {
     if (!isOnline) return setNotice("Aktifkan koneksi demo sebelum sinkronisasi.");
     let synced = 0; const conflicts: DemoOfflineSale[] = []; const completed: Sale[] = [];
-    let nextBranchStocks = { ...branchStocks, [activeBranchId]: { ...(branchStocks[activeBranchId] ?? {}) } };
+    const nextBranchStocks = Object.fromEntries(Object.entries(branchStocks).map(([id, stocks]) => [id, { ...stocks }])) as Record<number, Record<number, number>>;
     for (const queued of offlineQueue) {
-      if (queued.items.some(item => (nextBranchStocks[activeBranchId]?.[item.productId] ?? 0) < item.qty)) { conflicts.push({ ...queued, status: "konflik" }); continue; }
-      for (const item of queued.items) nextBranchStocks[activeBranchId][item.productId] = (nextBranchStocks[activeBranchId][item.productId] ?? 0) - item.qty;
-      completed.push({ id: `KS-OFF-${queued.id.slice(-4)}`, time: queued.time, items: queued.items.reduce((n, i) => n + i.qty, 0), total: queued.total, cost: queued.items.reduce((n, i) => n + i.cost * i.qty, 0), method: "Tunai", cashier: "Ayu (Offline)" }); synced++;
+      const queuedBranch = nextBranchStocks[queued.branchId];
+      if (!queuedBranch || queued.items.some(item => (queuedBranch[item.productId] ?? 0) < item.qty)) { conflicts.push({ ...queued, status: "konflik" }); continue; }
+      for (const item of queued.items) queuedBranch[item.productId] = (queuedBranch[item.productId] ?? 0) - item.qty;
+      completed.push({ id: `KS-OFF-${queued.id.slice(-4)}`, time: queued.time, items: queued.items.reduce((n, i) => n + i.qty, 0), total: queued.total, cost: queued.items.reduce((n, i) => n + i.cost * i.qty, 0), method: "Tunai", cashier: "Ayu (Offline)", branchId: queued.branchId }); synced++;
     }
     setBranchStocks(nextBranchStocks); setSales(current => [...completed, ...current]); setOfflineQueue(conflicts);
     setNotice(`${synced} transaksi berhasil disinkronkan.${conflicts.length ? ` ${conflicts.length} transaksi menjadi konflik karena stok berubah dan perlu pemeriksaan pemilik.` : ""}`);
