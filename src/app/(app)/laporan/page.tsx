@@ -2,12 +2,13 @@ import { requireManager } from "@/lib/auth-role";
 import { createClient } from "@/lib/supabase/server";
 import { rupiah } from "@/lib/format";
 
-type SaleRow = { id: string; total: number; paid_at: string | null; cashier_id: string | null };
+type SaleRow = { id: string; total: number; paid_at: string | null; cashier_id: string | null; branch_id: string };
 type ItemRow = { id: string; name: string; qty: number; line_total: number; cost_snapshot: number | null };
 
 export default async function LaporanPage() {
   const me = await requireManager();
   const supabase = createClient();
+  const { data: branches } = await supabase.from("store_branches").select("id,name").eq("store_id", me.storeId);
 
   const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
   const pageSize = 500;
@@ -18,7 +19,7 @@ export default async function LaporanPage() {
   for (let offset = 0; ; offset += pageSize) {
     const { data, error } = await supabase
       .from("sales")
-      .select("id, total, paid_at, cashier_id")
+      .select("id, total, paid_at, cashier_id, branch_id")
       .eq("store_id", me.storeId)
       .gte("paid_at", since.toISOString())
       .eq("status", "selesai")
@@ -86,7 +87,7 @@ export default async function LaporanPage() {
 
   const { data: shiftRows, error: shiftError } = await supabase
     .from("cashier_shifts")
-    .select("id, cashier_email, opened_at, closed_at, opening_cash, expected_cash, closing_cash, difference, status")
+    .select("id, branch_id, cashier_email, opened_at, closed_at, opening_cash, expected_cash, closing_cash, difference, status")
     .eq("store_id", me.storeId)
     .gte("opened_at", startToday.toISOString())
     .order("opened_at", { ascending: false });
@@ -96,6 +97,10 @@ export default async function LaporanPage() {
   const netSale = (sale: SaleRow) => Number(sale.total) - (refundsBySale.get(sale.id) ?? 0);
   const sumToday = today.reduce((sum, sale) => sum + netSale(sale), 0);
   const sum30 = all.reduce((sum, sale) => sum + netSale(sale), 0);
+  const branchNames = new Map((branches ?? []).map((branch) => [branch.id, branch.name]));
+  const perBranch = new Map<string, { count: number; total: number }>();
+  for (const sale of all) { const row = perBranch.get(sale.branch_id) ?? { count: 0, total: 0 }; row.count += 1; row.total += netSale(sale); perBranch.set(sale.branch_id, row); }
+  const branchRows = [...perBranch.entries()].sort((a, b) => b[1].total - a[1].total);
 
   const topMap = new Map<string, { qty: number; omzet: number; laba: number }>();
   let grossProfit = 0;
@@ -148,6 +153,15 @@ export default async function LaporanPage() {
         ))}
       </div>
 
+      <section className="rounded-2xl border border-forest/10 bg-white p-5">
+        <h2 className="font-semibold">Konsolidasi per cabang · 30 hari</h2>
+        <p className="mt-1 text-xs text-ink/55">Kartu ringkasan di atas menggabungkan seluruh cabang yang dapat diakses.</p>
+        <div className="mt-3 divide-y divide-forest/10">
+          {branchRows.map(([id, row]) => <div key={id} className="flex flex-wrap justify-between gap-2 py-3 text-sm"><span>{branchNames.get(id) ?? "Cabang"} · {row.count} transaksi</span><strong>{rupiah(row.total)}</strong></div>)}
+          {branchRows.length === 0 && <p className="py-3 text-sm text-ink/50">Belum ada transaksi pada periode ini.</p>}
+        </div>
+      </section>
+
       <div className="rounded-2xl border border-forest/10 bg-white">
         <div className="border-b border-forest/10 px-5 py-4 font-semibold">Rekonsiliasi shift hari ini</div>
         <div className="divide-y divide-forest/5">
@@ -157,7 +171,7 @@ export default async function LaporanPage() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="font-medium">{shift.cashier_email}</p>
-                  <p className="text-xs text-ink/50">Dibuka {new Date(shift.opened_at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}</p>
+                  <p className="text-xs text-ink/50">{branchNames.get(shift.branch_id) ?? "Cabang"} · Dibuka {new Date(shift.opened_at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}</p>
                 </div>
                 <span className={shift.status === "closed" ? "rounded-full bg-sage px-3 py-1 text-xs font-semibold text-forest" : "rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800"}>
                   {shift.status === "closed" ? "Ditutup" : "Masih berjalan"}
