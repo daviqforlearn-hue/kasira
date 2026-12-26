@@ -5,9 +5,8 @@ import { rupiah } from "@/lib/format";
 import ProductCsvImport from "@/components/product-csv-import";
 
 export default async function ProdukPage() {
-  await requireManager();
-  const supabase = createClient();
   const me = await requireManager();
+  const supabase = createClient();
   const branchId = await getActiveBranchId(me.storeId, me.userId);
   if (!branchId) throw new Error("Cabang aktif tidak ditemukan.");
   const [{ data: products }, { data: categories }, { data: serials }] = await Promise.all([

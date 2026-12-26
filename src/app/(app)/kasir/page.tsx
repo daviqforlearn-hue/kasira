@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { getCurrentRole } from "@/lib/auth-role";
+import { getCurrentRole, getActiveBranchId } from "@/lib/auth-role";
 import PosClient from "@/components/pos-client";
 import ShiftPanel from "@/components/shift-panel";
 import PendingSaleCard from "@/components/pending-sale-card";
