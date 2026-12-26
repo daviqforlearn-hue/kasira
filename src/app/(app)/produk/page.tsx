@@ -1,6 +1,6 @@
 import { requireManager, getActiveBranchId } from "@/lib/auth-role";
 import { createClient } from "@/lib/supabase/server";
-import { createProduct, createProductSerial, deleteProduct, restock, updateProduct, createCategory, updateCategory, deleteCategory, activateProduct } from "@/app/actions";
+import { createProduct, createProductSerial, resolveProductSerialWarranty, deleteProduct, restock, updateProduct, createCategory, updateCategory, deleteCategory, activateProduct } from "@/app/actions";
 import { rupiah } from "@/lib/format";
 import ProductCsvImport from "@/components/product-csv-import";
 
@@ -9,10 +9,10 @@ export default async function ProdukPage() {
   const supabase = createClient();
   const branchId = await getActiveBranchId(me.storeId, me.userId);
   if (!branchId) throw new Error("Cabang aktif tidak ditemukan.");
-  const [{ data: products }, { data: categories }, { data: serials }] = await Promise.all([
+  const [{ data: products }, { data: categories }, { data: serials }, { data: serialEvents }] = await Promise.all([
     supabase
       .from("products")
-      .select("id, sku, name, price, cost, stock, min_stock, category_id, active, variant_label, expiry_date, warranty_months")
+      .select("id, sku, name, price, cost, stock, min_stock, category_id, active, variant_label, expiry_date, warranty_months, track_serials")
       .eq("branch_id", branchId)
       .order("name"),
     supabase
@@ -21,6 +21,7 @@ export default async function ProdukPage() {
       .eq("branch_id", branchId)
       .order("name"),
     supabase.from("product_serials").select("id, product_id, serial_number, status, warranty_starts_at, warranty_ends_at, note").eq("branch_id", branchId).order("created_at", { ascending: false }).limit(200),
+    supabase.from("product_serial_events").select("id, product_serial_id, event_type, from_status, to_status, from_branch_id, to_branch_id, created_at, detail, product_serials(serial_number)").eq("branch_id", branchId).order("created_at", { ascending: false }).limit(100),
   ]);
   const categoryNames = new Map((categories ?? []).map((category) => [category.id, category.name]));
   const productNames = new Map((products ?? []).map((product) => [product.id, product.name]));
@@ -59,14 +60,21 @@ export default async function ProdukPage() {
           <button className="rounded-full bg-forest px-4 py-2 text-sm font-medium text-white">Simpan nomor seri</button>
         </form>
         <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm">
-          <thead className="border-b border-forest/10 text-ink/60"><tr><th className="px-3 py-2">Produk</th><th className="px-3 py-2">Nomor seri</th><th className="px-3 py-2">Status</th><th className="px-3 py-2">Garansi</th><th className="px-3 py-2">Catatan</th></tr></thead>
+          <thead className="border-b border-forest/10 text-ink/60"><tr><th className="px-3 py-2">Produk</th><th className="px-3 py-2">Nomor seri</th><th className="px-3 py-2">Status</th><th className="px-3 py-2">Garansi</th><th className="px-3 py-2">Catatan</th><th className="px-3 py-2">Tindakan</th></tr></thead>
           <tbody>
-            {(serials ?? []).map((s) => <tr key={s.id} className="border-b border-forest/5"><td className="px-3 py-2">{productNames.get(s.product_id) ?? "Produk"}</td><td className="px-3 py-2 font-mono">{s.serial_number}</td><td className="px-3 py-2">{s.status}</td><td className="px-3 py-2">{s.warranty_starts_at ?? "—"} – {s.warranty_ends_at ?? "—"}</td><td className="px-3 py-2 text-ink/60">{s.note || "—"}</td></tr>)}
-            {(!serials || serials.length === 0) && <tr><td colSpan={5} className="px-3 py-6 text-center text-ink/50">Belum ada nomor seri yang dicatat.</td></tr>}
+            {(serials ?? []).map((s) => <tr key={s.id} className="border-b border-forest/5"><td className="px-3 py-2">{productNames.get(s.product_id) ?? "Produk"}</td><td className="px-3 py-2 font-mono">{s.serial_number}</td><td className="px-3 py-2 text-xs">{({in_stock:"Tersedia",reserved:"Dipesan",sold:"Terjual",warranty:"Perbaikan/garansi",returned:"Retur layak jual",lost:"Hilang"} as Record<string,string>)[s.status] ?? s.status}</td><td className="px-3 py-2">{s.warranty_starts_at ?? "—"} – {s.warranty_ends_at ?? "—"}</td><td className="px-3 py-2 text-ink/60">{s.note || "—"}</td><td className="px-3 py-2">{s.status === "warranty" ? <div className="flex gap-2"><form action={resolveProductSerialWarranty}><input type="hidden" name="serial_id" value={s.id}/><input type="hidden" name="outcome" value="returned"/><button className="text-xs text-forest underline">Kembali ke stok</button></form><form action={resolveProductSerialWarranty}><input type="hidden" name="serial_id" value={s.id}/><input type="hidden" name="outcome" value="lost"/><button className="text-xs text-red-700 underline">Tandai hilang</button></form></div> : "—"}</td></tr>)}
+            {(!serials || serials.length === 0) && <tr><td colSpan={6} className="px-3 py-6 text-center text-ink/50">Belum ada nomor seri yang dicatat.</td></tr>}
           </tbody>
         </table></div>
       </section>
 
+      <section className="space-y-3 rounded-2xl border border-forest/10 bg-white p-5">
+        <div><h2 className="font-semibold">Riwayat nomor seri</h2><p className="text-xs text-ink/60">Pendaftaran, penjualan, reservasi, retur, garansi, dan perpindahan cabang.</p></div>
+        <div className="overflow-x-auto"><table className="w-full min-w-[650px] text-left text-sm"><thead className="border-b border-forest/10 text-ink/60"><tr><th className="px-3 py-2">Waktu</th><th className="px-3 py-2">Serial</th><th className="px-3 py-2">Peristiwa</th><th className="px-3 py-2">Status</th></tr></thead><tbody>
+          {(serialEvents ?? []).map((event) => { const serial = Array.isArray(event.product_serials) ? event.product_serials[0] : event.product_serials; return <tr key={event.id} className="border-b border-forest/5"><td className="px-3 py-2 text-xs text-ink/60">{new Date(event.created_at).toLocaleString("id-ID")}</td><td className="px-3 py-2 font-mono text-xs">{serial?.serial_number ?? "—"}</td><td className="px-3 py-2 text-xs">{event.event_type === "registered" ? "Didaftarkan" : event.event_type === "transferred" ? "Pindah cabang" : "Perubahan status"}</td><td className="px-3 py-2 text-xs">{event.from_status ? `${event.from_status} → ${event.to_status}` : event.to_status}</td></tr>; })}
+          {(!serialEvents || serialEvents.length === 0) && <tr><td colSpan={4} className="px-3 py-5 text-center text-xs text-ink/50">Belum ada riwayat nomor seri.</td></tr>}
+        </tbody></table></div>
+      </section>
 
       <section className="space-y-3 rounded-2xl border border-forest/10 bg-white p-5">
         <div>
@@ -104,8 +112,10 @@ export default async function ProdukPage() {
         <input name="stock" type="number" min="0" placeholder="Stok awal" className={input} />
         <input name="min_stock" type="number" min="0" max="1000000000" placeholder="Stok minimum (0 = mati)" className={input} />
         <input name="variant_label" maxLength={120} placeholder="Varian (opsional)" className={input} />
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="track_serials" className="h-4 w-4 accent-forest" /> Lacak nomor seri per unit</label>
         <label className="grid gap-1 text-xs text-ink/60">Tanggal kedaluwarsa<input name="expiry_date" type="date" className={input} /></label>
         <label className="grid gap-1 text-xs text-ink/60">Garansi (bulan)<input name="warranty_months" type="number" min="0" max="120" className={input} /></label>
+        <p className="text-xs text-ink/50 sm:col-span-2 lg:col-span-7">Produk dengan pelacakan serial wajib memiliki satu nomor seri untuk setiap unit stok sebelum dapat dijual.</p>
         <select name="category_id" defaultValue="" className={input}>
           <option value="">Tanpa kategori</option>
           {(categories ?? []).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
@@ -124,6 +134,7 @@ export default async function ProdukPage() {
               <th className="px-4 py-3 font-medium">Varian</th>
               <th className="px-4 py-3 font-medium">Kedaluwarsa</th>
               <th className="px-4 py-3 font-medium">Garansi</th>
+              <th className="px-4 py-3 font-medium">Serial</th>
               <th className="px-4 py-3 font-medium">Kategori</th>
               <th className="px-4 py-3 font-medium">Harga</th>
               <th className="px-4 py-3 font-medium">Stok</th>
@@ -141,6 +152,7 @@ export default async function ProdukPage() {
                 <td className="px-4 py-3 text-ink/60">{p.variant_label || "—"}</td>
                 <td className="px-4 py-3 text-ink/60">{p.expiry_date ?? "—"}</td>
                 <td className="px-4 py-3 text-ink/60">{p.warranty_months == null ? "—" : `${p.warranty_months} bln`}</td>
+                <td className="px-4 py-3 text-xs">{p.track_serials ? <span className="font-semibold text-forest">Aktif</span> : "Tidak"}</td>
                 <td className="px-4 py-3 text-ink/60">{p.category_id ? categoryNames.get(p.category_id) ?? "—" : "—"}</td>
                 <td className="px-4 py-3">{rupiah(Number(p.price))}</td>
                 <td className={`px-4 py-3 ${Number(p.min_stock) > 0 && p.stock <= p.min_stock ? "font-semibold text-red-700" : ""}`}>{p.stock}</td>
@@ -168,6 +180,7 @@ export default async function ProdukPage() {
                         <label className="grid gap-1 text-xs text-ink/60">Varian<input name="variant_label" maxLength={120} defaultValue={p.variant_label ?? ""} className={input} /></label>
                         <label className="grid gap-1 text-xs text-ink/60">Kedaluwarsa<input name="expiry_date" type="date" defaultValue={p.expiry_date ?? ""} className={input} /></label>
                         <label className="grid gap-1 text-xs text-ink/60">Garansi (bulan)<input name="warranty_months" type="number" min="0" max="120" defaultValue={p.warranty_months ?? ""} className={input} /></label>
+                        <label className="flex items-center gap-2 text-xs text-ink/60"><input type="checkbox" name="track_serials" defaultChecked={p.track_serials} className="h-4 w-4 accent-forest" /> Lacak nomor seri per unit</label>
                         <label className="grid gap-1 text-xs text-ink/60">Kategori
                           <select name="category_id" defaultValue={p.category_id ?? ""} className={input}>
                             <option value="">Tanpa kategori</option>
