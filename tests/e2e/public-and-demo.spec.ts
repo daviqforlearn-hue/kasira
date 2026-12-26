@@ -11,9 +11,10 @@ test.describe("public website screens W01–W04", () => {
 
   test("contact page exposes the required contact fields", async ({ page }) => {
     await page.goto("/kontak");
-    await expect(page.locator("input")).not.toHaveCount(0);
-    await expect(page.getByText(/jenis toko/i).first()).toBeVisible();
-    await expect(page.locator("textarea").first()).toBeVisible();
+    await expect(page.getByLabel("Nama")).toBeVisible();
+    await expect(page.getByLabel("Email")).toBeVisible();
+    await expect(page.getByLabel("Jenis toko")).toBeVisible();
+    await expect(page.getByLabel("Pertanyaan atau kebutuhan")).toBeVisible();
   });
 });
 
@@ -27,6 +28,11 @@ test.describe("public demo role and branch workflows", () => {
     await page.goto("/demo");
     await expect(page.getByRole("heading", { name: "Pilih peran untuk mulai" })).toBeVisible();
     await expect(page.getByText("Peringatan kedaluwarsa")).toBeVisible();
+    await expect(page.getByLabel("Varian / atribut")).toBeVisible();
+    await expect(page.getByLabel("Harga anggota")).toBeVisible();
+    await expect(page.getByLabel("Stok minimum")).toBeVisible();
+    await expect(page.getByLabel("Kedaluwarsa")).toBeVisible();
+    await expect(page.getByLabel("Garansi (bulan)")).toBeVisible();
 
     await page.getByRole("button", { name: /Staf \/ Kasir/ }).click();
     const branchSelect = page.getByLabel("Pindah cabang");
@@ -34,6 +40,8 @@ test.describe("public demo role and branch workflows", () => {
     await expect(page.getByText(/Cabang aktif: Cabang Seulawah/)).toBeVisible();
 
     await page.getByRole("button", { name: /Online · klik untuk offline/ }).click();
+    await page.getByLabel("Harga anggota aktif").check();
+    await expect(page.getByRole("button", { name: /Air Mineral 600 ml/ })).toContainText(/3\\.800/);
     await page.getByRole("button", { name: /Air Mineral 600 ml/ }).click();
     await page.getByRole("button", { name: "Selesaikan transaksi" }).click();
     await expect(page.getByRole("status")).toContainText("tersimpan di antrean perangkat");
