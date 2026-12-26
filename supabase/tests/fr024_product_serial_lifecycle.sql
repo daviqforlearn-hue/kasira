@@ -5,7 +5,7 @@ declare
  v_owner uuid:='39000000-0000-4000-8000-000000000099';
  v_store uuid; v_branch uuid; v_product uuid; v_sale uuid; v_sale_item uuid;
  v_pending uuid; v_return uuid; v_sale2 uuid; v_sale_item2 uuid;
- v_serial1 uuid; v_serial2 uuid; v_bad_rejected boolean:=false; v_destination_branch uuid; v_destination_product uuid;
+ v_serial1 uuid; v_serial2 uuid; v_bad_rejected boolean:=false; v_legacy_blocked boolean:=false; v_destination_branch uuid; v_destination_product uuid;
 begin
  insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data)
  values(v_owner,'authenticated','authenticated','fr024-lifecycle@example.invalid','',now(),'{}'::jsonb,'{"account_type":"pemilik","nama_toko":"FR024 Lifecycle"}'::jsonb);
@@ -37,6 +37,13 @@ begin
  if not exists(select 1 from public.product_serials where id=v_serial2 and status='in_stock' and sale_item_id is null) then
   raise exception 'Expired pending sale did not release serial';
  end if;
+ begin
+  perform public.request_sale_return(v_sale,
+   jsonb_build_array(jsonb_build_object('sale_item_id',v_sale_item,'quantity',1,'condition','layak_jual')),
+   'Uji bypass RPC retur serial');
+ exception when others then v_legacy_blocked:=true;
+ end;
+ if not v_legacy_blocked then raise exception 'Legacy return RPC bypassed serial selection guard'; end if;
  v_return:=public.request_sale_return_with_serials(v_sale,
   jsonb_build_array(jsonb_build_object('sale_item_id',v_sale_item,'quantity',1,'condition','layak_jual','serial_ids',jsonb_build_array(v_serial1))),
   'Uji retur unit serial layak jual');
