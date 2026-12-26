@@ -29,8 +29,15 @@ The scheduled workflow runs only from the repository's default branch. Until the
 - Supabase-managed daily backups depend on the project's billing plan. Pro includes 7 days, Team 14 days, Enterprise up to 30 days; Free does not include automatic backups. Confirm the active Production project's plan in Supabase Dashboard > Organization > Billing and its Database > Backups page before treating platform backups as active.
 - Supabase PITR is a paid add-on. Do not enable it without explicit budget approval.
 
+## Automated isolated restore drill
+
+The workflow `.github/workflows/backup-restore-drill.yml` creates an ephemeral PostgreSQL 16 service, generates a throwaway age keypair, builds a fixture database, dumps and encrypts it, and invokes the same `scripts/restore-drill.sh` used by the operational runbook. It then asserts restored store/product/sale/branch/offline-sale rows, RLS policy metadata, and the checkout function. It uses no Production credentials and destroys the runner after the job.
+
+This verifies the restore script against PostgreSQL and the expected core objects. It does **not** replace a restore drill into an isolated Supabase recovery project, including Supabase Auth/storage/platform configuration.
+
 ## Acceptance evidence required
 
+- [ ] Automated isolated PostgreSQL restore-drill workflow passes on the latest commit.
 - [ ] Both GitHub secrets are configured on the default branch.
 - [ ] A scheduled backup completed and the encrypted artifact is present.
 - [ ] SHA-256 verification and age decryption succeeded.
