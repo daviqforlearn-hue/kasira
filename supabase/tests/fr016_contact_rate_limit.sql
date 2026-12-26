@@ -32,3 +32,26 @@ begin
 end;
 $test$;
 rollback;
+-- Contact storage remains service-role only; client roles are explicitly denied.
+do $$
+begin
+ if not (select relrowsecurity from pg_class where oid='public.contact_messages'::regclass)
+   or not (select relrowsecurity from pg_class where oid='public.contact_rate_limits'::regclass) then
+  raise exception 'Contact tables must enforce RLS';
+ end if;
+ if has_table_privilege('anon','public.contact_messages','select')
+   or has_table_privilege('authenticated','public.contact_messages','select')
+   or has_table_privilege('anon','public.contact_messages','insert')
+   or has_table_privilege('authenticated','public.contact_messages','insert')
+   or has_table_privilege('anon','public.contact_rate_limits','select')
+   or has_table_privilege('authenticated','public.contact_rate_limits','select')
+   or has_table_privilege('anon','public.contact_rate_limits','insert')
+   or has_table_privilege('authenticated','public.contact_rate_limits','insert') then
+  raise exception 'Contact storage must not grant direct client access';
+ end if;
+ if not exists(select 1 from pg_policies where schemaname='public' and tablename='contact_messages' and policyname='contact_messages_deny_clients' and cmd='ALL')
+   or not exists(select 1 from pg_policies where schemaname='public' and tablename='contact_rate_limits' and policyname='contact_rate_limits_deny_clients' and cmd='ALL') then
+  raise exception 'Explicit deny policies for contact tables are missing';
+ end if;
+end;
+$$;
