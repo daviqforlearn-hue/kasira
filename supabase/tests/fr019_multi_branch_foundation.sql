@@ -1,7 +1,7 @@
 -- End-to-end acceptance for multi-branch isolation, stock transfers and offline cash sync.
 -- Every fixture is rolled back.
 begin;
-do $$
+do $fr019$
 declare
  v_user uuid:=gen_random_uuid(); v_staff uuid:=gen_random_uuid(); v_other uuid:=gen_random_uuid();
  v_store uuid; v_primary uuid; v_branch2 uuid; v_src uuid; v_dst uuid; v_transfer uuid;
@@ -85,21 +85,21 @@ begin
  perform set_config('test.assigned_branch',v_branch2::text,true);
  perform set_config('test.store_id',v_store::text,true);
  perform set_config('test.staff_id',v_staff::text,true);
-end $;
+end $fr019$;
 
 set local role authenticated;
-do $
+do $fr019$
 begin
  if exists(select 1 from public.products where branch_id=current_setting('test.primary_branch')::uuid) then raise exception 'RLS exposed unassigned branch inventory'; end if;
  if not exists(select 1 from public.products where branch_id=current_setting('test.assigned_branch')::uuid) then raise exception 'RLS hid assigned branch inventory'; end if;
-end $;
+end $fr019$;
 reset role;
 
-do $
+do $fr019$
 begin
  delete from public.store_members where store_id=current_setting('test.store_id')::uuid and user_id=current_setting('test.staff_id')::uuid;
  perform set_config('request.jwt.claim.sub',current_setting('test.staff_id'),true);
  perform set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('test.staff_id'),'role','authenticated')::text,true);
  if private.user_can_access_branch(current_setting('test.assigned_branch')::uuid,false) then raise exception 'Deleted store member retained branch access'; end if;
-end $;
+end $fr019$;
 rollback;
