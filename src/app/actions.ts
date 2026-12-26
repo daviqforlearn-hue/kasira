@@ -1239,6 +1239,7 @@ export async function createRentalBooking(formData: FormData) {
   if (!RENTAL_ID.test(assetId)) throw new Error("Aset rental tidak valid.");
   if (!customerName || customerName.length > 120) throw new Error("Nama pelanggan wajib diisi (maksimal 120 karakter).");
   if (phone.length > 32 || email.length > 160 || notes.length > 1000) throw new Error("Data pelanggan atau catatan terlalu panjang.");
+  if (email && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) throw new Error("Format email pelanggan tidak valid.");
   const startsAt = parseJakartaDateTime(startRaw);
   const endsAt = parseJakartaDateTime(endRaw);
   if (!Number.isFinite(startsAt.getTime()) || !Number.isFinite(endsAt.getTime()) || endsAt <= startsAt) throw new Error("Waktu selesai harus setelah waktu mulai.");
@@ -1263,7 +1264,7 @@ export async function updateRentalBookingStatus(formData: FormData) {
   const nextStatus = String(formData.get("status") ?? "");
   if (!RENTAL_ID.test(id)) throw new Error("Booking tidak valid.");
   const supabase = createClient();
-  const { data: booking, error: readError } = await supabase.from("rental_bookings").select("status,booking_code").eq("id", id).maybeSingle();
+  const { data: booking, error: readError } = await supabase.from("rental_bookings").select("status,booking_code").eq("id", id).eq("store_id", me.storeId).maybeSingle();
   if (readError || !booking) throw new Error("Booking tidak ditemukan.");
   const allowed: Record<string, string[]> = {
     pending: ["confirmed", "cancelled"],
@@ -1273,8 +1274,9 @@ export async function updateRentalBookingStatus(formData: FormData) {
     cancelled: [],
   };
   if (!allowed[booking.status]?.includes(nextStatus)) throw new Error("Perubahan status booking tidak diizinkan.");
-  const { error } = await supabase.from("rental_bookings").update({ status: nextStatus }).eq("id", id).eq("status", booking.status);
+  const { data: updated, error } = await supabase.from("rental_bookings").update({ status: nextStatus }).eq("id", id).eq("store_id", me.storeId).eq("status", booking.status).select("id").maybeSingle();
   if (error) throw new Error(error.message);
+  if (!updated) throw new Error("Status booking berubah oleh proses lain. Muat ulang sebelum mencoba lagi.");
   await logActivity("ubah_status_booking_rental", { booking: booking.booking_code, status: nextStatus });
   revalidatePath("/rental/booking");
   revalidatePath("/rental");
@@ -1292,8 +1294,9 @@ export async function recordRentalPayment(formData: FormData) {
   if (!["cash", "transfer", "qris", "card", "other"].includes(method)) throw new Error("Metode pembayaran tidak valid.");
   if (reference.length > 120) throw new Error("Referensi pembayaran maksimal 120 karakter.");
   const supabase = createClient();
-  const { data: booking, error: readError } = await supabase.from("rental_bookings").select("id").eq("id", bookingId).maybeSingle();
-  if (readError || !booking) throw new Error("Booking tidak ditemukan.");
+  const { data: booking, error: readError } = await supabase.from("rental_bookings").select("id,status").eq("id", bookingId).eq("store_id", me.storeId).maybeSingle();
+  if (readError || !booking) throw new Error("Booking tidak ditemukan pada usaha ini.");
+  if (booking.status === "cancelled") throw new Error("Booking yang dibatalkan tidak menerima pembayaran baru.");
   const { error } = await supabase.from("rental_payments").insert({
     store_id: me.storeId, booking_id: bookingId, amount, method, reference, status: "confirmed", recorded_by: me.userId,
   });
@@ -1317,8 +1320,9 @@ export async function recordRentalRefund(formData: FormData) {
   if (!["cash", "transfer", "other"].includes(method)) throw new Error("Metode pengembalian dana tidak valid.");
   if (reference.length > 120 || reason.length > 250) throw new Error("Referensi atau alasan terlalu panjang.");
   const supabase = createClient();
-  const { data: payment, error: readError } = await supabase.from("rental_payments").select("id").eq("id", paymentId).maybeSingle();
-  if (readError || !payment) throw new Error("Pembayaran tidak ditemukan.");
+  const { data: payment, error: readError } = await supabase.from("rental_payments").select("id,status").eq("id", paymentId).eq("store_id", me.storeId).maybeSingle();
+  if (readError || !payment) throw new Error("Pembayaran tidak ditemukan pada usaha ini.");
+  if (payment.status !== "confirmed") throw new Error("Hanya pembayaran terkonfirmasi yang dapat dikembalikan.");
   const { error } = await supabase.from("rental_refunds").insert({
     store_id: me.storeId, payment_id: paymentId, amount, method, reference, reason, recorded_by: me.userId,
   });
@@ -1366,8 +1370,9 @@ export async function updateRentalMaintenanceStatus(formData: FormData) {
     cancelled: [],
   };
   if (!allowed[maintenance.status]?.includes(status)) throw new Error("Perubahan status perawatan tidak diizinkan.");
-  const { error } = await supabase.from("rental_maintenance").update({ status, completed_at: status === "completed" ? new Date().toISOString() : null }).eq("id", id).eq("store_id", me.storeId);
+  const { data: updated, error } = await supabase.from("rental_maintenance").update({ status, completed_at: status === "completed" ? new Date().toISOString() : null }).eq("id", id).eq("store_id", me.storeId).eq("status", maintenance.status).select("id").maybeSingle();
   if (error) throw new Error(error.message);
+  if (!updated) throw new Error("Status perawatan berubah oleh proses lain. Muat ulang sebelum mencoba lagi.");
   await logActivity("ubah_status_perawatan_rental", { perawatan_id: id, status });
   revalidatePath("/rental");
 }
