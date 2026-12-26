@@ -82,7 +82,8 @@ export default function DemoPage() {
   const setCart = setStaffCart;
   const method = staffMethod;
   const setMethod = setStaffMethod;
-  const cartRows = useMemo(() => products.filter(p => cart[p.id]).map(p => ({ ...p, qty: cart[p.id] })), [products, cart]);
+  const branchProducts = useMemo(() => products.map(p => ({ ...p, stock: branchStocks[activeBranchId]?.[p.id] ?? 0 })), [products, branchStocks, activeBranchId]);
+  const cartRows = useMemo(() => branchProducts.filter(p => cart[p.id]).map(p => ({ ...p, qty: cart[p.id] })), [branchProducts, cart]);
   const subtotal = cartRows.reduce((sum, p) => sum + p.price * p.qty, 0);
   const appliedPromotion = promotionEvents.find(p => p.active && p.code.toLowerCase() === promoInput.trim().toLowerCase());
   const promotionDiscount = appliedPromotion ? Math.min(subtotal, Math.round(subtotal * appliedPromotion.percent / 100)) : 0;
@@ -92,8 +93,8 @@ export default function DemoPage() {
   const todaySales = sales.reduce((sum, s) => sum + s.total, 0);
   const cashSales = sales.filter(s => s.method === "Tunai" || s.method === "Tunai saat di toko").reduce((sum, s) => sum + s.total, 0);
   const grossProfit = sales.reduce((sum, s) => sum + s.total - s.cost, 0);
-  const lowStock = products.filter(p => p.stock <= 10).length;
-  const filtered = products.filter(p => (p.name + p.sku + p.category).toLowerCase().includes(query.toLowerCase()));
+  const lowStock = branchProducts.filter(p => p.stock <= 10).length;
+  const filtered = branchProducts.filter(p => (p.name + p.sku + p.category).toLowerCase().includes(query.toLowerCase()));
   const pendingRentalBookings = rentalBookings.filter(b => b.status === "menunggu").length;
   const expectedCash = openingCash + cashSales;
 
@@ -129,7 +130,7 @@ export default function DemoPage() {
     }
     const sale: Sale = { id: `KS-${1049 + sales.length - initialSales.length}`, time: clock(), items: cartRows.reduce((n, p) => n + p.qty, 0), total, cost: cartRows.reduce((n, p) => n + p.cost * p.qty, 0), method, cashier: "Ayu (Demo)" };
     setSales(current => [sale, ...current]);
-    setProducts(current => current.map(p => ({ ...p, stock: p.stock - (cart[p.id] || 0) })));
+    setBranchStocks(current => ({ ...current, [activeBranchId]: { ...current[activeBranchId], ...Object.fromEntries(cartRows.map(p => [p.id, (current[activeBranchId]?.[p.id] ?? 0) - p.qty])) } }));
     clearCart(); setCash("50000"); setNotice(`Transaksi ${sale.id} berhasil. ${method === "Tunai" ? `Kembalian ${money(change)}.` : "Pembayaran simulasi tercatat."}`);
   }
   function createBranch() {
@@ -153,13 +154,14 @@ export default function DemoPage() {
   }
   function syncOfflineQueue() {
     if (!isOnline) return setNotice("Aktifkan koneksi demo sebelum sinkronisasi.");
-    let synced = 0; const conflicts: DemoOfflineSale[] = []; const completed: Sale[] = []; let nextStocks = [...products];
+    let synced = 0; const conflicts: DemoOfflineSale[] = []; const completed: Sale[] = [];
+    let nextBranchStocks = { ...branchStocks, [activeBranchId]: { ...(branchStocks[activeBranchId] ?? {}) } };
     for (const queued of offlineQueue) {
-      if (queued.items.some(item => (nextStocks.find(p => p.id === item.productId)?.stock ?? 0) < item.qty)) { conflicts.push({ ...queued, status: "konflik" }); continue; }
-      nextStocks = nextStocks.map(p => { const item = queued.items.find(i => i.productId === p.id); return item ? { ...p, stock: p.stock - item.qty } : p; });
+      if (queued.items.some(item => (nextBranchStocks[activeBranchId]?.[item.productId] ?? 0) < item.qty)) { conflicts.push({ ...queued, status: "konflik" }); continue; }
+      for (const item of queued.items) nextBranchStocks[activeBranchId][item.productId] = (nextBranchStocks[activeBranchId][item.productId] ?? 0) - item.qty;
       completed.push({ id: `KS-OFF-${queued.id.slice(-4)}`, time: queued.time, items: queued.items.reduce((n, i) => n + i.qty, 0), total: queued.total, cost: queued.items.reduce((n, i) => n + i.cost * i.qty, 0), method: "Tunai", cashier: "Ayu (Offline)" }); synced++;
     }
-    setProducts(nextStocks); setSales(current => [...completed, ...current]); setOfflineQueue(conflicts);
+    setBranchStocks(nextBranchStocks); setSales(current => [...completed, ...current]); setOfflineQueue(conflicts);
     setNotice(`${synced} transaksi berhasil disinkronkan.${conflicts.length ? ` ${conflicts.length} transaksi menjadi konflik karena stok berubah dan perlu pemeriksaan pemilik.` : ""}`);
   }
   function updateRentalStatus(id: string, status: DemoRentalBooking["status"]) {
@@ -178,7 +180,7 @@ export default function DemoPage() {
       setNotice("Masukkan stok berupa bilangan bulat yang valid, 0 atau lebih.");
       return;
     }
-    setProducts(current => current.map(p => p.id === product.id ? { ...p, stock: next } : p));
+    setBranchStocks(current => ({ ...current, [activeBranchId]: { ...current[activeBranchId], [product.id]: next } }));
     setStockDraft(current => {
       const updated = { ...current };
       delete updated[product.id];
@@ -201,11 +203,13 @@ export default function DemoPage() {
       return;
     }
     if (editingProductId !== null) {
-      setProducts(current => current.map(p => p.id === editingProductId ? { ...p, name, sku, category: productCategory, price, cost, stock } : p));
+      setProducts(current => current.map(p => p.id === editingProductId ? { ...p, name, sku, category: productCategory, price, cost } : p));
+      setBranchStocks(current => ({ ...current, [activeBranchId]: { ...current[activeBranchId], [editingProductId]: stock } }));
       setNotice("Produk berhasil diperbarui.");
     } else {
       const id = Math.max(0, ...products.map(p => p.id)) + 1;
-      setProducts(current => [...current, { id, name, sku, category: productCategory, price, cost, stock }]);
+      setProducts(current => [...current, { id, name, sku, category: productCategory, price, cost, stock: 0 }]);
+      setBranchStocks(current => Object.fromEntries(Object.entries(current).map(([branchId, stocks]) => [branchId, { ...stocks, [id]: Number(branchId) === activeBranchId ? stock : 0 }])));
       setNotice("Produk baru berhasil ditambahkan ke katalog demo.");
     }
     setEditingProductId(null); setProductName(""); setProductSku(""); setProductCategory("Minuman"); setProductPrice(""); setProductCost(""); setProductStock("0");
@@ -217,6 +221,7 @@ export default function DemoPage() {
   }
   function removeProduct(product: Product) {
     setProducts(current => current.filter(p => p.id !== product.id));
+    setBranchStocks(current => Object.fromEntries(Object.entries(current).map(([branchId, stocks]) => { const next = { ...stocks }; delete next[product.id]; return [branchId, next]; })));
     setStaffCart(current => { const next = { ...current }; delete next[product.id]; return next; });
     if (editingProductId === product.id) setEditingProductId(null);
     setNotice("Produk dihapus dari katalog demo.");
@@ -274,7 +279,7 @@ export default function DemoPage() {
           <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[["Omzet tercatat", money(todaySales), `${sales.length} transaksi`], ["Estimasi laba kotor", money(grossProfit), "Harga modal tersimpan per transaksi"], ["Kas tunai seharusnya", money(expectedCash), `Modal awal ${money(openingCash)}`], ["Produk stok menipis", String(lowStock), "Perlu perhatian"]].map(([a,b,c]) => <div key={a} className="rounded-2xl border bg-white p-4 shadow-sm"><p className="text-sm text-slate-500">{a}</p><p className="mt-2 text-2xl font-extrabold">{b}</p><p className="mt-1 text-xs text-slate-500">{c}</p></div>)}</section>
           <div className="grid gap-5 lg:grid-cols-2">
             <section className="rounded-2xl border bg-white p-5 shadow-sm"><h3 className="text-lg font-bold">Aktivitas transaksi</h3><div className="mt-4 space-y-3">{sales.slice(0,5).map(s => <div key={s.id} className="flex items-center justify-between gap-3 border-b pb-3 text-sm"><div><p className="font-semibold">{s.id} · {s.cashier}</p><p className="text-xs text-slate-500">{s.time} · {s.method} · {s.items} item</p></div><strong>{money(s.total)}</strong></div>)}</div></section>
-            <section className="rounded-2xl border bg-white p-5 shadow-sm"><h3 className="text-lg font-bold">Perlu perhatian stok</h3><p className="mt-1 text-xs text-slate-500">Produk dengan stok 10 unit atau kurang.</p><div className="mt-4 space-y-3">{products.filter(p => p.stock <= 10).map(p => <div key={p.id} className="flex items-center justify-between gap-3 border-b pb-3 text-sm"><div><p className="font-semibold">{p.name}</p><p className="text-xs text-slate-500">{p.sku}</p></div><strong className="text-amber-700">{p.stock} unit</strong></div>)}</div></section>
+            <section className="rounded-2xl border bg-white p-5 shadow-sm"><h3 className="text-lg font-bold">Perlu perhatian stok</h3><p className="mt-1 text-xs text-slate-500">Produk dengan stok 10 unit atau kurang.</p><div className="mt-4 space-y-3">{branchProducts.filter(p => p.stock <= 10).map(p => <div key={p.id} className="flex items-center justify-between gap-3 border-b pb-3 text-sm"><div><p className="font-semibold">{p.name}</p><p className="text-xs text-slate-500">{p.sku}</p></div><strong className="text-amber-700">{p.stock} unit</strong></div>)}</div></section>
           </div>
           <section className="rounded-2xl border bg-white p-5 shadow-sm">
             <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-lg font-bold">Event & diskon</h3><p className="mt-1 text-sm text-slate-500">Buat kode promo untuk dicoba pada checkout kasir.</p></div><span className="rounded-full bg-lime-100 px-3 py-1 text-xs font-bold text-emerald-950">{promotionEvents.filter(p => p.active).length} aktif</span></div>
@@ -298,7 +303,7 @@ export default function DemoPage() {
               <div className="flex items-end gap-2 lg:col-span-6"><button className="rounded-lg bg-emerald-950 px-4 py-2.5 text-sm font-bold text-lime-200">{editingProductId === null ? "Tambah produk" : "Simpan perubahan"}</button>{editingProductId !== null && <button type="button" onClick={() => { setEditingProductId(null); setProductName(""); setProductSku(""); setProductPrice(""); setProductCost(""); setProductStock("0"); }} className="rounded-lg border px-4 py-2.5 text-sm font-semibold">Batal edit</button>}</div>
             </form>
           </section>
-          <section className="overflow-hidden rounded-2xl border bg-white shadow-sm"><div className="border-b p-4"><h3 className="font-bold">Kelola persediaan</h3><p className="text-xs text-slate-500">Ubah stok contoh; hasilnya langsung terlihat pada stok POS dan ringkasan pemilik.</p></div><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="p-3">Produk</th><th className="p-3">Harga jual</th><th className="p-3">Stok saat ini</th><th className="p-3">Stok baru</th><th className="p-3">Aksi</th></tr></thead><tbody>{products.map(p => <tr key={p.id} className="border-t"><td className="p-3 font-semibold">{p.name}<span className="block text-xs font-normal text-slate-400">{p.sku}</span></td><td className="p-3">{money(p.price)}</td><td className="p-3 font-bold">{p.stock}</td><td className="p-3"><input aria-label={`Stok baru ${p.name}`} type="number" min="0" value={stockDraft[p.id] ?? String(p.stock)} onChange={e => setStockDraft(v => ({ ...v, [p.id]: e.target.value }))} className="w-24 rounded-lg border px-2 py-1.5" /></td><td className="p-3"><div className="flex flex-wrap gap-1"><button onClick={() => updateStock(p)} className="rounded-lg bg-emerald-900 px-3 py-1.5 text-xs font-bold text-white">Stok</button><button onClick={() => editProduct(p)} className="rounded-lg border px-3 py-1.5 text-xs font-bold">Edit</button><button onClick={() => removeProduct(p)} className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-bold text-red-700">Hapus</button></div></td></tr>)}</tbody></table></div></section>
+          <section className="overflow-hidden rounded-2xl border bg-white shadow-sm"><div className="border-b p-4"><h3 className="font-bold">Kelola persediaan</h3><p className="text-xs text-slate-500">Ubah stok contoh; hasilnya langsung terlihat pada stok POS dan ringkasan pemilik.</p></div><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="p-3">Produk</th><th className="p-3">Harga jual</th><th className="p-3">Stok saat ini</th><th className="p-3">Stok baru</th><th className="p-3">Aksi</th></tr></thead><tbody>{branchProducts.map(p => <tr key={p.id} className="border-t"><td className="p-3 font-semibold">{p.name}<span className="block text-xs font-normal text-slate-400">{p.sku}</span></td><td className="p-3">{money(p.price)}</td><td className="p-3 font-bold">{p.stock}</td><td className="p-3"><input aria-label={`Stok baru ${p.name}`} type="number" min="0" value={stockDraft[p.id] ?? String(p.stock)} onChange={e => setStockDraft(v => ({ ...v, [p.id]: e.target.value }))} className="w-24 rounded-lg border px-2 py-1.5" /></td><td className="p-3"><div className="flex flex-wrap gap-1"><button onClick={() => updateStock(p)} className="rounded-lg bg-emerald-900 px-3 py-1.5 text-xs font-bold text-white">Stok</button><button onClick={() => editProduct(p)} className="rounded-lg border px-3 py-1.5 text-xs font-bold">Edit</button><button onClick={() => removeProduct(p)} className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-bold text-red-700">Hapus</button></div></td></tr>)}</tbody></table></div></section>
 
 
           <section className="grid gap-5 lg:grid-cols-2">
@@ -315,7 +320,7 @@ export default function DemoPage() {
           </section>
                 </div>}
         {role === "staff" && <div className="space-y-5">
-          <div><p className="text-sm font-semibold text-emerald-800">Workspace staf</p><h2 className="text-2xl font-extrabold">Kasir & shift</h2><p className="text-sm text-slate-500">Layani transaksi langsung dengan kontrol shift dan antrean offline.</p></div>
+          <div><p className="text-sm font-semibold text-emerald-800">Workspace staf</p><h2 className="text-2xl font-extrabold">Kasir & shift</h2><p className="text-sm text-slate-500">Cabang aktif: {branches.find(b => b.id === activeBranchId)?.name} · Layani transaksi langsung dengan kontrol shift dan antrean offline.</p><label className="mt-2 inline-flex items-center gap-2 text-xs font-semibold text-slate-600">Pindah cabang <select value={activeBranchId} onChange={e => { setActiveBranchId(Number(e.target.value)); setStaffCart({}); }} className="rounded-lg border px-2 py-1.5">{branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label></div>
           <div className="flex flex-wrap items-end justify-between gap-3 rounded-xl border bg-white p-4"><div><p className="text-sm font-bold">Shift Ayu · Kasir 01</p><p className="text-xs text-slate-500">Modal awal {money(openingCash)} · {shiftOpen ? "Shift sedang berjalan" : "Shift ditutup"}</p><p className="mt-1 text-xs text-slate-500">Kas seharusnya: {money(expectedCash)}</p></div><div className="flex flex-wrap items-end gap-2"><label className="text-xs font-semibold">Uang fisik saat tutup<input type="number" min="0" value={closingCash} onChange={e => setClosingCash(e.target.value)} disabled={!shiftOpen} className="mt-1 block w-36 rounded-lg border px-3 py-2 text-sm" /></label><button onClick={() => { if (shiftOpen) { const counted = Number(closingCash); if (closingCash.trim() === "" || !Number.isSafeInteger(counted) || counted < 0) { setNotice("Masukkan jumlah uang fisik berupa angka rupiah bulat 0 atau lebih."); return; } const diff = counted - expectedCash; setShiftOpen(false); setNotice("Shift ditutup. Selisih kas: " + money(diff) + " (" + (diff > 0 ? "lebih" : diff < 0 ? "kurang" : "sesuai") + ")."); } else { setShiftOpen(true); setNotice("Shift demo dibuka kembali."); } }} className="rounded-lg border border-emerald-800 px-4 py-2 text-sm font-bold text-emerald-900">{shiftOpen ? "Tutup & hitung kas" : "Buka shift demo"}</button></div></div>
           <section className="grid gap-5 lg:grid-cols-[1fr_370px]"><div className="rounded-2xl border bg-white p-4 shadow-sm"><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h3 className="font-bold">Pilih produk untuk transaksi</h3><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Cari produk / SKU..." className="w-full rounded-lg border px-3 py-2 text-sm sm:w-60" /></div><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{filtered.map(p => <button key={p.id} onClick={() => addToCart(p.id)} disabled={!shiftOpen || p.stock === 0} className="rounded-xl border p-3 text-left hover:border-emerald-600 hover:bg-emerald-50 disabled:opacity-40"><span className="text-[11px] text-slate-400">{p.category} · {p.sku}</span><strong className="mt-2 block">{p.name}</strong><span className="mt-2 block text-sm font-bold text-emerald-900">{money(p.price)}</span><span className="text-xs text-slate-500">Stok {p.stock}</span></button>)}</div></div>
             <aside className="h-fit rounded-2xl border bg-white p-4 shadow-sm"><h3 className="font-bold">Keranjang kasir</h3><div className="mt-3 space-y-3">{cartRows.map(p => <div key={p.id} className="border-b pb-3 text-sm"><div className="flex justify-between gap-2"><strong>{p.name}</strong><span>{money(p.price*p.qty)}</span></div><div className="mt-2 flex items-center gap-2"><button onClick={() => setQty(p.id,p.qty-1)} className="rounded border px-2">−</button>{p.qty}<button onClick={() => setQty(p.id,p.qty+1)} className="rounded border px-2">+</button></div></div>)}</div>{!cartRows.length && <p className="py-6 text-center text-sm text-slate-400">Keranjang kosong.</p>}<div className="mt-3 border-t pt-3"><label className="mt-3 block text-xs font-semibold">Kode event / diskon</label><input value={promoInput} onChange={e => setPromoInput(e.target.value.toUpperCase())} placeholder="Masukkan kode promo" className="mt-1 w-full rounded-lg border px-3 py-2 text-sm"/>{promoInput && !appliedPromotion && <p className="mt-1 text-xs text-amber-700">Kode tidak aktif atau tidak ditemukan.</p>}{appliedPromotion && <p className="mt-1 text-xs text-emerald-700">{appliedPromotion.name} · Hemat {money(promotionDiscount)}</p>}<div className="mt-2 flex justify-between text-xs text-slate-500"><span>Subtotal</span><span>{money(subtotal)}</span></div>{promotionDiscount > 0 && <div className="flex justify-between text-xs text-emerald-700"><span>Diskon event</span><span>−{money(promotionDiscount)}</span></div>}<div className="mt-2 flex justify-between font-bold"><span>Total</span><span>{money(total)}</span></div><label className="mt-3 block text-xs font-semibold">Pembayaran</label><select value={method} onChange={e => setMethod(e.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm"><option>Tunai</option><option>Transfer</option><option>QRIS</option></select>{method === "Tunai" && <><label className="mt-3 block text-xs font-semibold">Uang diterima</label><input type="number" min="0" value={cash} onChange={e => setCash(e.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" /><p className="mt-2 flex justify-between text-sm"><span>Kembalian</span><strong>{money(change)}</strong></p></>}<button onClick={checkoutPOS} disabled={!shiftOpen || !cartRows.length} className="mt-4 w-full rounded-lg bg-emerald-900 py-3 text-sm font-bold text-white disabled:opacity-40">Selesaikan transaksi</button></div></aside></section>
