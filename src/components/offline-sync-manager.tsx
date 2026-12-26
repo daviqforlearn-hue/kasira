@@ -20,7 +20,7 @@ export default function OfflineSyncManager({storeId,userId}:{storeId:string;user
   await refresh();
  },[storeId,userId,refresh]);
  useEffect(()=>{void refresh();},[refresh]);
- useEffect(()=>{if(!navigator.onLine||pathname.startsWith("/kasir"))return;void sync();},[pathname,sync]);
+ useEffect(()=>{if(!navigator.onLine)return;void sync();},[pathname,sync]);
  useEffect(()=>{const onOnline=()=>{void sync();};window.addEventListener("online",onOnline);return()=>window.removeEventListener("online",onOnline);},[sync]);
  if(queue.length===0)return null;
  const conflicts=queue.filter(x=>x.status==="conflict"||x.status==="failed").length;
