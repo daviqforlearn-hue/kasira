@@ -1,0 +1,69 @@
+import { expect, test } from "@playwright/test";
+
+test.describe("public website screens W01–W04", () => {
+  for (const route of ["/", "/fitur", "/harga", "/kontak"]) {
+    test(`${route} renders without a server error`, async ({ page }) => {
+      const response = await page.goto(route);
+      expect(response?.status()).toBeLessThan(400);
+      await expect(page.locator("h1").first()).toBeVisible();
+    });
+  }
+
+  test("contact page exposes the required contact fields", async ({ page }) => {
+    await page.goto("/kontak");
+    await expect(page.locator("input")).not.toHaveCount(0);
+    await expect(page.getByText(/jenis toko/i).first()).toBeVisible();
+    await expect(page.locator("textarea").first()).toBeVisible();
+  });
+});
+
+test.describe("public demo role and branch workflows", () => {
+  test("owner, cashier and customer views stay within the same demo session", async ({ page }) => {
+    const externalWrites: string[] = [];
+    page.on("request", request => {
+      if (/supabase|\/api\//i.test(request.url())) externalWrites.push(request.url());
+    });
+
+    await page.goto("/demo");
+    await expect(page.getByRole("heading", { name: "Pilih peran untuk mulai" })).toBeVisible();
+    await expect(page.getByText("Peringatan kedaluwarsa")).toBeVisible();
+
+    await page.getByRole("button", { name: /Staf \/ Kasir/ }).click();
+    const branchSelect = page.getByLabel("Pindah cabang");
+    await branchSelect.selectOption({ label: "Cabang Seulawah" });
+    await expect(page.getByText(/Cabang aktif: Cabang Seulawah/)).toBeVisible();
+
+    await page.getByRole("button", { name: /Online · klik untuk offline/ }).click();
+    await page.getByRole("button", { name: /Air Mineral 600 ml/ }).click();
+    await page.getByRole("button", { name: "Selesaikan transaksi" }).click();
+    await expect(page.getByRole("status")).toContainText("tersimpan di antrean perangkat");
+    await expect(page.getByText(/Cabang Seulawah.*Air Mineral 600 ml/)).toBeVisible();
+
+    await page.getByRole("button", { name: "Tutup & hitung kas" }).click();
+    await expect(page.getByRole("status")).toContainText("Selesaikan antrean transaksi offline cabang ini");
+
+    await page.getByRole("button", { name: /Offline · klik untuk online/ }).click();
+    await page.getByRole("button", { name: "Sinkronkan antrean" }).click();
+    await expect(page.getByRole("status")).toContainText("1 transaksi berhasil disinkronkan");
+    await expect(page.getByRole("button", { name: /Air Mineral 600 ml/ })).toContainText("Stok 23");
+
+    await branchSelect.selectOption({ label: "Cabang Utama" });
+    await expect(page.getByText(/Shift sedang berjalan/)).toBeVisible();
+    await expect(page.getByRole("button", { name: /Air Mineral 600 ml/ })).toContainText("Stok 48");
+
+    await page.getByRole("button", { name: /Pelanggan/ }).click();
+    await expect(page.getByRole("heading", { name: "Akun pelanggan aktif" })).toBeVisible();
+    await expect(page.getByText(/tidak dapat membuka dashboard pemilik/)).toBeVisible();
+    expect(externalWrites).toEqual([]);
+  });
+
+  test("demo remains within common mobile, tablet and desktop widths", async ({ page }) => {
+    await page.goto("/demo");
+    for (const viewport of [{ width: 360, height: 800 }, { width: 1024, height: 768 }, { width: 1366, height: 768 }]) {
+      await page.setViewportSize(viewport);
+      await expect(page.getByRole("heading", { name: "Pilih peran untuk mulai" })).toBeVisible();
+      const width = await page.evaluate(() => document.documentElement.scrollWidth);
+      expect(width, `horizontal overflow at ${viewport.width}px`).toBeLessThanOrEqual(viewport.width + 1);
+    }
+  });
+});

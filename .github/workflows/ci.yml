@@ -42,3 +42,7 @@ jobs:
         run: npx tsc --noEmit
       - name: Next.js production build
         run: npm run build
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Browser acceptance
+        run: npm run test:e2e
