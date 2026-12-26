@@ -1,31 +1,30 @@
--- Staging regression test for foreign-key index coverage on rental/promotion tables.
+-- Assert that every public foreign key has a valid, non-partial btree index
+-- whose leading key columns cover all columns in that FK.
 do $$
 declare
-  v record;
+  v_missing record;
+  v_count integer:=0;
 begin
-  for v in
-    select * from (values
-      ('promotion_events','created_by'),
-      ('rental_bookings','created_by'),
-      ('rental_maintenance','created_by'),
-      ('rental_maintenance','store_id'),
-      ('rental_payments','recorded_by'),
-      ('rental_payments','store_id'),
-      ('rental_refunds','recorded_by'),
-      ('rental_refunds','store_id')
-    ) as expected(table_name,column_name)
+  for v_missing in
+    select c.conrelid::regclass as table_name,c.conname
+    from pg_constraint c
+    where c.contype='f' and c.connamespace='public'::regnamespace
+      and not exists (
+        select 1 from pg_index i
+        where i.indrelid=c.conrelid
+          and i.indisvalid and i.indisready and i.indislive
+          and i.indpred is null
+          and array(
+            select i.indkey[g]
+            from generate_series(0,cardinality(c.conkey)-1) g
+          ) @> c.conkey
+      )
   loop
-    if not exists (
-      select 1
-      from pg_class t
-      join pg_namespace n on n.oid=t.relnamespace
-      join pg_attribute a on a.attrelid=t.oid and a.attname=v.column_name and not a.attisdropped
-      join pg_index ix on ix.indrelid=t.oid and ix.indisvalid and ix.indisready
-      where n.nspname='public' and t.relname=v.table_name
-        and ix.indkey::int2[] @> array[a.attnum]::int2[]
-    ) then
-      raise exception 'Missing FK covering index: public.%(%)',v.table_name,v.column_name;
-    end if;
+    v_count:=v_count+1;
+    raise notice 'Missing FK covering index: %.%',v_missing.table_name,v_missing.conname;
   end loop;
+  if v_count>0 then
+    raise exception '% public foreign keys are missing a leading-column covering index',v_count;
+  end if;
 end;
 $$;
