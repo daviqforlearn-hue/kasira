@@ -1,7 +1,8 @@
 begin;
 do $$
 begin
- if not exists(select 1 from pg_trigger where tgname='stores_create_primary_branch' and not tgisinternal) then raise exception 'new store branch trigger missing'; end if;
- if not exists(select 1 from pg_trigger where tgname='store_members_assign_primary_branch' and not tgisinternal) then raise exception 'new member branch trigger missing'; end if;
+ if position('branch_id = private.current_branch_id' in pg_get_functiondef('public.create_pending_sale(jsonb,uuid,uuid,uuid)'::regprocedure))=0 then raise exception 'pending sale branch check missing'; end if;
+ if position('user_can_access_branch(v_sale.branch_id' in pg_get_functiondef('public.confirm_pending_sale(uuid,numeric,text,boolean)'::regprocedure))=0 then raise exception 'pending confirmation branch check missing'; end if;
+ if position('private.current_branch_id(p_store_id)' in pg_get_functiondef('public.list_low_stock_products(uuid)'::regprocedure))=0 then raise exception 'low stock branch filter missing'; end if;
 end $$;
 rollback;
