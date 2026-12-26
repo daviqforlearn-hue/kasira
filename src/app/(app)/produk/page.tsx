@@ -207,7 +207,7 @@ export default async function ProdukPage() {
             ))}
             {(!products || products.length === 0) && (
               <tr>
-                <td colSpan={9} className="px-4 py-10 text-center text-ink/50">Belum ada produk.</td>
+                <td colSpan={13} className="px-4 py-10 text-center text-ink/50">Belum ada produk.</td>
               </tr>
             )}
           </tbody>
