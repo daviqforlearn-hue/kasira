@@ -21,7 +21,7 @@ export default async function StrukPage({ params }: { params: { id: string } }) 
   const branchId = await getActiveBranchId(me.storeId, me.userId);
   const { data: sale } = await supabase
     .from("sales")
-    .select("id, store_id, shift_id, subtotal, discount_amount, tax_rate, tax_amount, rounding_adjustment, customer_name, member_discount_percent, total, paid, change_amount, method, status, created_at, paid_at, print_count, sale_items(name, qty, price, subtotal, discount_amount, line_total)")
+    .select("id, store_id, shift_id, subtotal, discount_amount, tax_rate, tax_amount, rounding_adjustment, customer_name, member_discount_percent, total, paid, change_amount, method, status, created_at, paid_at, print_count, sale_items(id, name, qty, price, subtotal, discount_amount, line_total, product_serials(serial_number, warranty_starts_at, warranty_ends_at))")
     .eq("id", params.id)
     .eq("branch_id", branchId ?? "")
     .maybeSingle();
@@ -80,7 +80,7 @@ export default async function StrukPage({ params }: { params: { id: string } }) 
         )}
 
         <ul className="my-4 space-y-2 border-y border-dashed border-ink/20 py-4">
-          {(sale.sale_items ?? []).map((it: { name: string; qty: number; price: number; subtotal: number; discount_amount: number; line_total: number }, i: number) => (
+          {(sale.sale_items ?? []).map((it: { id: string; name: string; qty: number; price: number; subtotal: number; discount_amount: number; line_total: number; product_serials?: { serial_number: string; warranty_starts_at: string | null; warranty_ends_at: string | null }[] }, i: number) => (
             <li key={i}>
               <p>{it.name}</p>
               <p className="flex justify-between text-xs text-ink/70">
@@ -95,6 +95,9 @@ export default async function StrukPage({ params }: { params: { id: string } }) 
               <p className="flex justify-between text-xs font-semibold">
                 <span>Nilai setelah diskon</span><span>{rupiah(Number(it.line_total))}</span>
               </p>
+              {(it.product_serials ?? []).length > 0 && <div className="mt-1 border-t border-dotted border-ink/20 pt-1 text-[10px] text-ink/70">
+                {(it.product_serials ?? []).map((serial, index) => <p key={index}>Serial: {serial.serial_number}{serial.warranty_starts_at || serial.warranty_ends_at ? ` · Garansi ${serial.warranty_starts_at ?? "—"} s.d. ${serial.warranty_ends_at ?? "—"}` : ""}</p>)}
+              </div>}
             </li>
           ))}
         </ul>
