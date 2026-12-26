@@ -32,6 +32,7 @@ begin
 end;
 $function$;
 revoke all on function private.prepare_rental_booking() from public,anon,authenticated;
+
 create or replace function private.guard_rental_asset_status()
 returns trigger language plpgsql security definer set search_path = ''
 as $function$
@@ -46,6 +47,7 @@ $function$;
 revoke all on function private.guard_rental_asset_status() from public,anon,authenticated;
 drop trigger if exists guard_rental_asset_status on public.rental_assets;
 create trigger guard_rental_asset_status before update of status on public.rental_assets for each row execute function private.guard_rental_asset_status();
+
 revoke update,delete on public.rental_payments from authenticated;
 drop policy if exists rental_payments_write on public.rental_payments;
 drop policy if exists rental_payments_insert on public.rental_payments;
