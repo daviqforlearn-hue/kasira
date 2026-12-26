@@ -44,7 +44,7 @@ export default async function KasirPage() {
       .order("name"),
     supabase
       .from("stores")
-      .select("tax_enabled, tax_rate, rounding_increment, rounding_mode")
+      .select("tax_enabled, tax_rate, rounding_increment, rounding_mode, payment_methods")
       .eq("id", me.storeId)
       .maybeSingle(),
     supabase.rpc("list_low_stock_products", { p_store_id: me.storeId }),
@@ -123,6 +123,7 @@ export default async function KasirPage() {
             member_code: customer.member_code,
             discount_percent: Number(customer.discount_percent),
           }))}
+          paymentMethods={(storePricing?.payment_methods as string[] | null) ?? ["tunai"]}
           pricing={{
             taxEnabled: Boolean(storePricing?.tax_enabled),
             taxRate: Number(storePricing?.tax_rate ?? 0),
