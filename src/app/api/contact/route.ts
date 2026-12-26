@@ -51,7 +51,7 @@ export async function POST(request: Request) {
       console.error("contact_submission_failed", error.code);
       return jsonError("Pesan belum berhasil disimpan. Silakan coba lagi beberapa saat.", 503);
     }
-    return NextResponse.json({ ok: true, message: "Pesan berhasil dikirim. Tim Kasira akan menindaklanjutinya." });
+    return NextResponse.json({ ok: true, message: "Pesan berhasil disimpan. Terima kasih sudah menghubungi Kasira." });
   } catch (error) {
     console.error("contact_service_unavailable", error instanceof Error ? error.message : "unknown");
     return jsonError("Layanan kontak sedang tidak tersedia. Silakan coba lagi nanti.", 503);
