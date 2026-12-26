@@ -29,7 +29,6 @@ test.describe("public demo role and branch workflows", () => {
     await expect(page.getByRole("heading", { name: "Pilih peran untuk mulai" })).toBeVisible();
     await expect(page.getByText("Peringatan kedaluwarsa")).toBeVisible();
     await expect(page.getByLabel("Varian / atribut")).toBeVisible();
-    await expect(page.getByLabel("Harga anggota")).toBeVisible();
     await expect(page.getByLabel("Stok minimum")).toBeVisible();
     await expect(page.getByLabel("Kedaluwarsa")).toBeVisible();
     await expect(page.getByLabel("Garansi (bulan)")).toBeVisible();
@@ -40,9 +39,10 @@ test.describe("public demo role and branch workflows", () => {
     await expect(page.getByText(/Cabang aktif: Cabang Seulawah/)).toBeVisible();
 
     await page.getByRole("button", { name: /Online · klik untuk offline/ }).click();
-    await page.getByLabel("Harga anggota aktif").check();
-    await expect(page.getByRole("button", { name: /Air Mineral 600 ml/ })).toContainText("3.800");
+    await page.getByLabel("Pelanggan / member").selectOption({ label: "Member Demo · MBR-0001 · diskon 5%" });
     await page.getByRole("button", { name: /Air Mineral 600 ml/ }).click();
+    await expect(page.getByText("Diskon member (5%)")).toBeVisible();
+    await expect(page.getByText("Rp3.800")).toBeVisible();
     await page.getByRole("button", { name: "Selesaikan transaksi" }).click();
     await expect(page.getByRole("status")).toContainText("tersimpan di antrean perangkat");
     await expect(page.getByText(/Cabang Seulawah.*Air Mineral 600 ml/)).toBeVisible();
