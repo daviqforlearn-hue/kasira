@@ -54,6 +54,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <div className="min-w-0 flex-1 md:order-2 md:flex md:justify-center">
             <AppNav links={visible} />
           </div>
+          {branches && branches.length > 0 && (
+            <form action={switchActiveBranch} className="flex items-center gap-2 md:order-4">
+              <label htmlFor="active-branch" className="whitespace-nowrap text-xs text-ink/55">Cabang</label>
+              <select id="active-branch" name="branch_id" defaultValue={activeBranchId} className="min-h-10 max-w-[180px] rounded-lg border border-forest/15 bg-white px-2 text-sm">
+                {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
+              </select>
+              <button className="min-h-10 rounded-lg border border-forest/15 px-3 text-xs font-semibold text-forest">Pilih</button>
+            </form>
+          )}
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-6 sm:px-5 sm:py-8">{children}</main>
