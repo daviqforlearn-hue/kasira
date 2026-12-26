@@ -24,7 +24,7 @@ export default async function RiwayatPage() {
   const branchId = me && me.storeId ? await getActiveBranchId(me.storeId, me.userId) : null;
   const { data: sales } = await supabase
     .from("sales")
-    .select("id, subtotal, discount_amount, tax_rate, tax_amount, rounding_adjustment, customer_name, member_discount_percent, total, paid, change_amount, method, status, alasan_batal, created_at, paid_at, sale_items(id, product_id, name, qty, price, subtotal, discount_amount, line_total), sale_returns(id, status, reason, refund_amount, refund_method, refund_confirmed_at, created_at, sale_return_items(sale_item_id, product_name, quantity, condition, subtotal))")
+    .select("id, subtotal, discount_amount, tax_rate, tax_amount, rounding_adjustment, customer_name, member_discount_percent, total, paid, change_amount, method, status, alasan_batal, created_at, paid_at, sale_items(id, product_id, name, qty, price, subtotal, discount_amount, line_total, product_serials(id, serial_number, status)), sale_returns(id, status, reason, refund_amount, refund_method, refund_confirmed_at, created_at, sale_return_items(sale_item_id, product_name, quantity, condition, subtotal, sale_return_serials(serial_id, status)))")
     .eq("branch_id", branchId ?? "")
     .gte("created_at", since.toISOString())
     .order("created_at", { ascending: false })
@@ -45,8 +45,8 @@ export default async function RiwayatPage() {
 
       {(sales ?? []).map((s) => {
         const st = statusInfo[s.status] ?? statusInfo.selesai;
-        type SaleLine = { id: string; product_id: string | null; name: string; qty: number; price: number; subtotal: number; discount_amount: number; line_total: number };
-        type ReturnLine = { sale_item_id: string; product_name: string; quantity: number; condition: string; subtotal: number };
+        type SaleLine = { id: string; product_id: string | null; name: string; qty: number; price: number; subtotal: number; discount_amount: number; line_total: number; product_serials?: { id: string; serial_number: string; status: string }[] };
+        type ReturnLine = { sale_item_id: string; product_name: string; quantity: number; condition: string; subtotal: number; sale_return_serials?: { serial_id: string; status: string }[] };
         type ReturnRow = { id: string; status: string; reason: string; refund_amount: number; refund_method: string; refund_confirmed_at: string | null; created_at: string; sale_return_items?: ReturnLine[] };
         const saleItems = (s.sale_items ?? []) as SaleLine[];
         const returns = (s.sale_returns ?? []) as ReturnRow[];
@@ -55,6 +55,7 @@ export default async function RiwayatPage() {
           .flatMap((r) => r.sale_return_items ?? [])
           .filter((ri) => ri.sale_item_id === line.id)
           .reduce((total, ri) => total + Number(ri.quantity), 0)));
+        const usedSerialIds = new Set(returns.filter((r) => r.status === "menunggu" || r.status === "disetujui").flatMap((r) => r.sale_return_items ?? []).flatMap((ri) => ri.sale_return_serials ?? []).map((serial) => serial.serial_id));
         const returnedByLine = new Map<string, number>();
         for (const r of returns) {
           if (r.status === "menunggu" || r.status === "disetujui") {
@@ -200,23 +201,29 @@ export default async function RiwayatPage() {
                 <input type="hidden" name="sale_id" value={s.id} />
                 <div>
                   <h3 className="text-sm font-semibold">Ajukan retur sebagian</h3>
-                  <p className="text-xs text-ink/60">Isi jumlah barang yang dikembalikan. Persetujuan pemilik/admin diperlukan sebelum stok dan pengembalian dana diproses.</p>
+                  <p className="text-xs text-ink/60">Isi jumlah dan pilih nomor seri fisik yang dikembalikan. Persetujuan pemilik/admin diperlukan sebelum stok dan pengembalian dana diproses.</p>
                 </div>
                 <div className="space-y-2">
                   {saleItems.map((line) => {
                     const remaining = Math.max(0, Number(line.qty) - (returnedByLine.get(line.id) ?? 0));
                     if (remaining <= 0) return null;
+                    const availableSerials = (line.product_serials ?? []).filter((serial) => serial.status === "sold" && !usedSerialIds.has(serial.id));
                     return (
                       <div key={line.id} className="grid grid-cols-1 gap-2 rounded-lg border border-forest/10 p-3 sm:grid-cols-[1fr_90px_130px] sm:items-center">
                         <div className="min-w-0">
                           <p className="font-medium">{line.name}</p>
                           <p className="text-xs text-ink/50">Dibeli {line.qty} · Sisa dapat diretur {remaining}</p>
                         </div>
-                        <input type="number" name={`qty_${line.id}`} min="0" max={remaining} defaultValue="0" className={input} aria-label={`Jumlah retur ${line.name}`} />
-                        <select name={`condition_${line.id}`} defaultValue="layak_jual" className={input} aria-label={`Kondisi ${line.name}`}>
+                        <input type="number" name={"qty_" + line.id} min="0" max={remaining} defaultValue="0" className={input} aria-label={"Jumlah retur " + line.name} />
+                        <select name={"condition_" + line.id} defaultValue="layak_jual" className={input} aria-label={"Kondisi " + line.name}>
                           <option value="layak_jual">Layak jual</option>
                           <option value="rusak">Rusak</option>
                         </select>
+                        {(line.product_serials?.length ?? 0) > 0 && <div className="sm:col-span-3 rounded-lg bg-slate-50 p-3">
+                          <p className="mb-2 text-xs font-semibold">Pilih serial unit yang benar-benar dikembalikan (jumlah harus sama dengan kuantitas retur).</p>
+                          <div className="flex flex-wrap gap-3">{availableSerials.map((serial) => <label key={serial.id} className="flex items-center gap-2 text-xs"><input type="checkbox" name={"serials_" + line.id} value={serial.id} className="h-4 w-4 accent-forest"/><span className="font-mono">{serial.serial_number}</span></label>)}</div>
+                          {availableSerials.length === 0 && <p className="text-xs text-ink/50">Tidak ada nomor seri terjual yang tersedia untuk retur.</p>}
+                        </div>}
                       </div>
                     );
                   })}
