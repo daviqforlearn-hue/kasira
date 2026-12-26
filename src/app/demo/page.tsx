@@ -66,6 +66,7 @@ export default function DemoPage() {
   const [editingProductId, setEditingProductId] = useState<number | null>(null);
   const [branches, setBranches] = useState<DemoBranch[]>([{ id: 1, name: "Cabang Utama" }, { id: 2, name: "Cabang Seulawah" }]);
   const [activeBranchId, setActiveBranchId] = useState(1);
+  const [transferTargetId, setTransferTargetId] = useState(2);
   const [newBranchName, setNewBranchName] = useState("");
   const [transferProductId, setTransferProductId] = useState(1);
   const [transferQty, setTransferQty] = useState("3");
@@ -153,7 +154,7 @@ export default function DemoPage() {
     setNewBranchName(""); setNotice(`Cabang ${name} berhasil ditambahkan pada simulasi.`);
   }
   function transferDemoStock() {
-    const qty = Number(transferQty), from = activeBranchId, to = branches.find(b => b.id !== from);
+    const qty = Number(transferQty), from = activeBranchId, to = branches.find(b => b.id === transferTargetId && b.id !== from);
     if (!to) return setNotice("Tambahkan cabang tujuan terlebih dahulu.");
     if (!Number.isSafeInteger(qty) || qty <= 0) return setNotice("Jumlah transfer harus bilangan bulat lebih dari 0.");
     const available = branchStocks[from]?.[transferProductId] ?? 0;
@@ -176,6 +177,8 @@ export default function DemoPage() {
     const unitId = Number(rentalUnitId), unit = rentalUnits.find(u => u.id === unitId);
     const start = new Date(`${rentalStart}T00:00:00`), end = new Date(`${rentalEnd}T00:00:00`);
     if (!unit || unit.status !== "tersedia" || !rentalStart || !rentalEnd || end < start) return setNotice("Pilih unit tersedia dan rentang tanggal yang valid.");
+    const overlaps = rentalBookings.some(b => b.unitId === unitId && !["selesai", "dibatalkan"].includes(b.status) && rentalStart <= b.end && rentalEnd >= b.start);
+    if (overlaps) return setNotice("Unit sudah memiliki booking pada rentang tanggal tersebut. Pilih tanggal atau unit lain.");
     const days = Math.max(1, Math.floor((end.getTime() - start.getTime()) / 86400000) + 1);
     const booking: DemoRentalBooking = { id: `RNT-${3002 + rentalBookings.length}`, customer: activeCustomerName, unitId, start: rentalStart, end: rentalEnd, total: days * unit.rate, status: "menunggu" };
     setRentalBookings(current => [booking, ...current]); setNotice(`Booking ${booking.id} berhasil dibuat dan menunggu konfirmasi staf.`);
@@ -283,7 +286,7 @@ export default function DemoPage() {
   }
   function resetDemo() {
     setProducts(initialProducts); setSales(initialSales); setOrders([{ id: "ORD-2001", customer: "Nadia", items: [{ productId: 2, name: "Teh Botol 450 ml", qty: 2, price: 6000 }, { productId: 5, name: "Roti Cokelat", qty: 1, price: 7000 }], total: 19000, method: "QRIS", status: "menunggu", time: "09:25" }]);
-    setBranches([{ id: 1, name: "Cabang Utama" }, { id: 2, name: "Cabang Seulawah" }]); setActiveBranchId(1); setNewBranchName("");
+    setBranches([{ id: 1, name: "Cabang Utama" }, { id: 2, name: "Cabang Seulawah" }]); setActiveBranchId(1); setTransferTargetId(2); setNewBranchName("");
     setBranchStocks({ 1: Object.fromEntries(initialProducts.map(p => [p.id, p.stock])), 2: Object.fromEntries(initialProducts.map(p => [p.id, Math.max(0, Math.floor(p.stock / 2))])) });
     setIsOnline(true); setOfflineQueue([]);
     setRentalUnits([{ id: 1, name: "Toyota Avanza", plate: "BL 1234 KZ", rate: 350000, status: "tersedia" }, { id: 2, name: "Toyota Innova Zenix", plate: "BL 1888 PG", rate: 650000, status: "tersedia" }, { id: 3, name: "Mitsubishi Pajero Sport", plate: "BL 9090 AK", rate: 900000, status: "perawatan" }]);
@@ -352,8 +355,8 @@ export default function DemoPage() {
             <div className="rounded-2xl border bg-white p-5 shadow-sm"><div className="flex items-center justify-between gap-3"><div><h3 className="text-lg font-bold">Manajemen multi-cabang</h3><p className="text-xs text-slate-500">Maksimal lima cabang pada simulasi.</p></div><span className="text-xs font-bold text-emerald-800">{branches.length}/5 cabang</span></div>
               <form onSubmit={e => { e.preventDefault(); createBranch(); }} className="mt-4 flex gap-2"><input value={newBranchName} onChange={e => setNewBranchName(e.target.value)} placeholder="Nama cabang baru" className="min-w-0 flex-1 rounded-lg border px-3 py-2 text-sm"/><button className="rounded-lg bg-emerald-900 px-4 py-2 text-xs font-bold text-white">Tambah</button></form>
               <div className="mt-4 space-y-2">{branches.map(b => <div key={b.id} className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm"><span>{b.name}</span><strong>{Object.values(branchStocks[b.id] || {}).reduce((n,v) => n + v, 0)} unit stok</strong></div>)}</div>
-              <div className="mt-4 grid gap-2 sm:grid-cols-3"><select value={activeBranchId} onChange={e => setActiveBranchId(Number(e.target.value))} className="rounded-lg border px-3 py-2 text-sm">{branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select><select value={transferProductId} onChange={e => setTransferProductId(Number(e.target.value))} className="rounded-lg border px-3 py-2 text-sm">{products.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select><input type="number" min="1" value={transferQty} onChange={e => setTransferQty(e.target.value)} className="rounded-lg border px-3 py-2 text-sm"/></div>
-              <button onClick={transferDemoStock} className="mt-2 w-full rounded-lg border border-emerald-800 px-4 py-2 text-sm font-bold text-emerald-900">Transfer stok ke cabang lain</button><p className="mt-2 text-xs text-slate-500">Sumber: {branches.find(b => b.id === activeBranchId)?.name}; tujuan otomatis cabang lain pertama.</p>
+              <div className="mt-4 grid gap-2 sm:grid-cols-3"><select value={activeBranchId} onChange={e => { const id = Number(e.target.value); setActiveBranchId(id); if (id === transferTargetId) setTransferTargetId(branches.find(b => b.id !== id)?.id ?? id); }} className="rounded-lg border px-3 py-2 text-sm">{branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select><select value={transferProductId} onChange={e => setTransferProductId(Number(e.target.value))} className="rounded-lg border px-3 py-2 text-sm">{products.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select><input type="number" min="1" value={transferQty} onChange={e => setTransferQty(e.target.value)} className="rounded-lg border px-3 py-2 text-sm"/><select value={transferTargetId} onChange={e => setTransferTargetId(Number(e.target.value))} className="rounded-lg border px-3 py-2 text-sm">{branches.filter(b => b.id !== activeBranchId).map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></div>
+              <button onClick={transferDemoStock} className="mt-2 w-full rounded-lg border border-emerald-800 px-4 py-2 text-sm font-bold text-emerald-900">Transfer stok ke cabang lain</button><p className="mt-2 text-xs text-slate-500">Sumber: {branches.find(b => b.id === activeBranchId)?.name}; tujuan: {branches.find(b => b.id === transferTargetId)?.name ?? "pilih cabang lain"}.</p>
             </div>
             <div className="rounded-2xl border bg-white p-5 shadow-sm"><h3 className="text-lg font-bold">Operasional rental</h3><p className="mt-1 text-xs text-slate-500">Status armada dan booking pada satu workspace.</p>
               <div className="mt-4 space-y-2">{rentalUnits.map(u => <div key={u.id} className="flex items-center justify-between gap-3 border-b pb-2 text-sm"><div><strong>{u.name}</strong><p className="text-xs text-slate-500">{u.plate} · {money(u.rate)}/hari</p></div><span className="rounded-full bg-slate-100 px-2 py-1 text-xs">{u.status}</span></div>)}</div>
