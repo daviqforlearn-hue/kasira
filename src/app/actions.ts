@@ -90,6 +90,7 @@ export async function updateProduct(formData: FormData) {
   const warrantyRaw = String(formData.get("warranty_months") ?? "").trim();
   const expiryDate = expiryRaw || null;
   const warrantyMonths = warrantyRaw === "" ? null : Number(warrantyRaw);
+  const trackSerials = formData.get("track_serials") === "on";
   if (variantLabel.length > 120) throw new Error("Varian maksimal 120 karakter");
   if (expiryDate && (!/^\d{4}-\d{2}-\d{2}$/.test(expiryDate) || Number.isNaN(Date.parse(expiryDate)))) throw new Error("Tanggal kedaluwarsa tidak valid");
   if (warrantyMonths !== null && (!Number.isSafeInteger(warrantyMonths) || warrantyMonths < 0 || warrantyMonths > 120)) throw new Error("Garansi harus 0 sampai 120 bulan");
