@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { getCurrentRole } from "@/lib/auth-role";
+import { getCurrentRole, getActiveBranchId } from "@/lib/auth-role";
 import { rupiah } from "@/lib/format";
 import { requestCancel, cancelSale, resolveCancel, requestSaleReturn, resolveSaleReturn } from "@/app/actions";
 
@@ -21,9 +21,11 @@ export default async function RiwayatPage() {
   since.setDate(since.getDate() - 30);
 
   const supabase = createClient();
+  const branchId = me ? await getActiveBranchId(me.storeId, me.userId) : null;
   const { data: sales } = await supabase
     .from("sales")
     .select("id, subtotal, discount_amount, tax_rate, tax_amount, rounding_adjustment, customer_name, member_discount_percent, total, paid, change_amount, method, status, alasan_batal, created_at, paid_at, sale_items(id, product_id, name, qty, price, subtotal, discount_amount, line_total), sale_returns(id, status, reason, refund_amount, refund_method, refund_confirmed_at, created_at, sale_return_items(sale_item_id, product_name, quantity, condition, subtotal))")
+    .eq("branch_id", branchId ?? "")
     .gte("created_at", since.toISOString())
     .order("created_at", { ascending: false })
     .limit(100);

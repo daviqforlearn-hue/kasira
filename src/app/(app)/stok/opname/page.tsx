@@ -1,14 +1,17 @@
 import Link from "next/link";
-import { requireManager } from "@/lib/auth-role";
+import { requireManager, getActiveBranchId } from "@/lib/auth-role";
 import { createClient } from "@/lib/supabase/server";
 import { stocktakeProduct } from "@/app/actions";
 
 export default async function StokOpnamePage() {
-  await requireManager();
+  const me = await requireManager();
   const supabase = createClient();
+  const branchId = await getActiveBranchId(me.storeId, me.userId);
+  if (!branchId) throw new Error("Cabang aktif tidak ditemukan.");
   const { data: products, error } = await supabase
     .from("products")
     .select("id, sku, name, stock")
+    .eq("branch_id", branchId)
     .order("name");
 
   return (

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireManager } from "@/lib/auth-role";
+import { requireManager, getActiveBranchId } from "@/lib/auth-role";
 import { createClient } from "@/lib/supabase/server";
 
 const movementLabel: Record<string, string> = {
@@ -15,17 +15,21 @@ const movementLabel: Record<string, string> = {
 };
 
 export default async function StokPage() {
-  await requireManager();
+  const me = await requireManager();
   const supabase = createClient();
+  const branchId = await getActiveBranchId(me.storeId, me.userId);
+  if (!branchId) throw new Error("Cabang aktif tidak ditemukan.");
   const [{ data: movements, error }, { data: lowStockProducts, error: lowStockError }] = await Promise.all([
     supabase
       .from("inventory_movements")
       .select("id, product_name, movement_type, quantity, stock_before, stock_after, note, created_at")
+      .eq("branch_id", branchId)
       .order("created_at", { ascending: false })
       .limit(100),
     supabase
       .from("products")
       .select("id, name, sku, stock, min_stock")
+      .eq("branch_id", branchId)
       .gt("min_stock", 0)
       .eq("active", true)
       .order("stock", { ascending: true }),
