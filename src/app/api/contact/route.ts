@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createHash } from "node:crypto";
+import { createHmac } from "node:crypto";
 import { adminClient } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -47,7 +47,7 @@ export async function POST(request: Request) {
     const supabase = adminClient();
     const forwardedIp = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
     const clientIp = forwardedIp || request.headers.get("x-real-ip")?.trim() || "unknown";
-    const ipHash = createHash("sha256").update(clientIp).digest("hex");
+    const ipHash = createHmac("sha256", process.env.SUPABASE_SERVICE_ROLE_KEY ?? "").update(clientIp).digest("hex");
     const { data: rateData, error: rateError } = await supabase.rpc("consume_contact_rate_limit", { p_ip_hash: ipHash });
     if (rateError) {
       console.error("contact_rate_limit_unavailable", rateError.code);
