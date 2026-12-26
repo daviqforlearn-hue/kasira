@@ -153,11 +153,13 @@ export default async function PengaturanPage() {
 
           <section className={card}>
             <h2 className="font-semibold">Data toko</h2>
-            <p className="text-sm text-ink/60">Unduh salinan data toko kapan saja dalam format CSV.</p>
+            <p className="text-sm text-ink/60">Unduh salinan data toko dalam format CSV atau Excel (.xlsx).</p>
             <div className="flex flex-wrap gap-2">
               <a href="/pengaturan/export" className="rounded-full border border-forest px-4 py-1.5 text-sm text-forest">Daftar barang</a>
-              <a href="/laporan/export?days=365" className="rounded-full border border-forest px-4 py-1.5 text-sm text-forest">Penjualan 1 tahun</a>
-              <a href="/laporan/export?days=all" className="rounded-full border border-forest px-4 py-1.5 text-sm text-forest">Seluruh riwayat penjualan</a>
+              <a href="/laporan/export?days=365" className="rounded-full border border-forest px-4 py-1.5 text-sm text-forest">Penjualan 1 tahun CSV</a>
+              <a href="/laporan/export?days=365&amp;format=xlsx" className="rounded-full border border-forest px-4 py-1.5 text-sm text-forest">Penjualan 1 tahun Excel</a>
+              <a href="/laporan/export?days=all" className="rounded-full border border-forest px-4 py-1.5 text-sm text-forest">Seluruh riwayat CSV</a>
+              <a href="/laporan/export?days=all&amp;format=xlsx" className="rounded-full border border-forest px-4 py-1.5 text-sm text-forest">Seluruh riwayat Excel</a>
             </div>
           </section>
         </>

@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentRole } from "@/lib/auth-role";
+import { createXlsx } from "@/lib/xlsx";
 
 function csvCell(v: unknown) {
   const raw = v === null || v === undefined ? "" : String(v);
@@ -8,9 +9,10 @@ function csvCell(v: unknown) {
 }
 
 // Unduh seluruh daftar barang aktif dan nonaktif, termasuk kategori dan batas stok.
-export async function GET() {
+export async function GET(req: Request) {
   const me = await getCurrentRole();
   if (!me || me.role === "kasir" || me.role === "pelanggan") return new Response("Forbidden", { status: 403 });
+  const format = new URL(req.url).searchParams.get("format") === "xlsx" ? "xlsx" : "csv";
   const supabase = createClient();
   const [{ data: categories, error: categoryError }] = await Promise.all([
     supabase.from("product_categories").select("id, name").eq("store_id", me.storeId),
@@ -39,6 +41,16 @@ export async function GET() {
       ]);
     }
     if (!data || data.length < pageSize) break;
+  }
+  if (format === "xlsx") {
+    const workbook = createXlsx(rows as (string | number | null)[][], "Produk");
+    return new Response(new Uint8Array(workbook), {
+      headers: {
+        "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "Content-Disposition": 'attachment; filename="daftar-produk-lengkap.xlsx"',
+        "Cache-Control": "private, no-store",
+      },
+    });
   }
   const csv = "\uFEFF" + rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
   return new Response(csv, {

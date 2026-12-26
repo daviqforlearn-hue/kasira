@@ -30,13 +30,13 @@ export default function ProductCsvImport() {
   return (
     <section className="space-y-4 rounded-2xl border border-forest/10 bg-white p-5">
       <div>
-        <h2 className="font-semibold">Import produk dari CSV</h2>
+        <h2 className="font-semibold">Import produk CSV / Excel</h2>
         <p className="mt-1 text-sm text-ink/60">
-          Impor hingga 1.000 produk sekaligus. Produk yang valid disimpan, sedangkan baris bermasalah ditampilkan beserta nomor barisnya.
+          Impor hingga 1.000 produk sekaligus dari CSV atau Excel. Produk yang valid disimpan, sedangkan baris bermasalah ditampilkan beserta nomor barisnya.
         </p>
       </div>
       <div className="rounded-xl bg-forest/5 p-4 text-sm">
-        <p className="font-medium">Format kolom CSV</p>
+        <p className="font-medium">Format kolom</p>
         <p className="mt-1 text-ink/70">Wajib: <code>name, price</code>. Opsional: <code>sku, cost, stock, min_stock, category</code>.</p>
         <p className="mt-1 text-xs text-ink/60">Harga menggunakan angka tanpa simbol Rp atau pemisah ribuan. Kategori harus sudah dibuat pada toko ini. SKU kosong dibuat otomatis.</p>
         <a href="/template-produk.csv" download className="mt-3 inline-flex rounded-full border border-forest/20 px-3 py-2 text-xs font-medium text-forest hover:bg-white">
@@ -45,8 +45,8 @@ export default function ProductCsvImport() {
       </div>
       <form ref={formRef} onSubmit={submit} className="flex flex-col gap-3 sm:flex-row sm:items-end">
         <label className="grid flex-1 gap-1 text-sm">
-          File CSV (maksimal 2 MB)
-          <input name="file" type="file" accept=".csv,text/csv" required className="w-full rounded-lg border border-forest/15 px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-forest/10 file:px-3 file:py-1.5 file:text-forest" />
+          File CSV atau Excel (.csv / .xlsx, maksimal 2 MB)
+          <input name="file" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required className="w-full rounded-lg border border-forest/15 px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-forest/10 file:px-3 file:py-1.5 file:text-forest" />
         </label>
         <button type="submit" disabled={pending} className="rounded-full bg-forest px-5 py-2.5 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50">
           {pending ? "Mengimpor..." : "Impor produk"}

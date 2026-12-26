@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentRole } from "@/lib/auth-role";
+import { createXlsx } from "@/lib/xlsx";
 
 function csvCell(v: unknown) {
   const raw = v === null || v === undefined ? "" : String(v);
@@ -20,6 +21,54 @@ type SaleItem = {
   discount_amount: number; line_total: number;
 };
 
+async function buildSalesWorkbook(supabase: ReturnType<typeof createClient>, storeId: string, allHistory: boolean, since: Date) {
+  const rows: (string | number | null)[][] = [header];
+  const pageSize = 250;
+  for (let offset = 0; ; offset += pageSize) {
+    let query = supabase.from("sales")
+      .select("id, paid_at, method, subtotal, discount_amount, tax_rate, tax_amount, rounding_adjustment, customer_name, member_discount_percent, total, sale_items(id, name, qty, price, subtotal, discount_amount, line_total)")
+      .eq("store_id", storeId).eq("status", "selesai").order("paid_at").order("id")
+      .range(offset, offset + pageSize - 1);
+    if (!allHistory) query = query.gte("paid_at", since.toISOString());
+    const { data: sales, error } = await query;
+    if (error) throw new Error("Gagal membaca riwayat penjualan.");
+    if (!sales?.length) break;
+    const { data: returns, error: returnError } = await supabase.from("sale_returns")
+      .select("sale_id, refund_amount, status, sale_return_items(sale_item_id, quantity, subtotal)")
+      .eq("store_id", storeId).in("sale_id", sales.map(sale => sale.id));
+    if (returnError) throw new Error("Gagal membaca data retur.");
+    const refunds = new Map<string, number>();
+    const returned = new Map<string, { qty: number; subtotal: number }>();
+    for (const ret of returns ?? []) {
+      if (ret.status !== "disetujui") continue;
+      refunds.set(ret.sale_id, (refunds.get(ret.sale_id) ?? 0) + Number(ret.refund_amount));
+      for (const line of ret.sale_return_items ?? []) {
+        const current = returned.get(line.sale_item_id) ?? { qty: 0, subtotal: 0 };
+        current.qty += Number(line.quantity); current.subtotal += Number(line.subtotal);
+        returned.set(line.sale_item_id, current);
+      }
+    }
+    for (const sale of sales) {
+      const refund = refunds.get(sale.id) ?? 0;
+      for (const item of (sale.sale_items ?? []) as SaleItem[]) {
+        const ret = returned.get(item.id) ?? { qty: 0, subtotal: 0 };
+        rows.push([
+          sale.id.slice(0, 8).toUpperCase(),
+          sale.paid_at ? new Date(sale.paid_at).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) : "",
+          sale.method, sale.customer_name, Number(sale.member_discount_percent),
+          item.name, Number(item.qty), ret.qty, Math.max(0, Number(item.qty) - ret.qty),
+          Number(item.price), Number(item.subtotal), Number(item.discount_amount),
+          Math.max(0, Number(item.line_total) - ret.subtotal), Number(sale.subtotal),
+          Number(sale.discount_amount), Number(sale.tax_rate), Number(sale.tax_amount),
+          Number(sale.rounding_adjustment), Number(sale.total), refund, Number(sale.total) - refund,
+        ]);
+      }
+    }
+    if (sales.length < pageSize) break;
+  }
+  return createXlsx(rows, "Penjualan");
+}
+
 export async function GET(req: Request) {
   const me = await getCurrentRole();
   if (!me || me.role === "kasir" || me.role === "pelanggan") return new Response("Forbidden", { status: 403 });
@@ -30,6 +79,21 @@ export async function GET(req: Request) {
   const days = allHistory ? 0 : Math.min(Math.max(Number.isFinite(parsedDays) ? parsedDays : 30, 1), 365);
   const since = new Date();
   if (!allHistory) since.setDate(since.getDate() - days);
+  if (new URL(req.url).searchParams.get("format") === "xlsx") {
+    try {
+      const workbook = await buildSalesWorkbook(supabase, me.storeId, allHistory, since);
+      const filename = allHistory ? "riwayat-penjualan-semua.xlsx" : "penjualan-" + days + "-hari.xlsx";
+      return new Response(new Uint8Array(workbook), {
+        headers: {
+          "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "Content-Disposition": 'attachment; filename="' + filename + '"',
+          "Cache-Control": "private, no-store",
+        },
+      });
+    } catch {
+      return new Response("Ekspor Excel gagal. Coba gunakan rentang tanggal lebih kecil.", { status: 500 });
+    }
+  }
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({

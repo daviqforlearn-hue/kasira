@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { adminClient } from "@/lib/supabase/admin";
 import { getCurrentRole } from "@/lib/auth-role";
 import { logActivity } from "@/lib/log";
+import { readXlsx } from "@/lib/xlsx";
 
 export type CheckoutItem = { product_id: string; qty: number };
 export type AuthResult = { error?: string; info?: string };
@@ -928,13 +929,18 @@ export async function importProductsFromCsv(formData: FormData): Promise<CsvImpo
   const me = await getCurrentRole();
   if (!me || me.role === "kasir" || me.role === "pelanggan") return { error: "Hanya pemilik atau admin yang dapat mengimpor produk." };
   const file = formData.get("file");
-  if (!(file instanceof File) || file.size === 0) return { error: "Pilih file CSV terlebih dahulu." };
+  if (!(file instanceof File) || file.size === 0) return { error: "Pilih file CSV atau Excel terlebih dahulu." };
   if (file.size > 2 * 1024 * 1024) return { error: "Ukuran file maksimal 2 MB." };
-  if (!file.name.toLowerCase().endsWith(".csv")) return { error: "Format belum didukung. Simpan file Excel sebagai CSV UTF-8 terlebih dahulu." };
+  const extension = file.name.toLowerCase().split(".").pop();
+  if (extension !== "csv" && extension !== "xlsx") return { error: "Format belum didukung. Gunakan file .csv atau .xlsx." };
 
   let matrix: string[][];
-  try { matrix = parseProductCsv((await file.text()).replace(/^\uFEFF/, "")); }
-  catch (error) { return { error: error instanceof Error ? error.message : "File CSV tidak dapat dibaca." }; }
+  try {
+    if (extension === "xlsx") matrix = readXlsx(Buffer.from(await file.arrayBuffer()));
+    else matrix = parseProductCsv((await file.text()).replace(/^\\uFEFF/, ""));
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "File tidak dapat dibaca." };
+  }
   if (matrix.length < 2) return { error: "CSV harus berisi header dan minimal satu baris produk." };
   if (matrix.length > 1001) return { error: "Maksimal 1.000 baris produk per impor." };
 
@@ -996,7 +1002,7 @@ export async function importProductsFromCsv(formData: FormData): Promise<CsvImpo
       }
     }
   }
-  try { await logActivity("impor_produk_csv", { jumlah: inserted, ditolak: rowErrors.length }); } catch {}
+  try { await logActivity("impor_produk", { format: extension, jumlah: inserted, ditolak: rowErrors.length }); } catch {}
   revalidatePath("/produk"); revalidatePath("/kasir"); revalidatePath("/stok");
   return { inserted, rejected: rowErrors.length, rows: rowErrors.slice(0, 100) };
 }
