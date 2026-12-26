@@ -110,15 +110,15 @@ export default function DemoPage() {
 
   function switchRole(next: Role) { setRole(next); setNotice(""); setQuery(""); }
   function addToCart(id: number) {
-    const product = products.find(p => p.id === id);
-    if (!product || (cart[id] || 0) >= product.stock) { setNotice("Stok demo tidak mencukupi."); return; }
+    const product = branchProducts.find(p => p.id === id);
+    if (!product || (cart[id] || 0) >= product.stock) { setNotice("Stok cabang aktif tidak mencukupi."); return; }
     setCart(current => ({ ...current, [id]: (current[id] || 0) + 1 }));
     setNotice("");
   }
   function setQty(id: number, qty: number) {
     setCart(current => {
       const next = { ...current };
-      const available = products.find(p => p.id === id)?.stock ?? 0;
+      const available = branchProducts.find(p => p.id === id)?.stock ?? 0;
       if (qty <= 0 || available <= 0) delete next[id];
       else next[id] = Math.min(qty, available);
       return next;
