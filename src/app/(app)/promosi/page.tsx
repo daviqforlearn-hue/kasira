@@ -1,4 +1,4 @@
-import { requireManager } from "@/lib/auth-role";
+import { requireManager, getActiveBranchId } from "@/lib/auth-role";
 import { createClient } from "@/lib/supabase/server";
 import { createPromotionEvent, deletePromotionEvent, updatePromotionEvent } from "@/app/actions";
 
@@ -8,10 +8,12 @@ const dateLabel = (value: string) => new Intl.DateTimeFormat("id-ID", { dateStyl
 export default async function PromotionsPage() {
   const me = await requireManager();
   const supabase = createClient();
+  const branchId = await getActiveBranchId(me.storeId, me.userId);
   const { data: events, error } = await supabase
     .from("promotion_events")
     .select("id,name,code,discount_percent,starts_at,ends_at,max_redemptions,active,created_at")
     .eq("store_id", me.storeId)
+    .eq("branch_id", branchId ?? "")
     .order("created_at", { ascending: false });
   if (error) throw new Error("Data event diskon belum dapat dimuat.");
 

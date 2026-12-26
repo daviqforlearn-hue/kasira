@@ -1,4 +1,4 @@
-import { requireManager } from "@/lib/auth-role";
+import { requireManager, getActiveBranchId } from "@/lib/auth-role";
 import { createClient } from "@/lib/supabase/server";
 import { createCustomer, updateCustomer } from "@/app/actions";
 
@@ -7,9 +7,10 @@ const input = "w-full rounded-lg border border-forest/15 bg-white px-3 py-2 text
 export default async function CustomersPage() {
   const me = await requireManager();
   const supabase = createClient();
+  const branchId = await getActiveBranchId(me.storeId, me.userId);
   const { data: customers, error } = await supabase.from("customers")
     .select("id,name,phone,email,member_code,discount_percent,active")
-    .eq("store_id", me.storeId).order("name");
+    .eq("store_id", me.storeId).eq("branch_id", branchId ?? "").order("name");
   return (
     <div className="max-w-5xl space-y-7">
       <div>

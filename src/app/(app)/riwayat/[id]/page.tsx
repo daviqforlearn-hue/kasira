@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { rupiah } from "@/lib/format";
 import PrintButton from "@/components/print-button";
 import ReceiptShareButton from "@/components/receipt-share-button";
-import { getCurrentRole } from "@/lib/auth-role";
+import { getCurrentRole, getActiveBranchId } from "@/lib/auth-role";
 import { adminClient } from "@/lib/supabase/admin";
 
 const methodLabel: Record<string, string> = {
@@ -16,10 +16,14 @@ const methodLabel: Record<string, string> = {
 
 export default async function StrukPage({ params }: { params: { id: string } }) {
   const supabase = createClient();
+  const me = await getCurrentRole();
+  if (!me) notFound();
+  const branchId = await getActiveBranchId(me.storeId, me.userId);
   const { data: sale } = await supabase
     .from("sales")
     .select("id, store_id, shift_id, subtotal, discount_amount, tax_rate, tax_amount, rounding_adjustment, customer_name, member_discount_percent, total, paid, change_amount, method, status, created_at, paid_at, print_count, sale_items(name, qty, price, subtotal, discount_amount, line_total)")
     .eq("id", params.id)
+    .eq("branch_id", branchId ?? "")
     .maybeSingle();
   if (!sale || sale.status === "menunggu_pembayaran") notFound();
 
@@ -30,7 +34,6 @@ export default async function StrukPage({ params }: { params: { id: string } }) 
       : Promise.resolve({ data: null }),
   ]);
 
-  const me = await getCurrentRole();
   const admin = adminClient();
   let sharesQuery = admin
     .from("sale_receipt_shares")
