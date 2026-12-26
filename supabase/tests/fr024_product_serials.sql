@@ -23,7 +23,7 @@ begin
  v_rejected:=false;
  begin
   insert into public.product_serials(store_id,branch_id,product_id,serial_number) values(v_store,v_branch,gen_random_uuid(),'SN-WRONG-STORE');
- exception when foreign_key_violation then v_rejected:=true;
+ exception when check_violation then v_rejected:=true;
  end;
  if not v_rejected then raise exception 'Cross-store serial/product association was accepted'; end if;
  if not (select relrowsecurity from pg_class where oid='public.product_serials'::regclass) then raise exception 'Serial table RLS is not enabled'; end if;
