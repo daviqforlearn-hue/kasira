@@ -157,6 +157,7 @@ export default async function PengaturanPage() {
             <div className="flex flex-wrap gap-2">
               <a href="/pengaturan/export" className="rounded-full border border-forest px-4 py-1.5 text-sm text-forest">Daftar barang</a>
               <a href="/laporan/export?days=365" className="rounded-full border border-forest px-4 py-1.5 text-sm text-forest">Penjualan 1 tahun</a>
+              <a href="/laporan/export?days=all" className="rounded-full border border-forest px-4 py-1.5 text-sm text-forest">Seluruh riwayat penjualan</a>
             </div>
           </section>
         </>
