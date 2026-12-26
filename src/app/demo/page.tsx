@@ -84,7 +84,7 @@ export default function DemoPage() {
   const [rentalBookings, setRentalBookings] = useState<DemoRentalBooking[]>([
     { id: "RNT-3001", customer: "Nadia", unitId: 1, start: "2026-12-28", end: "2026-12-30", total: 700000, status: "menunggu" },
   ]);
-  const [rentalUnitId, setRentalUnitId] = useState("1");
+  const [rentalUnitId, setRentalUnitId] = useState("2");
   const [rentalStart, setRentalStart] = useState("2026-12-29");
   const [rentalEnd, setRentalEnd] = useState("2026-12-31");
 
@@ -290,7 +290,7 @@ export default function DemoPage() {
     setBranchStocks({ 1: Object.fromEntries(initialProducts.map(p => [p.id, p.stock])), 2: Object.fromEntries(initialProducts.map(p => [p.id, Math.max(0, Math.floor(p.stock / 2))])) });
     setIsOnline(true); setOfflineQueue([]);
     setRentalUnits([{ id: 1, name: "Toyota Avanza", plate: "BL 1234 KZ", rate: 350000, status: "tersedia" }, { id: 2, name: "Toyota Innova Zenix", plate: "BL 1888 PG", rate: 650000, status: "tersedia" }, { id: 3, name: "Mitsubishi Pajero Sport", plate: "BL 9090 AK", rate: 900000, status: "perawatan" }]);
-    setRentalBookings([{ id: "RNT-3001", customer: "Nadia", unitId: 1, start: "2026-12-28", end: "2026-12-30", total: 700000, status: "menunggu" }]); setRentalUnitId("1"); setRentalStart("2026-12-29"); setRentalEnd("2026-12-31");
+    setRentalBookings([{ id: "RNT-3001", customer: "Nadia", unitId: 1, start: "2026-12-28", end: "2026-12-30", total: 700000, status: "menunggu" }]); setRentalUnitId("2"); setRentalStart("2026-12-29"); setRentalEnd("2026-12-31");
     setStaffCart({}); setCustomerCart({}); setCash("50000"); setStaffMethod("Tunai"); setCustomerMethod("QRIS"); setShiftOpen(true); setClosingCash("524500"); setCustomerName("Nadia"); setStockDraft({}); setPromotionEvents([]); setPromoInput(""); setEditingProductId(null); setProductName(""); setProductSku(""); setProductCategory("Minuman"); setProductPrice(""); setProductCost(""); setProductStock("0"); setPromotionName(""); setPromotionCode(""); setPromotionPercent("10"); setNotice("Seluruh data demo kembali ke kondisi awal."); setRole("owner");
   }
 
