@@ -39,6 +39,7 @@ export async function createProduct(formData: FormData) {
   const warrantyRaw = String(formData.get("warranty_months") ?? "").trim();
   const expiryDate = expiryRaw || null;
   const warrantyMonths = warrantyRaw === "" ? null : Number(warrantyRaw);
+  const trackSerials = formData.get("track_serials") === "on";
   if (variantLabel.length > 120) throw new Error("Varian maksimal 120 karakter");
   if (expiryDate && (!/^\d{4}-\d{2}-\d{2}$/.test(expiryDate) || Number.isNaN(Date.parse(expiryDate)))) throw new Error("Tanggal kedaluwarsa tidak valid");
   if (warrantyMonths !== null && (!Number.isSafeInteger(warrantyMonths) || warrantyMonths < 0 || warrantyMonths > 120)) throw new Error("Garansi harus 0 sampai 120 bulan");
@@ -66,6 +67,7 @@ export async function createProduct(formData: FormData) {
     variant_label: variantLabel,
     expiry_date: expiryDate,
     warranty_months: warrantyMonths,
+    track_serials: trackSerials,
   });
   if (error?.code === "23505") throw new Error("Barcode / SKU sudah digunakan di toko ini.");
   if (error) throw new Error(error.message);
@@ -116,6 +118,7 @@ export async function updateProduct(formData: FormData) {
       variant_label: variantLabel,
       expiry_date: expiryDate,
       warranty_months: warrantyMonths,
+      track_serials: trackSerials,
     })
     .eq("id", id);
   if (error?.code === "23505") throw new Error("Barcode / SKU sudah digunakan di toko ini.");
@@ -769,7 +772,7 @@ export async function requestSaleReturn(formData: FormData) {
   }
   if (!reason || reason.length > 250) throw new Error("Alasan retur wajib diisi (maksimal 250 karakter)");
 
-  const items: Array<{ sale_item_id: string; quantity: number; condition: string }> = [];
+  const items: Array<{ sale_item_id: string; quantity: number; condition: string; serial_ids: string[] }> = [];
   for (const [key, value] of formData.entries()) {
     if (!key.startsWith("qty_")) continue;
     const saleItemId = key.slice(4);
@@ -784,12 +787,16 @@ export async function requestSaleReturn(formData: FormData) {
       || !["layak_jual", "rusak"].includes(condition)) {
       throw new Error("Jumlah atau kondisi barang retur tidak valid");
     }
-    items.push({ sale_item_id: saleItemId, quantity, condition });
+    const serialIds = formData.getAll(`serials_${saleItemId}`).map((item) => String(item).trim());
+    if (serialIds.some((id) => !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))) {
+      throw new Error("Nomor seri retur tidak valid");
+    }
+    items.push({ sale_item_id: saleItemId, quantity, condition, serial_ids: serialIds });
   }
   if (items.length === 0) throw new Error("Masukkan jumlah barang yang ingin diretur");
 
   const supabase = createClient();
-  const { data, error } = await supabase.rpc("request_sale_return", {
+  const { data, error } = await supabase.rpc("request_sale_return_with_serials", {
     p_sale_id: saleId,
     p_items: items,
     p_reason: reason,
@@ -1475,13 +1482,20 @@ export async function createProductSerial(formData: FormData) {
     throw new Error("Rentang tanggal garansi tidak valid");
   }
   const supabase = createClient();
+  const branchId = await getActiveBranchId(me.storeId, me.userId);
+  if (!branchId) throw new Error("Cabang aktif tidak ditemukan");
+  const { data: product, error: productError } = await supabase.from("products")
+    .select("id,branch_id,stock,track_serials").eq("id", productId).eq("store_id", me.storeId).eq("branch_id", branchId).maybeSingle();
+  if (productError) throw new Error(productError.message);
+  if (!product || !product.track_serials) throw new Error("Aktifkan pelacakan serial pada produk terlebih dahulu");
+  const { count, error: countError } = await supabase.from("product_serials")
+    .select("id", { count: "exact", head: true }).eq("store_id", me.storeId).eq("branch_id", branchId)
+    .eq("product_id", productId).in("status", ["in_stock", "returned", "reserved"]);
+  if (countError) throw new Error(countError.message);
+  if ((count ?? 0) >= product.stock) throw new Error("Jumlah serial aktif sudah sama dengan stok. Tambah stok terlebih dahulu untuk mendaftarkan unit baru.");
   const { error } = await supabase.from("product_serials").insert({
-    store_id: me.storeId,
-    product_id: productId,
-    serial_number: serialNumber,
-    warranty_starts_at: warrantyStart,
-    warranty_ends_at: warrantyEnd,
-    note,
+    store_id: me.storeId, branch_id: branchId, product_id: productId, serial_number: serialNumber,
+    warranty_starts_at: warrantyStart, warranty_ends_at: warrantyEnd, note,
   });
   if (error?.code === "23505") throw new Error("Nomor seri sudah terdaftar di toko ini.");
   if (error) throw new Error(error.message);
@@ -1489,6 +1503,24 @@ export async function createProductSerial(formData: FormData) {
   revalidatePath("/produk");
 }
 
+export async function resolveProductSerialWarranty(formData: FormData) {
+  const me = await getCurrentRole();
+  if (!me || me.role === "kasir" || me.role === "pelanggan") throw new Error("Tidak punya akses");
+  const serialId = String(formData.get("serial_id") ?? "");
+  const outcome = String(formData.get("outcome") ?? "");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(serialId)
+    || !["returned", "lost"].includes(outcome)) throw new Error("Resolusi garansi tidak valid");
+  const supabase = createClient();
+  const branchId = await getActiveBranchId(me.storeId, me.userId);
+  if (!branchId) throw new Error("Cabang aktif tidak ditemukan");
+  const { data, error } = await supabase.from("product_serials").update({ status: outcome })
+    .eq("id", serialId).eq("store_id", me.storeId).eq("branch_id", branchId).eq("status", "warranty")
+    .select("id").maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("Serial tidak lagi berada dalam status garansi/perbaikan");
+  await logActivity("resolusi_garansi_serial", { serial_id: serialId, status: outcome });
+  revalidatePath("/produk");
+}
 
 export async function switchActiveBranch(formData: FormData) {
   const me = await getCurrentRole();
