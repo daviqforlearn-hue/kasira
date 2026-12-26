@@ -1568,3 +1568,21 @@ export async function resolveOfflineSaleConflict(formData: FormData) {
   revalidatePath("/pengaturan/offline");
   revalidatePath("/kasir");
 }
+
+export async function createInventoryTransfer(formData: FormData) {
+  const me = await getCurrentRole();
+  if (!me || me.role === "kasir" || me.role === "pelanggan") throw new Error("Hanya pengelola cabang yang dapat mentransfer stok.");
+  const sourceProductId = String(formData.get("source_product_id") ?? "");
+  const destinationProductId = String(formData.get("destination_product_id") ?? "");
+  const quantity = Number(formData.get("quantity"));
+  const note = String(formData.get("note") ?? "").trim();
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (!uuid.test(sourceProductId) || !uuid.test(destinationProductId) || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1000000 || note.length > 250) throw new Error("Data transfer stok tidak valid.");
+  const supabase = createClient();
+  const { data, error } = await supabase.rpc("create_inventory_transfer", { p_source_product_id: sourceProductId, p_destination_product_id: destinationProductId, p_quantity: quantity, p_note: note });
+  if (error) throw new Error(error.message);
+  await logActivity("transfer_stok_cabang", { transfer_id: data, quantity });
+  revalidatePath("/stok");
+  revalidatePath("/stok/transfer");
+  revalidatePath("/produk");
+}
