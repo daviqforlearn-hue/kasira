@@ -18,7 +18,7 @@ begin
  jsonb_build_object('items',jsonb_build_array(jsonb_build_object('product_id',v_product,'qty',1,'sku','OFFLINE-SHIFT','name','Offline Shift Product','price',75,'cost',30)),
  'subtotal',75,'discount_amount',0,'tax_rate',0,'tax_amount',0,'rounding_adjustment',0,'total',75,'discount_percent',0,'tax_enabled',false,'rounding_increment',1,'rounding_mode','nearest'),now());
  if v_result->>'status'<>'conflict' then raise exception 'Expected initial stock conflict'; end if;
- update public.cashier_shifts set status='closed',closed_at=now() where id=v_shift1;
+ update public.cashier_shifts set status='closed',closed_at=now(),closing_cash=0,expected_cash=0 where id=v_shift1;
  insert into public.cashier_shifts(store_id,branch_id,cashier_id,cashier_email,opening_cash,status) values(v_store,v_branch,v_user,'fr020@kasira.test',0,'open') returning id into v_shift2;
  perform public.reassign_offline_sale_shift((v_result->>'id')::uuid,v_shift2);
  perform public.resolve_offline_sale_conflict((v_result->>'id')::uuid,'retry','Shift baru dibuka untuk kasir yang sama');
