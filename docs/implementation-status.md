@@ -32,7 +32,7 @@ This tracker follows the 30 requirements in the project SRS. A requirement is no
 | FR-024 | Variants, serials, warranty and expiry | Not started | Add variant-level stock, unique serial tracking, warranty and expiry alerts. |
 | NFR-005 | Tenant data isolation | In progress | Staging two-store SQL test passes: tenant A reads only its own rows, cannot read tenant B, direct stock writes are denied and cross-tenant checkout is rejected; complete browser tests. |
 | FR-016 | Public website and contact form | In progress | Public pages exist; complete W01–W04 responsive and contact-form validation tests. Public landing page code links to an isolated interactive `/demo` workspace with owner, staff/cashier and customer views sharing one in-session sample dataset; includes product/stock catalog, simulated POS and customer orders, cash reconciliation and owner summaries. Latest source has checkout/order guards and role-specific carts/payment methods. Verify the latest Preview, interactive browser/mobile flows and local-only data isolation before release. |
-| FR-020 | Offline sales and synchronization | Not started | Add durable offline queue, conflict handling and duplicate-safe sync. |
+| FR-020 | Offline sales and synchronization | Not started | Current POS only persists a draft cart in localStorage and blocks payment while offline; it does not record offline sales. A complete implementation must add durable queued cash sales, immutable sale-time price snapshots, idempotent sync, stock-conflict flags and an admin resolution flow. Existing `products_stock_check` forbids negative stock, so the schema/RPC/ledger must be changed together rather than bypassing the constraint in the browser. |
 | FR-019 | Multi-branch and consolidated reports | Not started | Add up to five branches, branch-scoped roles and consolidated/per-branch reporting. |
 
 ## Implementation order
@@ -51,6 +51,8 @@ Security review note: Supabase reports 12 authenticated-executable SECURITY DEFI
 
 
 ## Security and CI cross-check (Staging)
+
+Added `supabase/tests/security_definer_rpc_access.sql` as a repeatable regression check for the 12 authenticated POS RPCs. The script asserts that `anon` cannot execute them, `authenticated` retains the required POS execution grants, and each function pins an empty `search_path`. The same assertions executed successfully against Staging on 2026-12-27.
 
 A read-only Supabase Staging audit of every `SECURITY DEFINER` function confirmed:
 
