@@ -1,4 +1,4 @@
-import { requireManager } from "@/lib/auth-role";
+import { requireManager, getActiveBranchId } from "@/lib/auth-role";
 import { createClient } from "@/lib/supabase/server";
 import { createProduct, createProductSerial, deleteProduct, restock, updateProduct, createCategory, updateCategory, deleteCategory, activateProduct } from "@/app/actions";
 import { rupiah } from "@/lib/format";
@@ -7,16 +7,21 @@ import ProductCsvImport from "@/components/product-csv-import";
 export default async function ProdukPage() {
   await requireManager();
   const supabase = createClient();
+  const me = await requireManager();
+  const branchId = await getActiveBranchId(me.storeId, me.userId);
+  if (!branchId) throw new Error("Cabang aktif tidak ditemukan.");
   const [{ data: products }, { data: categories }, { data: serials }] = await Promise.all([
     supabase
       .from("products")
       .select("id, sku, name, price, cost, stock, min_stock, category_id, active, variant_label, expiry_date, warranty_months")
+      .eq("branch_id", branchId)
       .order("name"),
     supabase
       .from("product_categories")
       .select("id, name")
+      .eq("branch_id", branchId)
       .order("name"),
-    supabase.from("product_serials").select("id, product_id, serial_number, status, warranty_starts_at, warranty_ends_at, note").order("created_at", { ascending: false }).limit(200),
+    supabase.from("product_serials").select("id, product_id, serial_number, status, warranty_starts_at, warranty_ends_at, note").eq("branch_id", branchId).order("created_at", { ascending: false }).limit(200),
   ]);
   const categoryNames = new Map((categories ?? []).map((category) => [category.id, category.name]));
   const productNames = new Map((products ?? []).map((product) => [product.id, product.name]));

@@ -9,10 +9,13 @@ export default async function KasirPage() {
   if (!me || me.role === "pelanggan") return null;
 
   const supabase = createClient();
+  const branchId = await getActiveBranchId(me.storeId, me.userId);
+  if (!branchId) throw new Error("Cabang aktif tidak ditemukan.");
   let pendingQuery = supabase
     .from("sales")
     .select("id, subtotal, discount_amount, tax_rate, tax_amount, rounding_adjustment, customer_name, member_discount_percent, total, created_at, expires_at, cashier_id, sale_items(name, qty, price, subtotal, discount_amount, line_total)")
     .eq("store_id", me.storeId)
+    .eq("branch_id", branchId)
     .eq("status", "menunggu_pembayaran");
   if (me.role === "kasir") pendingQuery = pendingQuery.eq("cashier_id", me.userId);
 
@@ -21,18 +24,21 @@ export default async function KasirPage() {
       .from("products")
       .select("id, sku, name, price, cost, stock, min_stock, category_id")
       .eq("store_id", me.storeId)
+      .eq("branch_id", branchId)
       .eq("active", true)
       .order("name")
       .limit(100),
     supabase
       .from("product_categories")
       .select("id, name")
+      .eq("branch_id", branchId)
       .order("name"),
     supabase
       .from("cashier_shifts")
       .select("id, branch_id, opened_at, opening_cash")
       .eq("store_id", me.storeId)
       .eq("cashier_id", me.userId)
+      .eq("branch_id", branchId)
       .eq("status", "open")
       .maybeSingle(),
     pendingQuery.order("created_at", { ascending: false }),
@@ -40,6 +46,7 @@ export default async function KasirPage() {
       .from("customers")
       .select("id, name, member_code, discount_percent")
       .eq("store_id", me.storeId)
+      .eq("branch_id", branchId)
       .eq("active", true)
       .order("name"),
     supabase
@@ -132,7 +139,7 @@ export default async function KasirPage() {
           }}
           storeId={me.storeId}
           userId={me.userId}
-          branchId={shift.branch_id}
+          branchId={branchId}
           shiftId={shift.id}
           pendingSales={(pendingSales ?? []).map((sale) => ({
             id: sale.id,

@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { adminClient } from "@/lib/supabase/admin";
-import { getCurrentRole } from "@/lib/auth-role";
+import { getCurrentRole, getActiveBranchId } from "@/lib/auth-role";
 import { logActivity } from "@/lib/log";
 import { readXlsx } from "@/lib/xlsx";
 
@@ -1210,10 +1210,13 @@ export async function searchProducts(term: string): Promise<ProductSearchResult>
   if (normalized.length < 2) return { products: [] };
 
   const supabase = createClient();
+  const branchId = await getActiveBranchId(me.storeId, me.userId);
+  if (!branchId) return { error: "Cabang aktif tidak ditemukan." };
   const { data, error } = await supabase
     .from("products")
-    .select("id, sku, name, price, stock, min_stock, category_id")
+    .select("id, sku, name, price, cost, stock, min_stock, category_id")
     .eq("store_id", me.storeId)
+    .eq("branch_id", branchId)
     .eq("active", true)
     .or(`name.ilike.%${normalized}%,sku.ilike.%${normalized}%`)
     .order("name")
@@ -1225,6 +1228,7 @@ export async function searchProducts(term: string): Promise<ProductSearchResult>
       sku: product.sku,
       name: product.name,
       price: Number(product.price),
+      cost: Number(product.cost),
       stock: Number(product.stock),
       min_stock: Number(product.min_stock),
       category_id: product.category_id,
