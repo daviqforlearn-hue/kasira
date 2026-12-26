@@ -5,7 +5,7 @@ declare
  v_owner uuid:='39000000-0000-4000-8000-000000000099';
  v_store uuid; v_branch uuid; v_product uuid; v_sale uuid; v_sale_item uuid;
  v_pending uuid; v_return uuid; v_sale2 uuid; v_sale_item2 uuid;
- v_serial1 uuid; v_serial2 uuid; v_bad_rejected boolean:=false;
+ v_serial1 uuid; v_serial2 uuid; v_bad_rejected boolean:=false; v_destination_branch uuid; v_destination_product uuid;
 begin
  insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data)
  values(v_owner,'authenticated','authenticated','fr024-lifecycle@example.invalid','',now(),'{}'::jsonb,'{"account_type":"pemilik","nama_toko":"FR024 Lifecycle"}'::jsonb);
@@ -62,6 +62,15 @@ begin
  end if;
  if (select count(*) from public.product_serial_events where product_serial_id in(v_serial1,v_serial2))<6 then
   raise exception 'Serial event history is incomplete';
+ end if;
+ update public.stores set plan='multi' where id=v_store;
+ v_destination_branch:=public.create_store_branch('BR-02','Cabang Serial 2','Alamat uji');
+ insert into public.products(store_id,branch_id,sku,name,price,stock,track_serials)
+ values(v_store,v_destination_branch,'FR024-LIFE','Unit Serial Lifecycle',100000,0,true) returning id into v_destination_product;
+ perform set_config('app.branch_id',v_branch::text,true);
+ perform public.create_inventory_transfer(v_product,v_destination_product,1,'Uji transfer serial antar cabang');
+ if not exists(select 1 from public.product_serials where id=v_serial2 and branch_id=v_destination_branch and product_id=v_destination_product and status='in_stock') then
+  raise exception 'Inventory transfer did not move the matching serial to destination branch';
  end if;
 end;
 $test$;
