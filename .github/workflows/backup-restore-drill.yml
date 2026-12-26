@@ -80,8 +80,8 @@ jobs:
           key_file="$RUNNER_TEMP/kasira-drill.agekey"
           dump_file="$RUNNER_TEMP/kasira-source.dump"
           encrypted_file="$RUNNER_TEMP/kasira-source.dump.age"
-          age-keygen --output "$key_file" 2>/dev/null
-          recipient="$(age-keygen --output-type=public "$key_file")"
+          age-keygen -o "$key_file" 2>/dev/null
+          recipient="$(age-keygen -y "$key_file")"
           pg_dump --format=custom --no-owner --no-acl --dbname="$SOURCE_DATABASE_URL" --file="$dump_file"
           pg_restore --list "$dump_file" > "$RUNNER_TEMP/dump-contents.txt"
           test -s "$RUNNER_TEMP/dump-contents.txt"
