@@ -1512,13 +1512,11 @@ export async function resolveProductSerialWarranty(formData: FormData) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(serialId)
     || !["returned", "lost"].includes(outcome)) throw new Error("Resolusi garansi tidak valid");
   const supabase = createClient();
-  const branchId = await getActiveBranchId(me.storeId, me.userId);
-  if (!branchId) throw new Error("Cabang aktif tidak ditemukan");
-  const { data, error } = await supabase.from("product_serials").update({ status: outcome })
-    .eq("id", serialId).eq("store_id", me.storeId).eq("branch_id", branchId).eq("status", "warranty")
-    .select("id").maybeSingle();
+  const { error } = await supabase.rpc("resolve_product_serial_warranty", {
+    p_serial_id: serialId,
+    p_outcome: outcome,
+  });
   if (error) throw new Error(error.message);
-  if (!data) throw new Error("Serial tidak lagi berada dalam status garansi/perbaikan");
   await logActivity("resolusi_garansi_serial", { serial_id: serialId, status: outcome });
   revalidatePath("/produk");
 }
