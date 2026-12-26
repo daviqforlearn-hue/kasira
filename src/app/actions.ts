@@ -1562,6 +1562,12 @@ export async function resolveOfflineSaleConflict(formData: FormData) {
   const note = String(formData.get("note") ?? "").trim();
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) || !["retry", "reject"].includes(action) || note.length > 500) throw new Error("Resolusi transaksi tidak valid.");
   const supabase = createClient();
+  const newShiftId = String(formData.get("new_shift_id") ?? "");
+  if (newShiftId) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(newShiftId) || action !== "retry") throw new Error("Shift pengganti tidak valid.");
+    const { error: shiftError } = await supabase.rpc("reassign_offline_sale_shift", { p_offline_sale_id: id, p_new_shift_id: newShiftId });
+    if (shiftError) throw new Error(shiftError.message);
+  }
   const { error } = await supabase.rpc("resolve_offline_sale_conflict", { p_offline_sale_id: id, p_action: action, p_note: note });
   if (error) throw new Error(error.message);
   await logActivity("resolusi_transaksi_offline", { offline_sale_id: id, action, note });
