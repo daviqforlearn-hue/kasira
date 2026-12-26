@@ -64,7 +64,7 @@ A read-only Supabase Staging audit of every `SECURITY DEFINER` function confirme
 
 Supabase's generic `authenticated_security_definer_function_executable` warning remains because the 12 POS RPCs intentionally need to be callable by signed-in users. It is not treated as a clean bill of health by itself: the function-level authorization checks, empty search paths, grants and tenant-isolation acceptance scripts remain release gates. Do not revoke authenticated RPC access without replacing the client call path; that would break POS operations.
 
-CI now runs ESLint, TypeScript checking and a Next.js production build. All three checks passed on commit `a7b42a20cab11f929ed96c8599dda9c97b9fdc62`. The read-only `supabase/tests/security_definer_rpc_grants.sql` regression check also executed successfully on Staging.
+CI now runs ESLint, TypeScript checking and a Next.js production build. All three checks passed on commit `a0e2c916440a566445a5ae3812a5434d05a64431`. Latest Staging Advisor recheck after notification/contact migrations still reports exactly 12 SECURITY DEFINER warnings (the same intentional baseline POS RPCs) and zero performance warnings. The read-only `supabase/tests/security_definer_rpc_grants.sql` regression check also executed successfully on Staging.
 
 ## Public demo workspace
 
