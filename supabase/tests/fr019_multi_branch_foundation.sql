@@ -21,7 +21,7 @@ begin
  if not exists(select 1 from public.store_branches where id=v_branch2 and store_id=v_store and not is_primary) then raise exception 'Multi branch creation failed'; end if;
 
  insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
- values(v_staff,'authenticated','authenticated','fr019-staff-'||replace(v_staff::text,'-','')||'@kasira.test','',now(),'{}','{}',now(),now());
+ values(v_staff,'authenticated','authenticated','fr019-staff-'||replace(v_staff::text,'-','')||'@kasira.test','',now(),'{}','{"staff":"true"}',now(),now());
  insert into public.store_members(store_id,user_id,email,role,active) values(v_store,v_staff,'fr019-staff@kasira.test','kasir',true);
  update public.branch_members set active=false where branch_id=v_primary and user_id=v_staff;
  insert into public.branch_members(branch_id,store_id,user_id,role,active) values(v_branch2,v_store,v_staff,'kasir',true);
@@ -33,7 +33,7 @@ begin
  perform public.set_active_branch(v_branch2);
  if private.current_branch_id(v_store)<>v_branch2 then raise exception 'Active branch preference did not switch'; end if;
  insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
- values(v_other,'authenticated','authenticated','fr019-outsider-'||replace(v_other::text,'-','')||'@kasira.test','',now(),'{}','{}',now(),now());
+ values(v_other,'authenticated','authenticated','fr019-outsider-'||replace(v_other::text,'-','')||'@kasira.test','',now(),'{}','{"staff":"true"}',now(),now());
  begin
   insert into public.branch_members(branch_id,store_id,user_id,role,active) values(v_branch2,v_store,v_other,'kasir',true);
   raise exception 'Non-member account was granted branch access';
