@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { createHash } from "node:crypto";
 import { adminClient } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -44,6 +45,22 @@ export async function POST(request: Request) {
 
   try {
     const supabase = adminClient();
+    const forwardedIp = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+    const clientIp = forwardedIp || request.headers.get("x-real-ip")?.trim() || "unknown";
+    const ipHash = createHash("sha256").update(clientIp).digest("hex");
+    const { data: rateData, error: rateError } = await supabase.rpc("consume_contact_rate_limit", { p_ip_hash: ipHash });
+    if (rateError) {
+      console.error("contact_rate_limit_unavailable", rateError.code);
+      return jsonError("Layanan kontak sedang tidak tersedia. Silakan coba lagi nanti.", 503);
+    }
+    const rate = Array.isArray(rateData) ? rateData[0] : rateData;
+    if (!rate?.allowed) {
+      const retryAfter = Math.max(1, Number(rate?.retry_after_seconds ?? 900));
+      return NextResponse.json(
+        { ok: false, message: "Terlalu banyak pesan dari jaringan ini. Coba lagi setelah beberapa menit." },
+        { status: 429, headers: { "Retry-After": String(retryAfter) } },
+      );
+    }
     const { error } = await supabase.from("contact_messages").insert({
       name, email, store_type: storeType, message,
     });
