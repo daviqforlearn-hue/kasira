@@ -4,6 +4,7 @@ import { logout, switchActiveBranch } from "@/app/actions";
 import { getCurrentRole } from "@/lib/auth-role";
 import IdleLogout from "@/components/idle-logout";
 import AppNav from "@/components/app-nav";
+import OfflineSyncManager from "@/components/offline-sync-manager";
 import { createClient } from "@/lib/supabase/server";
 
 const links = [
@@ -65,6 +66,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           )}
         </div>
       </header>
+      <OfflineSyncManager storeId={me.storeId} userId={me.userId} />
       <main className="mx-auto max-w-6xl px-4 py-6 sm:px-5 sm:py-8">{children}</main>
     </div>
   );
