@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { logout } from "@/app/actions";
+import { logout, switchActiveBranch } from "@/app/actions";
 import { getCurrentRole } from "@/lib/auth-role";
 import IdleLogout from "@/components/idle-logout";
 import AppNav from "@/components/app-nav";
@@ -14,7 +14,7 @@ const links = [
   { href: "/laporan", label: "Laporan", managerOnly: true },
   { href: "/promosi", label: "Event & diskon", managerOnly: true },
   { href: "/riwayat", label: "Riwayat", managerOnly: false },
-  { href: "/pengaturan/pengguna", label: "Pengguna", managerOnly: true },
+  { href: "/pengaturan/pengguna", label: "Pengguna", managerOnly: true },\n  { href: "/pengaturan/cabang", label: "Cabang", managerOnly: true },
   { href: "/pengaturan/pelanggan", label: "Pelanggan", managerOnly: true },
   { href: "/pengaturan/log", label: "Log aktivitas", managerOnly: true },
   { href: "/pengaturan", label: "Pengaturan", managerOnly: false },
@@ -26,7 +26,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (me.role === "pelanggan") redirect("/pelanggan");
 
   const supabase = createClient();
-  const { data: store } = await supabase.from("stores").select("business_type").eq("id", me.storeId).maybeSingle();
+  const [{ data: store }, { data: branches }, { data: preference }] = await Promise.all([
+    supabase.from("stores").select("business_type").eq("id", me.storeId).maybeSingle(),
+    supabase.from("store_branches").select("id, code, name, is_primary").eq("store_id", me.storeId).eq("active", true).order("is_primary", { ascending: false }).order("name"),
+    supabase.from("user_branch_preferences").select("branch_id").eq("user_id", me.userId).eq("store_id", me.storeId).maybeSingle(),
+  ]);
+  const activeBranchId = preference?.branch_id ?? branches?.find((branch) => branch.is_primary)?.id ?? branches?.[0]?.id;
   const isKasir = me.role === "kasir";
   const visible = links.filter((link) => !(isKasir && link.managerOnly));
   if (store?.business_type === "rental" && !isKasir) {

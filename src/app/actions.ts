@@ -1484,3 +1484,50 @@ export async function createProductSerial(formData: FormData) {
   await logActivity("tambah_serial_produk", { product_id: productId, serial_number: serialNumber });
   revalidatePath("/produk");
 }
+
+
+export async function switchActiveBranch(formData: FormData) {
+  const me = await getCurrentRole();
+  if (!me || me.role === "pelanggan") throw new Error("Tidak punya akses");
+  const branchId = String(formData.get("branch_id") ?? "");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(branchId)) throw new Error("Cabang tidak valid");
+  const supabase = createClient();
+  const { error } = await supabase.rpc("set_active_branch", { p_branch_id: branchId });
+  if (error) throw new Error(error.message);
+  revalidatePath("/", "layout");
+}
+
+export async function createBranch(formData: FormData) {
+  const me = await getCurrentRole();
+  if (!me || me.role !== "pemilik") throw new Error("Hanya pemilik yang dapat menambah cabang");
+  const code = String(formData.get("code") ?? "").trim().toUpperCase();
+  const name = String(formData.get("name") ?? "").trim();
+  const address = String(formData.get("address") ?? "").trim();
+  if (!/^[A-Z0-9_-]{2,20}$/.test(code) || !name || name.length > 100 || address.length > 250) throw new Error("Data cabang tidak valid");
+  const supabase = createClient();
+  const { data: branchId, error } = await supabase.rpc("create_store_branch", { p_code: code, p_name: name, p_address: address });
+  if (error) throw new Error(error.message);
+  const { error: selectError } = await supabase.rpc("set_active_branch", { p_branch_id: branchId });
+  if (selectError) throw new Error(selectError.message);
+  await logActivity("tambah_cabang", { kode: code, nama: name });
+  revalidatePath("/", "layout");
+  revalidatePath("/pengaturan/cabang");
+}
+
+export async function assignBranchMember(formData: FormData) {
+  const me = await getCurrentRole();
+  if (!me || me.role === "kasir" || me.role === "pelanggan") throw new Error("Tidak punya akses");
+  const branchId = String(formData.get("branch_id") ?? "");
+  const userId = String(formData.get("user_id") ?? "");
+  const role = String(formData.get("role") ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(branchId) || !/^[0-9a-f-]{36}$/i.test(userId) || !["admin", "kasir"].includes(role)) throw new Error("Penugasan cabang tidak valid");
+  const supabase = createClient();
+  const { data: member, error: memberError } = await supabase.from("store_members").select("user_id").eq("store_id", me.storeId).eq("user_id", userId).eq("active", true).maybeSingle();
+  if (memberError || !member) throw new Error("Anggota aktif tidak ditemukan pada usaha ini");
+  const { data: branch, error: branchError } = await supabase.from("store_branches").select("id,store_id").eq("id", branchId).eq("store_id", me.storeId).maybeSingle();
+  if (branchError || !branch) throw new Error("Cabang tidak ditemukan");
+  const { error } = await supabase.from("branch_members").upsert({ branch_id: branchId, store_id: me.storeId, user_id: userId, role, active: true }, { onConflict: "branch_id,user_id" });
+  if (error) throw new Error(error.message);
+  await logActivity("penugasan_anggota_cabang", { user_id: userId, branch_id: branchId, role });
+  revalidatePath("/pengaturan/cabang");
+}
