@@ -25,6 +25,7 @@ begin
 
   select id into v_store from public.stores where owner_id=v_user;
   if v_store is null then raise exception 'Owner signup did not create store'; end if;
+  update public.stores set payment_methods=array['tunai','transfer']::text[] where id=v_store;
 
   insert into public.products(store_id,sku,name,price,cost,stock,min_stock,active)
   values(v_store,'FR007-'||substr(v_user::text,1,8),'FR007 Product',5000,2500,10,0,true)
