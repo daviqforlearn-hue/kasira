@@ -1478,7 +1478,7 @@ export async function createProductSerial(formData: FormData) {
   if (!/^[0-9a-f-]{36}$/i.test(productId)) throw new Error("Produk tidak valid");
   if (!serialNumber || serialNumber.length > 120) throw new Error("Nomor seri wajib diisi (maksimal 120 karakter)");
   if (note.length > 250) throw new Error("Catatan maksimal 250 karakter");
-  const validDate = (value: string | null) => !value || (/^\\d{4}-\\d{2}-\\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)));
+  const validDate = (value: string | null) => !value || (/^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)));
   if (!validDate(warrantyStart) || !validDate(warrantyEnd) || (warrantyStart && warrantyEnd && warrantyEnd < warrantyStart)) {
     throw new Error("Rentang tanggal garansi tidak valid");
   }
