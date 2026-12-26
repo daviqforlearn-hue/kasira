@@ -49,6 +49,6 @@ begin
   perform cron.unschedule(v_job.jobid);
  end loop;
  perform cron.schedule('kasira-contact-rate-limit-cleanup','15 3 * * *',
-  $$delete from public.contact_rate_limits where updated_at<now()-interval '24 hours'$$);
+  $sql$delete from public.contact_rate_limits where updated_at<now()-interval '24 hours'$sql$);
 end;
 $$;
