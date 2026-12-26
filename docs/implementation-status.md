@@ -69,13 +69,11 @@ CI now runs ESLint, TypeScript checking and a Next.js production build. All thre
 
 ## Public demo workspace
 
-The public `/demo` route is part of the same Kasira Next.js project and uses a clearly labelled sample workspace. It is not a second app, a separate database, or a real authenticated tenant. The role switcher exposes three demo perspectives over one in-memory session dataset:
+The public `/demo` route is part of the same Kasira Next.js project and uses a clearly labelled sample workspace. It is not a second app, a separate database, or a real authenticated tenant. The role switcher exposes three perspectives over one in-memory session dataset:
 
-- **Owner:** sales/revenue and gross-profit summary, expected cash, low-stock alerts, recent sales/customer orders, and stock editing.
-- **Staff/cashier:** product search, separate POS cart, cash/transfer/QRIS simulation, cash received/change, shift open/close and cash reconciliation, plus customer-order processing.
-- **Customer:** product catalog, a separate cart and payment-method selection, simulated order creation and status tracking.
-
-Role-specific carts and payment methods are isolated so switching perspectives does not overwrite the other role's active checkout. Checkout rechecks available stock and shift status; pending orders cannot be processed twice, and only processing orders can be marked complete. Demo reset restores the sample baseline.
+- **Owner:** sales/revenue and gross-profit summary, expected cash, low-stock alerts, recent sales, product and promotion management, branch management/stock transfers, and rental fleet/booking operations.
+- **Staff/cashier:** product search, POS cart, cash/transfer/QRIS simulation, cash received/change, shift open/close and cash reconciliation, offline cash queue/sync simulation, and recent sales.
+- **Customer:** restricted active-account view matching the actual `/pelanggan` route. It does not simulate online shopping or self-service rental booking because those capabilities are not implemented in the actual customer account.
 
 All demo state is client-side and temporary. It is not persisted to Supabase, shared between different visitors, or connected to a payment provider or real cash drawer. Refreshing the page resets the simulation. The role switcher is for product demonstration only; it is not an authentication or authorization mechanism.
 
