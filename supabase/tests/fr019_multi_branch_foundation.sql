@@ -82,6 +82,7 @@ begin
 
  perform set_config('request.jwt.claim.sub',v_user::text,true);
  perform set_config('request.jwt.claims',jsonb_build_object('sub',v_user::text,'role','authenticated')::text,true);
+ perform set_config('app.branch_id',v_primary::text,true);
  insert into public.products(store_id,branch_id,sku,name,price,cost,stock) values(v_store,v_primary,'TRANSFER-01','Barang Transfer',100,50,5) returning id into v_src;
  insert into public.products(store_id,branch_id,sku,name,price,cost,stock) values(v_store,v_branch2,'TRANSFER-01','Barang Transfer',100,50,0) returning id into v_dst;
  insert into public.product_categories(store_id,branch_id,name)
