@@ -132,9 +132,11 @@ export default function PendingSaleCard({ sale }: { sale: PendingSale }) {
         <p className="flex justify-between border-t border-forest/10 pt-2 text-sm font-semibold"><span>Total</span><span>{rupiah(total)}</span></p>
       </div>
 
-      {expired && (
-        <p className="mb-3 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">
-          Batas 15 menit sudah lewat. Lanjutkan hanya jika pembayaran memang sudah diterima. Jika belum, pastikan uang belum diterima sebelum membatalkan agar stok dilepas.
+      {(expired || finalMinute) && (
+        <p role="alert" className={expired ? "mb-3 rounded-lg bg-red-50 p-3 text-xs text-red-800" : "mb-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-900"}>
+          {expired
+            ? "Batas 15 menit sudah lewat. Lanjutkan hanya jika pembayaran memang sudah diterima. Jika belum, pastikan uang belum diterima sebelum membatalkan agar stok dilepas."
+            : "Sisa waktu kurang dari satu menit. Sebelum transaksi dibatalkan otomatis, pastikan apakah uang sudah diterima: konfirmasi pembayaran jika sudah, atau centang konfirmasi uang belum diterima untuk membatalkan."}
         </p>
       )}
 
