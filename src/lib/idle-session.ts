@@ -24,3 +24,9 @@ export function isIdleSessionExpired(lastActivity: number, now = Date.now()): bo
 export function remainingIdleSessionMs(lastActivity: number, now = Date.now()): number {
   return Math.max(0, IDLE_SESSION_MS - (now - lastActivity));
 }
+
+/** Server middleware fails closed when the idle marker is missing, invalid or expired. */
+export function isIdleCookieExpired(cookieValue: string | null, now = Date.now()): boolean {
+  const timestamp = parseActivityTimestamp(cookieValue, now);
+  return timestamp === null || isIdleSessionExpired(timestamp, now);
+}
