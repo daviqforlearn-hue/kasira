@@ -188,13 +188,13 @@ export default async function PengaturanPage() {
               <div className="rounded-xl border border-forest/15 bg-sand/40 p-4">
                 <p className="text-sm font-semibold text-forest">Masa uji coba Multi-cabang</p>
                 <p className="mt-1 text-sm text-ink/65">Tersisa {trialDaysRemaining} hari. Trial berakhir {trialEndsAt?.toLocaleString("id-ID", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Jakarta" })} WIB.</p>
-                <p className="mt-2 text-xs text-ink/55">Tidak perlu kartu pembayaran dan tidak ada tagihan otomatis. Setelah berakhir, paket kembali ke Gratis. Data tetap disimpan; cabang tambahan dan staf yang hanya ditugaskan di sana menjadi nonaktif sampai upgrade.</p>
+                <p className="mt-2 text-xs text-ink/55">Tidak perlu kartu pembayaran dan tidak ada tagihan otomatis. Setelah berakhir, paket kembali ke Gratis. Data tetap disimpan. Cabang tambahan dan penugasannya dinonaktifkan, sedangkan kasir di atas batas Gratis dinonaktifkan sementara. Upgrade Toko memulihkan akun kasir; upgrade Multi-cabang memulihkan cabang dan penugasannya.</p>
               </div>
             )}
             {trialExpired && (
               <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
                 <p className="text-sm font-semibold text-amber-900">Masa trial telah berakhir</p>
-                <p className="mt-1 text-sm text-amber-900/80">Paket sekarang mengikuti batas Gratis. Cabang tambahan, penugasan staf, produk, dan riwayat transaksi tetap tersimpan; cabang tambahan tidak dihapus dan dapat diaktifkan kembali setelah upgrade.</p>
+                <p className="mt-1 text-sm text-amber-900/80">Paket sekarang mengikuti batas Gratis. Cabang tambahan, akun kasir, penugasan staf, produk, stok, dan riwayat transaksi tetap tersimpan. Upgrade Toko memulihkan akun kasir; upgrade Multi-cabang juga mengaktifkan kembali cabang dan penugasannya.</p>
               </div>
             )}
             <div className="space-y-3 border-t border-forest/10 pt-4">
