@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { resolveStoreWorkspaceRole } from "@/lib/role-scope";
 
 export type Role = "pemilik" | "admin" | "kasir" | "pelanggan";
 type StoreRole = {
@@ -41,15 +42,9 @@ export async function getCurrentRole(): Promise<CurrentRole | null> {
     .maybeSingle();
   if (memberError) return null;
   if (member) {
-    if (!["admin", "kasir"].includes(member.role)) return null;
     const activeBranchId = await getActiveBranchId(member.store_id, user.id);
-
-    // A store-level admin remains global. A cashier explicitly promoted to
-    // Admin cabang receives manager navigation only in the selected branch.
-    if (member.role === "admin") {
-      return { role: "admin", userId: user.id, storeId: member.store_id, scope: "store", activeBranchId };
-    }
-    if (activeBranchId) {
+    let branchRole: string | null = null;
+    if (member.role === "kasir" && activeBranchId) {
       const { data: branchMember, error: branchMemberError } = await supabase
         .from("branch_members")
         .select("role")
@@ -59,11 +54,11 @@ export async function getCurrentRole(): Promise<CurrentRole | null> {
         .eq("active", true)
         .maybeSingle();
       if (branchMemberError) return null;
-      if (branchMember?.role === "admin") {
-        return { role: "admin", userId: user.id, storeId: member.store_id, scope: "branch", activeBranchId };
-      }
+      branchRole = branchMember?.role ?? null;
     }
-    return { role: "kasir", userId: user.id, storeId: member.store_id, scope: "branch", activeBranchId };
+    const workspaceRole = resolveStoreWorkspaceRole(member.role, branchRole);
+    if (!workspaceRole) return null;
+    return { ...workspaceRole, userId: user.id, storeId: member.store_id, activeBranchId };
   }
 
   // app_metadata is server-managed; user_metadata must never grant a role.
