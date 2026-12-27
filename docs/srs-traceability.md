@@ -59,8 +59,8 @@ Allowed statuses: `Not started`, `In progress`, `Implemented — unverified`, `V
 | ID | SRS screen | Current route | Status / remaining |
 |---|---|---|---|
 | W01 | Beranda: hero, manfaat, fitur, jenis toko, langkah mulai, FAQ, coba gratis | `/` | Implemented — browser responsive acceptance at 360px, 1024px and 1366px; real-device visual acceptance remains |
-| W02 | Fitur: transaksi, stok, laporan, pengaturan | `/fitur` | In progress — content and responsive acceptance |
-| W03 | Harga: Gratis, Toko, Multi-cabang, FAQ biaya | `/harga` | In progress — explain 14-day Multi-cabang trial, no card/no auto-charge, expiry-to-Free and responsive acceptance |
+| W02 | Fitur: transaksi, stok, laporan, pengaturan | `/fitur` | Implemented — content and responsive browser acceptance at 360px, 1024px and 1366px |
+| W03 | Harga: Gratis, Toko, Multi-cabang, FAQ biaya | `/harga` | Implemented — 14-day Multi-cabang trial, no card/no auto-charge, expiry-to-Free and responsive browser acceptance |
 | W04 | Kontak: nama, email, jenis toko, pertanyaan, success/failure | `/kontak`, `/api/contact` | Implemented — required fields, allowed shop types, invalid API payloads, responsive layout and success/failure feedback pass browser acceptance |
 
 ### Cashier screens
