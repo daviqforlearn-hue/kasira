@@ -230,6 +230,11 @@ begin
    raise exception 'Branch admin inserted promotion in unassigned branch';
  exception when insufficient_privilege then null;
  end;
+ begin
+   perform public.create_store_branch('FR019-DENIED','Cabang Ditolak','');
+   raise exception 'Branch admin created a store-wide branch';
+ exception when insufficient_privilege then null;
+ end;
  insert into public.promotion_events(store_id,branch_id,name,code,discount_percent,starts_at,ends_at)
  values(current_setting('test.store_id')::uuid,current_setting('test.assigned_branch')::uuid,'Assigned promo','FR019-ADMIN-OK',5,now(),now()+interval '1 day');
 end $fr019_admin$;
@@ -244,7 +249,7 @@ begin
 end $fr019_global_admin_context$;
 set local role authenticated;
 do $fr019_global_admin$
-declare v_rows integer;
+declare v_rows integer; v_new_branch uuid;
 begin
  if not exists(select 1 from public.products where branch_id=current_setting('test.primary_branch')::uuid)
    or not exists(select 1 from public.products where branch_id=current_setting('test.assigned_branch')::uuid) then
@@ -261,6 +266,10 @@ begin
  update public.products set price=101 where branch_id=current_setting('test.primary_branch')::uuid and sku='TRANSFER-01';
  get diagnostics v_rows=row_count;
  if v_rows<>1 then raise exception 'Global store admin must manage product in any branch'; end if;
+ v_new_branch:=public.create_store_branch('FR019-GLOBAL','Cabang Global Admin','');
+ if not exists(select 1 from public.store_branches where id=v_new_branch and store_id=current_setting('test.store_id')::uuid) then
+   raise exception 'Global store admin could not create a branch';
+ end if;
 end $fr019_global_admin$;
 reset role;
 
