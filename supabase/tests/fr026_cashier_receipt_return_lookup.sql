@@ -43,6 +43,7 @@ begin
 
   perform set_config('request.jwt.claim.sub',v_cashier::text,true);
   perform set_config('request.jwt.claims',jsonb_build_object('sub',v_cashier::text,'role','authenticated')::text,true);
+  set local role authenticated;
 
   if exists(select 1 from public.search_sale_history(v_store,v_branch,null,null,now()-interval '1 day',now()+interval '1 day',100,0)) then
     raise exception 'Cashier history must not reveal another cashier transaction';
@@ -69,4 +70,5 @@ begin
   end if;
 end;
 $test$;
+reset role;
 rollback;
