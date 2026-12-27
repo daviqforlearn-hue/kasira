@@ -61,7 +61,7 @@ Allowed statuses: `Not started`, `In progress`, `Implemented — unverified`, `V
 | W01 | Beranda: hero, manfaat, fitur, jenis toko, langkah mulai, FAQ, coba gratis | `/` | In progress — responsive/browser acceptance |
 | W02 | Fitur: transaksi, stok, laporan, pengaturan | `/fitur` | In progress — content and responsive acceptance |
 | W03 | Harga: Gratis, Toko, Multi-cabang, FAQ biaya | `/harga` | In progress — explain 14-day Multi-cabang trial, no card/no auto-charge, expiry-to-Free and responsive acceptance |
-| W04 | Kontak: nama, email, jenis toko, pertanyaan, success/failure | `/kontak`, `/api/contact` | In progress — operator inbox/provider delivery and responsive acceptance |
+| W04 | Kontak: nama, email, jenis toko, pertanyaan, success/failure | `/kontak`, `/api/contact` | In progress — responsive form acceptance, validation and success/failure feedback |
 
 ### Cashier screens
 
@@ -111,7 +111,7 @@ The same-app `/demo` route is a clearly labelled client-side simulation, not a r
 
 ## Additional screen acceptance implemented
 
-- S06 receipt history now searches the displayed 8-character receipt prefix through an authenticated SECURITY INVOKER RPC (so sales RLS remains in force), supports status and optional WIB date filters, and paginates results. `fr026_receipt_history_search.sql` verifies prefix, status, date, cross-tenant and anonymous-execution behavior. Authenticated browser acceptance remains.
+- S06 receipt history uses an authenticated SECURITY INVOKER RPC for own-sale history, supports status/date filters and pagination, and uses a separate guarded SECURITY DEFINER lookup for exactly one 8-character receipt when a cashier requests a return. `fr026_receipt_history_search.sql` and `fr026_cashier_receipt_return_lookup.sql` verify prefix, status, date, cross-tenant, cashier isolation and anonymous-execution behavior. Authenticated browser acceptance remains.
 - A01 and FR-013 were completed at the UI implementation level on the current branch: branch-scoped manager dashboard cards and the date/branch-filtered report with hourly, cashier, product, branch and stock summaries. These remain `In progress` / `Implemented — unverified` until real authenticated browser acceptance.
 
 - Cashier visibility hardening: permissive branch-wide SELECT policies on `sales`, `cashier_shifts`, and `sale_returns` were replaced with own-sale/own-shift/requested-return or manager scopes. Cashier cross-sale access is limited to the exact 8-character receipt lookup for a return request; `fr026_cashier_receipt_return_lookup.sql` verifies this boundary.
