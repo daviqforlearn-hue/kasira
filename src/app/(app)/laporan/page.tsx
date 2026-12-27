@@ -19,9 +19,11 @@ export default async function LaporanPage({ searchParams }: { searchParams?: Sea
   if (branchError) throw new Error("Gagal memuat daftar cabang laporan.");
 
   const defaults = defaultReportDates();
-  const from = isValidDateOnly(searchParams?.from) ? searchParams!.from! : defaults.from;
-  const requestedTo = isValidDateOnly(searchParams?.to) ? searchParams!.to! : defaults.to;
-  const to = requestedTo >= from ? requestedTo : defaults.to;
+  const requestedFrom = isValidDateOnly(searchParams?.from) ? searchParams.from : defaults.from;
+  const requestedTo = isValidDateOnly(searchParams?.to) ? searchParams.to : defaults.to;
+  const validRange = requestedTo >= requestedFrom;
+  const from = validRange ? requestedFrom : defaults.from;
+  const to = validRange ? requestedTo : defaults.to;
   const selectedBranchId = searchParams?.branch && branches?.some((item) => item.id === searchParams.branch)
     ? searchParams.branch
     : null;
@@ -150,12 +152,13 @@ export default async function LaporanPage({ searchParams }: { searchParams?: Sea
   xlsxParams.set("format", "xlsx");
   const xlsxHref = `/laporan/export?${xlsxParams.toString()}`;
 
-  const { data: shiftRows, error: shiftError } = await supabase.from("cashier_shifts")
+  let shiftQuery = supabase.from("cashier_shifts")
     .select("id,branch_id,cashier_email,opened_at,closed_at,opening_cash,expected_cash,closing_cash,difference,status")
-    .eq("store_id", me.storeId).gte("opened_at", start).lt("opened_at", endExclusive)
-    .order("opened_at", { ascending: false });
+    .eq("store_id", me.storeId).gte("opened_at", start).lt("opened_at", endExclusive);
+  if (selectedBranchId) shiftQuery = shiftQuery.eq("branch_id", selectedBranchId);
+  const { data: shiftRows, error: shiftError } = await shiftQuery.order("opened_at", { ascending: false });
   if (shiftError) throw new Error("Gagal memuat rekonsiliasi shift.");
-  const visibleShifts = selectedBranchId ? (shiftRows ?? []).filter((shift) => shift.branch_id === selectedBranchId) : (shiftRows ?? []);
+  const visibleShifts = shiftRows ?? [];
 
   return (
     <div className="space-y-8">
