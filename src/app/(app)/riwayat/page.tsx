@@ -61,34 +61,39 @@ export default async function RiwayatPage({ searchParams }: { searchParams?: His
   else if (!validDates) searchError = "Rentang tanggal tidak valid. Isi tanggal awal dan akhir yang benar.";
   else {
     let saleIds: string[] = [];
-    if (me.role === "kasir" && q) {
+    let lookedUpForReturn = false;
+    const { data: ids, error: searchFailure } = await supabase.rpc("search_sale_history", {
+      p_store_id: me.storeId,
+      p_branch_id: branchId,
+      p_receipt_prefix: q || null,
+      p_status: status,
+      p_from: range?.start ?? null,
+      p_to: range?.endExclusive ?? null,
+      p_limit: me.role === "kasir" && q ? 1 : pageSize + 1,
+      p_offset: page * pageSize,
+    });
+    if (searchFailure) searchError = "Gagal mencari riwayat transaksi. Coba muat ulang halaman.";
+    else {
+      saleIds = (ids ?? []).map((row: { sale_id: string }) => row.sale_id);
+      hasNext = saleIds.length > pageSize;
+    }
+
+    if (!searchError && me.role === "kasir" && q && saleIds.length === 0 && (!status || status === "selesai")) {
       const { data: lookup, error: lookupError } = await supabase.rpc("lookup_receipt_for_return", {
         p_store_id: me.storeId,
         p_branch_id: branchId,
         p_receipt_prefix: q,
       });
       if (lookupError) searchError = "Struk tidak ditemukan atau tidak dapat diakses pada cabang ini.";
-      else saleIds = (lookup ?? []).map((row: { sale_id: string }) => row.sale_id);
-    } else {
-      const { data: ids, error: searchFailure } = await supabase.rpc("search_sale_history", {
-        p_store_id: me.storeId,
-        p_branch_id: branchId,
-        p_receipt_prefix: q || null,
-        p_status: status,
-        p_from: range?.start ?? null,
-        p_to: range?.endExclusive ?? null,
-        p_limit: pageSize + 1,
-        p_offset: page * pageSize,
-      });
-      if (searchFailure) searchError = "Gagal mencari riwayat transaksi. Coba muat ulang halaman.";
       else {
-        saleIds = (ids ?? []).map((row: { sale_id: string }) => row.sale_id);
-        hasNext = saleIds.length > pageSize;
+        saleIds = (lookup ?? []).map((row: { sale_id: string }) => row.sale_id);
+        lookedUpForReturn = saleIds.length > 0;
       }
     }
+
     const visibleIds = saleIds.slice(0, me.role === "kasir" && q ? 1 : pageSize);
     if (!searchError && visibleIds.length > 0) {
-      const saleReader = me.role === "kasir" && q ? adminClient() : supabase;
+      const saleReader = lookedUpForReturn ? adminClient() : supabase;
       let detailQuery = saleReader
         .from("sales")
         .select("id, cashier_id, subtotal, discount_amount, tax_rate, tax_amount, rounding_adjustment, customer_name, member_discount_percent, total, paid, change_amount, method, status, alasan_batal, created_at, paid_at, sale_items(id, product_id, name, qty, price, subtotal, discount_amount, line_total, product_serials(id, serial_number, status)), sale_returns(id, status, reason, refund_amount, refund_method, refund_confirmed_at, created_at, sale_return_items(sale_item_id, product_name, quantity, condition, subtotal, sale_return_serials(serial_id, status)))")
