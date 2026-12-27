@@ -96,7 +96,7 @@ The same-app `/demo` route is a clearly labelled client-side simulation, not a r
 - Staff/cashier: POS, cash/non-cash simulation, change, per-branch shift and cash reconciliation, offline cash queue/sync.
 - Customer: restricted account view matching the actual customer account. The SRS explicitly excludes an online shop; do not add a fictitious customer shopping/booking workflow.
 - Demo state is temporary and must never write to Supabase or Production.
-- Branch-aware demo stock, transfer, offline queue branch snapshot and per-branch shift state stay consistent with production semantics. The owner demo also exposes customer/member discount selection by customer percentage, variant labels, per-product minimum stock, expiry dates/alerts and warranty duration. Per-unit serial assignment/return remains represented by the production workflow, not yet fully simulated in demo.
+- Branch-aware demo stock, transfer, offline queue branch snapshot and per-branch shift state stay consistent with production semantics. The owner demo also exposes customer/member discount selection by customer percentage, variant labels, per-product minimum stock, expiry dates/alerts and warranty duration. The demo now simulates per-unit serial registration, online sale assignment, offline-sale guard, branch-aware transfer, return/restock, warranty claim and repair. Playwright covers the offline guard, sale assignment and return/restock; authenticated production serial flows still require real-tenant browser acceptance.
 
 ## Release gates and known blockers
 
