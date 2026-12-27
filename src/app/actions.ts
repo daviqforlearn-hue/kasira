@@ -78,7 +78,7 @@ export async function createProduct(formData: FormData) {
 
 export async function updateProduct(formData: FormData) {
   const me = await getCurrentRole();
-  if (!me || me.role === "kasir" || me.role === "pelanggan") throw new Error("Tidak punya akses");
+  if (!me || me.scope !== "store" || me.role === "pelanggan") throw new Error("Hanya pemilik atau admin toko yang dapat mengubah akun staf");
   const supabase = createClient();
   const id = String(formData.get("id"));
   const name = String(formData.get("name") ?? "").trim();
@@ -512,7 +512,7 @@ export async function deletePromotionEvent(formData: FormData) {
 
 export async function updateStore(formData: FormData) {
   const me = await getCurrentRole();
-  if (!me || me.role === "kasir" || me.role === "pelanggan") throw new Error("Tidak punya akses");
+  if (!me || me.scope !== "store" || me.role === "pelanggan") throw new Error("Hanya pengelola tingkat toko yang dapat mengubah profil usaha");
   const name = String(formData.get("name") ?? "").trim();
   const address = String(formData.get("address") ?? "").trim();
   const paymentMethods = formData.getAll("payment_methods").map((value) => String(value));
@@ -596,7 +596,7 @@ export async function deleteAccount(formData: FormData): Promise<AuthResult> {
 // Kelola pengguna: pemilik dan admin bisa menambah kasir; hanya pemilik bisa menambah admin.
 export async function addStaff(formData: FormData): Promise<AuthResult> {
   const me = await getCurrentRole();
-  if (!me || me.role === "kasir" || me.role === "pelanggan") return { error: "Tidak punya akses" };
+  if (!me || me.scope !== "store" || me.role === "pelanggan") return { error: "Hanya pemilik atau admin toko yang dapat mengelola akun staf." };
 
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
@@ -1617,7 +1617,7 @@ export async function switchActiveBranch(formData: FormData) {
 
 export async function createBranch(formData: FormData) {
   const me = await getCurrentRole();
-  if (!me || me.role !== "pemilik") throw new Error("Hanya pemilik yang dapat menambah cabang");
+  if (!me || me.scope !== "store" || !["pemilik", "admin"].includes(me.role)) throw new Error("Hanya pemilik atau admin toko yang dapat menambah cabang");
   const code = String(formData.get("code") ?? "").trim().toUpperCase();
   const name = String(formData.get("name") ?? "").trim();
   const address = String(formData.get("address") ?? "").trim();
