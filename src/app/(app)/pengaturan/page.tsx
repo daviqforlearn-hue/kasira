@@ -27,8 +27,8 @@ const card = "space-y-4 rounded-2xl border border-forest/10 bg-white p-6";
 export default async function PengaturanPage() {
   const me = await getCurrentRole();
   const isManager = !!me && me.role !== "kasir" && me.role !== "pelanggan";
-  const isStoreManager = !!me && me.scope === "store";
-  const isBranchAdmin = !!me && me.scope === "branch" && me.role === "admin";
+  const isStoreManager = !!me && me.role !== "pelanggan" && me.scope === "store";
+  const isBranchAdmin = !!me && me.role === "admin" && me.scope === "branch";
   const isOwner = me?.role === "pemilik";
 
   const supabase = createClient();
