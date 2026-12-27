@@ -3,53 +3,131 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import {
+  IDLE_ACTIVITY_COOKIE,
+  IDLE_ACTIVITY_PERSIST_INTERVAL_MS,
+  IDLE_ACTIVITY_STORAGE_KEY,
+  isIdleSessionExpired,
+  remainingIdleSessionMs,
+  resolveLastActivity,
+} from "@/lib/idle-session";
 
-// Logout setelah 30 menit tanpa aktivitas, termasuk saat tab lama berada di background.
-const IDLE_MS = 30 * 60 * 1000;
 const EVENTS = ["pointerdown", "pointermove", "keydown", "touchstart", "scroll", "wheel"] as const;
+const COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
+
+function readActivityCookie(): string | null {
+  const prefix = IDLE_ACTIVITY_COOKIE + "=";
+  const item = document.cookie.split(";").map(value => value.trim()).find(value => value.startsWith(prefix));
+  return item ? item.slice(prefix.length) : null;
+}
+
+function readStoredActivity(): string | null {
+  try {
+    return window.localStorage.getItem(IDLE_ACTIVITY_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeActivity(timestamp: number): void {
+  try {
+    window.localStorage.setItem(IDLE_ACTIVITY_STORAGE_KEY, String(timestamp));
+  } catch {
+    // Cookie-based fallback still preserves the last activity across reloads.
+  }
+  const secure = window.location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = `${IDLE_ACTIVITY_COOKIE}=${timestamp}; Path=/; Max-Age=${COOKIE_MAX_AGE_SECONDS}; SameSite=Lax${secure}`;
+}
+
+function clearActivity(): void {
+  try {
+    window.localStorage.removeItem(IDLE_ACTIVITY_STORAGE_KEY);
+  } catch {
+    // Continue with cookie cleanup even when storage is unavailable.
+  }
+  const secure = window.location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = `${IDLE_ACTIVITY_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax${secure}`;
+}
 
 export default function IdleLogout() {
   const router = useRouter();
 
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    let lastActivity = Date.now();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let lastActivity = resolveLastActivity(readActivityCookie(), readStoredActivity(), Date.now());
+    let lastPersistedActivity = lastActivity;
     let expired = false;
 
     const expire = async () => {
       if (expired) return;
       expired = true;
-      clearTimeout(timer);
-      await createClient().auth.signOut();
+      if (timer) clearTimeout(timer);
+      clearActivity();
+      try {
+        await createClient().auth.signOut();
+      } catch {
+        // Always redirect locally even when the network is unavailable.
+      }
       router.replace("/login");
     };
 
-    const reset = () => {
+    const schedule = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => { void expire(); }, remainingIdleSessionMs(lastActivity, Date.now()));
+    };
+
+    const reset = (forcePersist = false) => {
       if (expired) return;
       const now = Date.now();
-      // Browser dapat menunda timer ketika tab di background; periksa durasi nyata
-      // sebelum memperbarui aktivitas agar sesi tidak hidup kembali setelah idle.
-      if (now - lastActivity >= IDLE_MS) {
+      if (isIdleSessionExpired(lastActivity, now)) {
         void expire();
         return;
       }
       lastActivity = now;
-      clearTimeout(timer);
-      timer = setTimeout(() => { void expire(); }, IDLE_MS);
+      if (forcePersist || now - lastPersistedActivity >= IDLE_ACTIVITY_PERSIST_INTERVAL_MS) {
+        writeActivity(now);
+        lastPersistedActivity = now;
+      }
+      schedule();
+    };
+
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== IDLE_ACTIVITY_STORAGE_KEY || !event.newValue) return;
+      const sharedActivity = resolveLastActivity(null, event.newValue, Date.now());
+      if (sharedActivity <= lastActivity) return;
+      if (isIdleSessionExpired(sharedActivity, Date.now())) {
+        void expire();
+        return;
+      }
+      lastActivity = sharedActivity;
+      schedule();
     };
 
     const onVisibilityChange = () => {
-      if (document.visibilityState === "visible") reset();
+      if (document.visibilityState === "visible") reset(true);
     };
 
-    EVENTS.forEach((event) => window.addEventListener(event, reset, { passive: true }));
+    if (isIdleSessionExpired(lastActivity, Date.now())) {
+      void expire();
+    } else {
+      if (!readActivityCookie() && !readStoredActivity()) writeActivity(lastActivity);
+      schedule();
+    }
+
+    const activityListeners = new Map<(typeof EVENTS)[number], EventListener>();
+    EVENTS.forEach(event => {
+      const listener: EventListener = () => reset();
+      activityListeners.set(event, listener);
+      window.addEventListener(event, listener, { passive: true });
+    });
     document.addEventListener("visibilitychange", onVisibilityChange);
-    reset();
+    window.addEventListener("storage", onStorage);
 
     return () => {
-      clearTimeout(timer);
-      EVENTS.forEach((event) => window.removeEventListener(event, reset));
+      if (timer) clearTimeout(timer);
+      activityListeners.forEach((listener, event) => window.removeEventListener(event, listener));
       document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("storage", onStorage);
     };
   }, [router]);
 

@@ -1,7 +1,8 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { IDLE_ACTIVITY_COOKIE } from "@/lib/idle-session";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentRole } from "@/lib/auth-role";
@@ -100,6 +101,20 @@ export async function signupAccount(formData: FormData): Promise<AuthResult> {
     await supabase.auth.signOut();
     return { error: "Akun dibuat, tetapi perannya belum dapat diverifikasi. Hubungi dukungan." };
   }
+    cookies().set(IDLE_ACTIVITY_COOKIE, String(Date.now()), {
+    httpOnly: false,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 30,
+  });
+    cookies().set(IDLE_ACTIVITY_COOKIE, String(Date.now()), {
+    httpOnly: false,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 30,
+  });
   if (me.role === "pelanggan") redirect("/pelanggan");
   await logActivity("login");
   redirect("/kasir");

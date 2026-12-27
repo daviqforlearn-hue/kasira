@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { createHash, randomBytes } from "node:crypto";
 import { redirect } from "next/navigation";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { IDLE_ACTIVITY_COOKIE } from "@/lib/idle-session";
 import { createClient } from "@/lib/supabase/server";
 import { adminClient } from "@/lib/supabase/admin";
 import { getCurrentRole, getActiveBranchId } from "@/lib/auth-role";
@@ -18,7 +19,12 @@ const LOGO_MAX_BYTES = 150 * 1024;
 
 export async function logout() {
   const supabase = createClient();
-  await supabase.auth.signOut();
+  try {
+    await supabase.auth.signOut();
+  } catch {
+    // Clear the idle marker and leave the protected area even if the network is down.
+  }
+  cookies().delete(IDLE_ACTIVITY_COOKIE);
   redirect("/login");
 }
 
