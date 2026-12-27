@@ -176,12 +176,13 @@ export default async function LaporanPage({ searchParams }: { searchParams?: Sea
   const xlsxHref = `/laporan/export?${xlsxParams.toString()}`;
 
   let shiftQuery = supabase.from("cashier_shifts")
-    .select("id,branch_id,cashier_email,opened_at,closed_at,opening_cash,expected_cash,closing_cash,difference,status")
+    .select("id,branch_id,cashier_id,cashier_email,opened_at,closed_at,opening_cash,expected_cash,closing_cash,difference,status")
     .eq("store_id", me.storeId).gte("opened_at", start).lt("opened_at", endExclusive);
   if (selectedBranchId) shiftQuery = shiftQuery.eq("branch_id", selectedBranchId);
   const { data: shiftRows, error: shiftError } = await shiftQuery.order("opened_at", { ascending: false });
   if (shiftError) throw new Error("Gagal memuat rekonsiliasi shift.");
   const visibleShifts = shiftRows ?? [];
+  const cashierLabels = new Map(visibleShifts.map((shift) => [shift.cashier_id, shift.cashier_email]));
 
   return (
     <div className="space-y-8">
@@ -254,7 +255,7 @@ export default async function LaporanPage({ searchParams }: { searchParams?: Sea
         <div className="border-b border-forest/10 px-5 py-4 font-semibold">Penjualan per kasir</div>
         <ul className="divide-y divide-forest/5">
           {cashierRows.length===0&&<li className="px-5 py-8 text-sm text-ink/50">Belum ada penjualan pada periode ini.</li>}
-          {cashierRows.map(([id,value])=><li key={id} className="flex items-center justify-between px-5 py-3 text-sm"><span>Kasir <span className="font-mono text-ink/50">{id==="-"?"-":id.slice(0,8)}</span></span><span className="text-right"><span className="block font-medium">{rupiah(value.total)}</span><span className="text-xs text-ink/50">{value.count} transaksi</span></span></li>)}
+          {cashierRows.map(([id,value])=><li key={id} className="flex items-center justify-between px-5 py-3 text-sm"><span>{cashierLabels.get(id) ?? (id === "-" ? "Kasir tidak tercatat" : `Kasir ${id.slice(0,8)}`)}</span><span className="text-right"><span className="block font-medium">{rupiah(value.total)}</span><span className="text-xs text-ink/50">{value.count} transaksi</span></span></li>)}
         </ul>
       </section>
 
