@@ -20,8 +20,10 @@ export default async function LaporanPage({ searchParams }: { searchParams?: Sea
   if (branchError) throw new Error("Gagal memuat daftar cabang laporan.");
 
   const defaults = defaultReportDates();
-  const requestedFrom = isValidDateOnly(searchParams?.from) ? searchParams.from : defaults.from;
-  const requestedTo = isValidDateOnly(searchParams?.to) ? searchParams.to : defaults.to;
+  const fromParam = searchParams?.from ?? null;
+  const toParam = searchParams?.to ?? null;
+  const requestedFrom = isValidDateOnly(fromParam) ? fromParam : defaults.from;
+  const requestedTo = isValidDateOnly(toParam) ? toParam : defaults.to;
   const validRange = requestedTo >= requestedFrom;
   const from = validRange ? requestedFrom : defaults.from;
   const to = validRange ? requestedTo : defaults.to;
