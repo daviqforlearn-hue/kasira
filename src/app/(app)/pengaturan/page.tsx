@@ -35,9 +35,10 @@ export default async function PengaturanPage() {
     supabase.auth.getUser(),
   ]);
   const plan = planInfo[store?.plan ?? "gratis"] ?? planInfo.gratis;
-  const trialActive = store?.trial_status === "active" && !!store.trial_ends_at && new Date(store.trial_ends_at).getTime() > Date.now();
+  const trialEndsAt = store?.trial_ends_at ? new Date(store.trial_ends_at) : null;
+  const trialActive = store?.trial_status === "active" && !!trialEndsAt && trialEndsAt.getTime() > Date.now();
   const trialExpired = store?.trial_status === "expired";
-  const trialDaysRemaining = trialActive ? Math.max(0, Math.ceil((new Date(store.trial_ends_at!).getTime() - Date.now()) / 86400000)) : 0;
+  const trialDaysRemaining = trialActive && trialEndsAt ? Math.max(0, Math.ceil((trialEndsAt.getTime() - Date.now()) / 86400000)) : 0;
 
   return (
     <div className="max-w-xl space-y-8">
