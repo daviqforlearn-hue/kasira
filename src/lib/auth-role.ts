@@ -51,8 +51,15 @@ export async function requireManager() {
 
 export async function getActiveBranchId(storeId: string, userId: string): Promise<string | null> {
   const supabase = createClient();
-  const { data: preference } = await supabase.from("user_branch_preferences").select("branch_id").eq("user_id", userId).eq("store_id", storeId).maybeSingle();
-  if (preference?.branch_id) return preference.branch_id;
-  const { data: primary } = await supabase.from("store_branches").select("id").eq("store_id", storeId).eq("active", true).order("is_primary", { ascending: false }).order("name").limit(1).maybeSingle();
+  const { data: preference } = await supabase.from("user_branch_preferences")
+    .select("branch_id").eq("user_id", userId).eq("store_id", storeId).maybeSingle();
+  if (preference?.branch_id) {
+    const { data: selected } = await supabase.from("store_branches")
+      .select("id").eq("id", preference.branch_id).eq("store_id", storeId).eq("active", true).maybeSingle();
+    if (selected?.id) return selected.id;
+  }
+  const { data: primary } = await supabase.from("store_branches")
+    .select("id").eq("store_id", storeId).eq("active", true)
+    .order("is_primary", { ascending: false }).order("name").limit(1).maybeSingle();
   return primary?.id ?? null;
 }
