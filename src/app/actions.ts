@@ -1041,8 +1041,10 @@ export async function importProductsFromCsv(formData: FormData): Promise<CsvImpo
   const cell = (cells: string[], name: string) => index(name) < 0 ? "" : String(cells[index(name)] ?? "").trim();
 
   const supabase = createClient();
+  const branchId = await getActiveBranchId(me.storeId, me.userId);
+  if (!branchId) return { error: "Cabang aktif tidak ditemukan. Pilih cabang terlebih dahulu." };
   const [{ data: categories, error: categoryError }, { data: existing, error: productError }] = await Promise.all([
-    supabase.from("product_categories").select("id, name").eq("store_id", me.storeId),
+    supabase.from("product_categories").select("id, name").eq("store_id", me.storeId).eq("branch_id", branchId),
     supabase.from("products").select("sku").eq("store_id", me.storeId),
   ]);
   if (categoryError || productError) return { error: "Gagal memeriksa kategori atau SKU yang sudah ada. Coba lagi." };
@@ -1073,7 +1075,7 @@ export async function importProductsFromCsv(formData: FormData): Promise<CsvImpo
     if (message) { rowErrors.push({ row: rowNumber, message }); continue; }
     const sku = skuInput || `AUTO-${crypto.randomUUID()}`;
     batchSkus.add(sku.toLocaleLowerCase("id-ID"));
-    valid.push({ row: rowNumber, payload: { store_id: me.storeId, sku, name, price, cost, stock, min_stock: minStock, category_id: categoryId ?? null } });
+    valid.push({ row: rowNumber, payload: { store_id: me.storeId, branch_id: branchId, sku, name, price, cost, stock, min_stock: minStock, category_id: categoryId ?? null } });
   }
 
   let inserted = 0;
