@@ -36,7 +36,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     supabase.from("user_branch_preferences").select("branch_id").eq("user_id", me.userId).eq("store_id", me.storeId).maybeSingle(),
     supabase.from("notifications").select("id", { count: "exact", head: true }).eq("recipient_id", me.userId).is("read_at", null),
   ]);
-  const activeBranchId = preference?.branch_id ?? branches?.find((branch) => branch.is_primary)?.id ?? branches?.[0]?.id;
+  const activeBranchId = branches?.find((branch) => branch.id === preference?.branch_id)?.id ?? branches?.find((branch) => branch.is_primary)?.id ?? branches?.[0]?.id;
   const isKasir = me.role === "kasir";
   const visible = links.filter((link) => !(isKasir && link.managerOnly)).map((link) => link.href === "/notifikasi" && (unreadNotifications ?? 0) > 0 ? { ...link, label: `Notifikasi (${unreadNotifications})` } : link);
   if (store?.business_type === "rental" && !isKasir) {
