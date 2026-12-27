@@ -5,7 +5,7 @@ do $fr019$
 declare
  v_user uuid:=gen_random_uuid(); v_staff uuid:=gen_random_uuid(); v_admin uuid:=gen_random_uuid(); v_global_admin uuid:=gen_random_uuid(); v_other uuid:=gen_random_uuid();
  v_store uuid; v_primary uuid; v_branch2 uuid; v_src uuid; v_dst uuid; v_transfer uuid;
- v_shift uuid; v_sale uuid; v_result jsonb; v_offline_id uuid:=gen_random_uuid(); v_conflict_id uuid:=gen_random_uuid();
+ v_shift uuid; v_sale uuid; v_result jsonb; v_offline_id uuid:=gen_random_uuid(); v_conflict_id uuid:=gen_random_uuid(); v_global_conflict_id uuid:=gen_random_uuid();
  v_asset_primary uuid; v_asset_branch2 uuid; v_booking_primary uuid; v_booking_branch2 uuid;
  v_category_primary uuid; v_category_branch2 uuid;
  v_maintenance_primary uuid; v_maintenance_branch2 uuid; v_payment_primary uuid; v_payment_branch2 uuid;
@@ -126,6 +126,15 @@ begin
    'subtotal',50,'discount_amount',0,'tax_rate',0,'tax_amount',0,'rounding_adjustment',0,'total',50,'discount_percent',0,'tax_enabled',false,'rounding_increment',1,'rounding_mode','nearest'),now());
  if v_result->>'status'<>'synced' then raise exception 'Admin retry after stock correction failed: %',v_result; end if;
 
+ insert into public.products(store_id,branch_id,sku,name,price,cost,stock)
+ values(v_store,v_primary,'OFFLINE-03','Konflik untuk admin global',50,20,0) returning id into v_dst;
+ v_result:=public.sync_offline_cash_sale(v_global_conflict_id,v_primary,v_shift,
+  jsonb_build_array(jsonb_build_object('product_id',v_dst,'qty',1)),50,null,
+  jsonb_build_object('items',jsonb_build_array(jsonb_build_object('product_id',v_dst,'qty',1,'sku','OFFLINE-03','name','Konflik untuk admin global','price',50,'cost',20)),
+   'subtotal',50,'discount_amount',0,'tax_rate',0,'tax_amount',0,'rounding_adjustment',0,'total',50,'discount_percent',0,'tax_enabled',false,'rounding_increment',1,'rounding_mode','nearest'),now());
+ if v_result->>'status'<>'conflict' then raise exception 'Global admin conflict fixture was not created'; end if;
+ perform set_config('test.offline_conflict_id',(v_result->>'id'),true);
+
  perform set_config('request.jwt.claim.sub',v_staff::text,true);
  perform set_config('request.jwt.claims',jsonb_build_object('sub',v_staff::text,'role','authenticated')::text,true);
  perform set_config('test.primary_branch',v_primary::text,true);
@@ -180,7 +189,12 @@ begin
    raise exception 'Branch admin can read unassigned store staff';
  end if;
  perform public.set_active_branch(current_setting('test.assigned_branch')::uuid);
- if exists(select 1 from public.offline_sales where branch_id=current_setting('test.primary_branch')::uuid)
+ begin
+   perform public.resolve_offline_sale_conflict(current_setting('test.offline_conflict_id')::uuid,'reject','Denied branch-admin cross-branch resolution');
+   raise exception 'Branch admin resolved an offline conflict in an unassigned branch';
+ exception when insufficient_privilege then null;
+ end;
+  if exists(select 1 from public.offline_sales where branch_id=current_setting('test.primary_branch')::uuid)
    or exists(select 1 from public.inventory_transfers where source_branch_id=current_setting('test.primary_branch')::uuid or destination_branch_id=current_setting('test.primary_branch')::uuid) then
    raise exception 'Branch admin can read cross-branch offline sales or transfers';
  end if;
@@ -288,6 +302,10 @@ begin
  end if;
  perform public.set_active_branch(current_setting('test.primary_branch')::uuid);
  perform public.set_active_branch(current_setting('test.assigned_branch')::uuid);
+ perform public.resolve_offline_sale_conflict(current_setting('test.offline_conflict_id')::uuid,'reject','Global admin resolution');
+ if not exists(select 1 from public.offline_sales where id=current_setting('test.offline_conflict_id')::uuid and status='rejected') then
+   raise exception 'Global admin could not resolve an offline conflict in another branch';
+ end if;
  if not exists(select 1 from public.offline_sales where branch_id=current_setting('test.primary_branch')::uuid)
    or not exists(select 1 from public.inventory_transfers where source_branch_id=current_setting('test.primary_branch')::uuid or destination_branch_id=current_setting('test.primary_branch')::uuid) then
    raise exception 'Global store admin must see cross-branch offline sales and transfers';
