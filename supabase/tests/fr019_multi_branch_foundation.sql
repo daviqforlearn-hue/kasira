@@ -131,6 +131,8 @@ begin
  perform set_config('test.staff_id',v_staff::text,true);
  perform set_config('test.admin_id',v_admin::text,true);
  perform set_config('test.global_admin_id',v_global_admin::text,true);
+ perform set_config('test.transfer_source_product',v_src::text,true);
+ perform set_config('test.transfer_destination_product',v_dst::text,true);
 end $fr019$;
 
 set local role authenticated;
@@ -177,6 +179,15 @@ begin
    raise exception 'Branch admin can read unassigned store staff';
  end if;
  perform public.set_active_branch(current_setting('test.assigned_branch')::uuid);
+ if exists(select 1 from public.offline_sales where branch_id=current_setting('test.primary_branch')::uuid)
+   or exists(select 1 from public.inventory_transfers where source_branch_id=current_setting('test.primary_branch')::uuid or destination_branch_id=current_setting('test.primary_branch')::uuid) then
+   raise exception 'Branch admin can read cross-branch offline sales or transfers';
+ end if;
+ begin
+   perform public.create_inventory_transfer(current_setting('test.transfer_destination_product')::uuid,current_setting('test.transfer_source_product')::uuid,1,'Denied cross-branch transfer');
+   raise exception 'Branch admin created a cross-branch transfer';
+ exception when insufficient_privilege then null;
+ end;
  begin
    perform public.set_active_branch(current_setting('test.primary_branch')::uuid);
    raise exception 'Branch admin switched to an unassigned branch';
@@ -276,6 +287,11 @@ begin
  end if;
  perform public.set_active_branch(current_setting('test.primary_branch')::uuid);
  perform public.set_active_branch(current_setting('test.assigned_branch')::uuid);
+ if not exists(select 1 from public.offline_sales where branch_id=current_setting('test.primary_branch')::uuid)
+   or not exists(select 1 from public.inventory_transfers where source_branch_id=current_setting('test.primary_branch')::uuid or destination_branch_id=current_setting('test.primary_branch')::uuid) then
+   raise exception 'Global store admin must see cross-branch offline sales and transfers';
+ end if;
+ perform public.create_inventory_transfer(current_setting('test.transfer_destination_product')::uuid,current_setting('test.transfer_source_product')::uuid,1,'Global admin cross-branch transfer');
  if not exists(select 1 from public.rental_assets where branch_id=current_setting('test.primary_branch')::uuid)
    or not exists(select 1 from public.rental_assets where branch_id=current_setting('test.assigned_branch')::uuid) then
    raise exception 'Global store admin must see rental assets in all branches';
