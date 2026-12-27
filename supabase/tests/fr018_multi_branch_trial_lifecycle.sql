@@ -109,6 +109,30 @@ begin
     raise exception 'Paid Multi account could not create a branch after restoration';
   end if;
 
+  update public.stores set plan='gratis' where id=v_store;
+  if (select count(*) from public.store_members where store_id=v_store and role='kasir' and active)<>1 then
+    raise exception 'Manual downgrade to Free did not enforce one cashier';
+  end if;
+  if exists(select 1 from public.store_branches where id=v_extra and active) then
+    raise exception 'Manual downgrade to Free left an extra branch active';
+  end if;
+
+  update public.stores set plan='toko' where id=v_store;
+  if (select count(*) from public.store_members where store_id=v_store and role='kasir' and active)<>2 then
+    raise exception 'Upgrade to Toko did not restore cashier accounts';
+  end if;
+  if exists(select 1 from public.store_branches where id=v_extra and active) then
+    raise exception 'Toko plan incorrectly reactivated an extra branch';
+  end if;
+
+  update public.stores set plan='multi' where id=v_store;
+  if not exists(select 1 from public.store_branches where id=v_extra and active) then
+    raise exception 'Upgrade from Toko to Multi did not restore extra branch';
+  end if;
+  if not exists(select 1 from public.branch_members where branch_id=v_extra and user_id=v_cashier2 and active) then
+    raise exception 'Upgrade from Toko to Multi did not restore branch assignment';
+  end if;
+
   if not exists(select 1 from cron.job where jobname='kasira-expire-store-trials') then
     raise exception 'Trial expiry cron job is not installed';
   end if;
