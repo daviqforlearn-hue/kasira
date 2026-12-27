@@ -31,7 +31,7 @@ type HistoryParams = { q?: string; status?: string; from?: string; to?: string; 
 
 export default async function RiwayatPage({ searchParams }: { searchParams?: HistoryParams }) {
   const me = await getCurrentRole();
-  if (!me || !me.storeId || me.role === "pelanggan") redirect("/login");
+  if (!me || !me.storeId) redirect("/login");
   const isManager = me.role !== "kasir";
   const supabase = createClient();
   const branchId = await getActiveBranchId(me.storeId, me.userId);
