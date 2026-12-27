@@ -8,6 +8,7 @@ import { loginAccount, signupAccount, type AuthResult } from "@/app/auth-actions
 function LoginForm() {
   const params = useSearchParams();
   const callbackError = params.get("auth") === "callback_error";
+  const idleExpired = params.get("reason") === "idle";
   const [mode, setMode] = useState<"masuk" | "daftar">(
     params.get("mode") === "daftar" ? "daftar" : "masuk"
   );
@@ -51,6 +52,9 @@ function LoginForm() {
 
         {callbackError && (
           <p role="alert" className="mb-4 text-sm text-red-700">Tautan verifikasi atau pemulihan tidak valid atau sudah kedaluwarsa. Minta tautan baru.</p>
+        )}
+        {idleExpired && (
+          <p role="status" className="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Sesi berakhir setelah 30 menit tanpa aktivitas. Silakan masuk kembali.</p>
         )}
         <form action={submit} className="space-y-4">
           {mode === "daftar" && (
