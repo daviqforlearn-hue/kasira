@@ -36,7 +36,6 @@ test.describe("30-minute idle session policy", () => {
     expect(parseActivityTimestamp(String(now + 10 * 60 * 1000), now)).toBeNull();
     expect(resolveLastActivity(null, null, now)).toBe(now);
   });
-});
 
   test("server guard fails closed when the activity cookie is missing or invalid", () => {
     const now = 1_800_000_000_000;
@@ -45,3 +44,4 @@ test.describe("30-minute idle session policy", () => {
     expect(isIdleCookieExpired(String(now - IDLE_SESSION_MS), now)).toBe(true);
     expect(isIdleCookieExpired(String(now - 1000), now)).toBe(false);
   });
+});
