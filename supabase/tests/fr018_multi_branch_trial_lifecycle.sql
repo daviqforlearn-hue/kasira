@@ -80,10 +80,21 @@ begin
     if sqlerrm='Expired trial was allowed to create another branch' then raise; end if;
   end;
 
-  update public.stores set plan='multi' where id=v_store;
-  if not exists(select 1 from public.stores where id=v_store and plan='multi' and trial_status='converted') then
-    raise exception 'Paid upgrade did not mark trial converted';
+  update public.stores set plan='toko' where id=v_store;
+  if not exists(select 1 from public.stores where id=v_store and plan='toko' and trial_status='converted') then
+    raise exception 'Toko upgrade did not mark trial converted';
   end if;
+  if not exists(select 1 from public.store_branches where id=v_extra and not active and trial_deactivated_at is not null) then
+    raise exception 'Toko upgrade must keep extra branches paused';
+  end if;
+  if (select count(*) from public.store_members where store_id=v_store and role='kasir' and active)<>2 then
+    raise exception 'Toko upgrade did not restore unlimited cashier accounts';
+  end if;
+  if not exists(select 1 from public.branch_members where branch_id=v_primary and user_id=v_cashier1 and active) then
+    raise exception 'Toko upgrade did not restore primary branch assignment';
+  end if;
+
+  update public.stores set plan='multi' where id=v_store;
   if not exists(select 1 from public.store_branches where id=v_extra and active and trial_deactivated_at is null) then
     raise exception 'Multi upgrade did not restore additional branch';
   end if;
