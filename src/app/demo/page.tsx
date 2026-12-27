@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 
 type Role = "owner" | "staff" | "customer";
-type Product = { id: number; sku: string; name: string; category: string; price: number; cost: number; stock: number; variantLabel?: string; minStock?: number; expiryDate?: string; warrantyMonths?: number };
+type Product = { id: number; sku: string; name: string; category: string; price: number; cost: number; stock: number; variantLabel?: string; minStock?: number; expiryDate?: string; warrantyMonths?: number; serialTracking?: boolean };
+type DemoSerial = { id: string; productId: number; branchId: number; status: "tersedia" | "terjual" | "garansi" | "hilang"; saleId?: string; warrantyUntil?: string };
 type DemoCustomer = { id: string; name: string; memberCode: string; discountPercent: number };
 type Sale = { id: string; time: string; items: number; total: number; cost: number; method: string; cashier: string; branchId?: number; customerName?: string; memberDiscountPercent?: number };
 type Promotion = { id: number; name: string; code: string; percent: number; active: boolean };
@@ -25,7 +26,13 @@ const initialProducts: Product[] = [
   { id: 8, sku: "899100280008", name: "Sabun Mandi", category: "Kebutuhan", price: 5000, cost: 3200, stock: 27 },
   { id: 9, sku: "899100290009", name: "Telur Ayam 1 kg", category: "Sembako", price: 29000, cost: 25500, stock: 9 },
   { id: 10, sku: "899100300010", name: "Minyak Goreng 1 L", category: "Sembako", price: 18500, cost: 16200, stock: 15 },
+  { id: 11, sku: "899100310011", name: "Router Wi-Fi AX1500", category: "Perangkat", price: 399000, cost: 280000, stock: 2, serialTracking: true, warrantyMonths: 12 },
 ].map(p => ({ ...p, minStock: 5, ...(p.id === 1 ? { expiryDate: dateAfter(4) } : {}), ...(p.id === 2 ? { expiryDate: dateAfter(18) } : {}) }));
+const initialDemoSerials: DemoSerial[] = [
+  { id: "KSR-AX-0001", productId: 11, branchId: 1, status: "tersedia" },
+  { id: "KSR-AX-0002", productId: 11, branchId: 1, status: "tersedia" },
+  { id: "KSR-AX-0003", productId: 11, branchId: 2, status: "tersedia" },
+];
 const initialDemoCustomers: DemoCustomer[] = [
   { id: "member-demo-1", name: "Member Demo", memberCode: "MBR-0001", discountPercent: 5 },
   { id: "member-demo-2", name: "Member Prioritas", memberCode: "MBR-0002", discountPercent: 10 },
@@ -41,6 +48,10 @@ const clock = () => new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: 
 export default function DemoPage() {
   const [role, setRole] = useState<Role>("owner");
   const [products, setProducts] = useState(initialProducts);
+  const [serials, setSerials] = useState<DemoSerial[]>(initialDemoSerials);
+  const [serialInput, setSerialInput] = useState("");
+  const [serialProductId, setSerialProductId] = useState(11);
+  const [productSerialTracking, setProductSerialTracking] = useState(false);
   const [sales, setSales] = useState(initialSales);
   const [staffCart, setStaffCart] = useState<Record<number, number>>({});
   const [query, setQuery] = useState("");
@@ -138,6 +149,12 @@ export default function DemoPage() {
     if (!cartRows.length) return setNotice("Pilih produk terlebih dahulu.");
     const unavailable = cartRows.find(p => p.stock < p.qty);
     if (unavailable) return setNotice(`Stok ${unavailable.name} berubah dan tidak mencukupi. Perbarui keranjang.`);
+    const serialRows = cartRows.filter(p => p.serialTracking);
+    if (!isOnline && serialRows.length) return setNotice("Produk bernomor seri harus diproses online agar nomor unit tercatat dengan benar.");
+    for (const product of serialRows) {
+      const available = serials.filter(s => s.productId === product.id && s.branchId === activeBranchId && s.status === "tersedia").length;
+      if (available < product.qty) return setNotice(`Nomor seri ${product.name} belum cukup. Tersedia ${available}, dibutuhkan ${product.qty}.`);
+    }
     if (!isOnline && method !== "Tunai") return setNotice("Saat offline hanya pembayaran tunai yang dapat masuk antrean.");
     if (method === "Tunai" && (!Number.isSafeInteger(received) || received < total)) return setNotice("Uang diterima harus berupa angka rupiah bulat dan mencukupi.");
     if (!isOnline) {
@@ -147,9 +164,43 @@ export default function DemoPage() {
       return;
     }
     const sale: Sale = { id: `KS-${1049 + sales.length - initialSales.length}`, time: clock(), items: cartRows.reduce((n, p) => n + p.qty, 0), total, cost: cartRows.reduce((n, p) => n + p.cost * p.qty, 0), method, cashier: "Ayu (Demo)", branchId: activeBranchId, customerName: selectedCustomer?.name ?? "Pelanggan umum", memberDiscountPercent };
+    if (serialRows.length) {
+      setSerials(current => {
+        let next = [...current];
+        for (const product of serialRows) {
+          const selected = next.filter(s => s.productId === product.id && s.branchId === activeBranchId && s.status === "tersedia").slice(0, product.qty).map(s => s.id);
+          next = next.map(s => selected.includes(s.id) ? { ...s, status: "terjual", saleId: sale.id, warrantyUntil: product.warrantyMonths ? dateAfter(product.warrantyMonths * 30) : undefined } : s);
+        }
+        return next;
+      });
+    }
     setSales(current => [sale, ...current]);
     setBranchStocks(current => ({ ...current, [activeBranchId]: { ...current[activeBranchId], ...Object.fromEntries(cartRows.map(p => [p.id, (current[activeBranchId]?.[p.id] ?? 0) - p.qty])) } }));
     clearCart(); setCash("50000"); setNotice(`Transaksi ${sale.id} berhasil. ${method === "Tunai" ? `Kembalian ${money(change)}.` : "Pembayaran simulasi tercatat."}`);
+  }
+  function registerDemoSerial() {
+    const value = serialInput.trim();
+    const product = products.find(p => p.id === serialProductId);
+    if (!product?.serialTracking) return setNotice("Pilih produk yang menggunakan pelacakan nomor seri.");
+    if (value.length < 3 || value.length > 80) return setNotice("Nomor seri harus berisi 3–80 karakter.");
+    if (serials.some(s => s.id.toLowerCase() === value.toLowerCase())) return setNotice("Nomor seri sudah terdaftar.");
+    const available = serials.filter(s => s.productId === product.id && s.branchId === activeBranchId && s.status === "tersedia").length;
+    const stock = branchStocks[activeBranchId]?.[product.id] ?? 0;
+    if (available >= stock) return setNotice("Jumlah nomor seri tersedia tidak boleh melebihi stok cabang.");
+    setSerials(current => [...current, { id: value, productId: product.id, branchId: activeBranchId, status: "tersedia" }]);
+    setSerialInput(""); setNotice(`Nomor seri ${value} berhasil didaftarkan pada ${branches.find(b => b.id === activeBranchId)?.name}.`);
+  }
+  function resolveDemoSerial(id: string, action: "return" | "warranty" | "lost") {
+    const serial = serials.find(s => s.id === id);
+    if (!serial || serial.status !== "terjual") return setNotice("Nomor seri ini tidak sedang berstatus terjual.");
+    if (action === "return") {
+      setSerials(current => current.map(s => s.id === id ? { ...s, status: "tersedia", saleId: undefined, warrantyUntil: undefined } : s));
+      setBranchStocks(current => ({ ...current, [serial.branchId]: { ...current[serial.branchId], [serial.productId]: (current[serial.branchId]?.[serial.productId] ?? 0) + 1 } }));
+      setNotice(`Retur ${id} diterima sebagai barang layak jual; stok cabang dipulihkan.`);
+    } else {
+      setSerials(current => current.map(s => s.id === id ? { ...s, status: action === "warranty" ? "garansi" : "hilang" } : s));
+      setNotice(`Status nomor seri ${id} diperbarui: ${action === "warranty" ? "klaim garansi" : "hilang"}.`);
+    }
   }
   function createBranch() {
     const name = newBranchName.trim();
@@ -225,24 +276,25 @@ export default function DemoPage() {
       return;
     }
     if (editingProductId !== null) {
-      setProducts(current => current.map(p => p.id === editingProductId ? { ...p, name, sku, category: productCategory, price, cost, variantLabel: productVariantLabel.trim() || undefined, minStock, expiryDate: productExpiryDate || undefined, warrantyMonths: warrantyMonths ?? undefined } : p));
+      setProducts(current => current.map(p => p.id === editingProductId ? { ...p, name, sku, category: productCategory, price, cost, variantLabel: productVariantLabel.trim() || undefined, minStock, expiryDate: productExpiryDate || undefined, warrantyMonths: warrantyMonths ?? undefined, serialTracking: productSerialTracking } : p));
       setBranchStocks(current => ({ ...current, [activeBranchId]: { ...current[activeBranchId], [editingProductId]: stock } }));
       setNotice("Produk berhasil diperbarui.");
     } else {
       const id = Math.max(0, ...products.map(p => p.id)) + 1;
-      setProducts(current => [...current, { id, name, sku, category: productCategory, price, cost, stock: 0, variantLabel: productVariantLabel.trim() || undefined, minStock, expiryDate: productExpiryDate || undefined, warrantyMonths: warrantyMonths ?? undefined }]);
+      setProducts(current => [...current, { id, name, sku, category: productCategory, price, cost, stock: 0, variantLabel: productVariantLabel.trim() || undefined, minStock, expiryDate: productExpiryDate || undefined, warrantyMonths: warrantyMonths ?? undefined, serialTracking: productSerialTracking }]);
       setBranchStocks(current => Object.fromEntries(Object.entries(current).map(([branchId, stocks]) => [branchId, { ...stocks, [id]: Number(branchId) === activeBranchId ? stock : 0 }])));
       setNotice("Produk baru berhasil ditambahkan ke katalog demo.");
     }
-    setEditingProductId(null); setProductName(""); setProductSku(""); setProductCategory("Minuman"); setProductPrice(""); setProductCost(""); setProductStock("0"); setProductVariantLabel(""); setProductMinStock("5"); setProductExpiryDate(""); setProductWarrantyMonths("");
+    setEditingProductId(null); setProductName(""); setProductSku(""); setProductCategory("Minuman"); setProductPrice(""); setProductCost(""); setProductStock("0"); setProductVariantLabel(""); setProductMinStock("5"); setProductExpiryDate(""); setProductWarrantyMonths(""); setProductSerialTracking(false);
   }
   function editProduct(product: Product) {
     setEditingProductId(product.id); setProductName(product.name); setProductSku(product.sku);
-    setProductCategory(product.category); setProductPrice(String(product.price)); setProductCost(String(product.cost)); setProductStock(String(product.stock)); setProductVariantLabel(product.variantLabel ?? ""); setProductMinStock(String(product.minStock ?? 5)); setProductExpiryDate(product.expiryDate ?? ""); setProductWarrantyMonths(product.warrantyMonths == null ? "" : String(product.warrantyMonths));
+    setProductCategory(product.category); setProductPrice(String(product.price)); setProductCost(String(product.cost)); setProductStock(String(product.stock)); setProductVariantLabel(product.variantLabel ?? ""); setProductMinStock(String(product.minStock ?? 5)); setProductExpiryDate(product.expiryDate ?? ""); setProductWarrantyMonths(product.warrantyMonths == null ? "" : String(product.warrantyMonths)); setProductSerialTracking(!!product.serialTracking);
     setNotice("Mode edit produk: ubah data lalu simpan.");
   }
   function removeProduct(product: Product) {
     setProducts(current => current.filter(p => p.id !== product.id));
+    setSerials(current => current.filter(s => s.productId !== product.id));
     setBranchStocks(current => Object.fromEntries(Object.entries(current).map(([branchId, stocks]) => { const next = { ...stocks }; delete next[product.id]; return [branchId, next]; })));
     setStaffCart(current => { const next = { ...current }; delete next[product.id]; return next; });
     if (editingProductId === product.id) setEditingProductId(null);
@@ -262,7 +314,7 @@ export default function DemoPage() {
     setNotice("Event diskon dibuat dan langsung aktif pada checkout demo.");
   }
   function resetDemo() {
-    setProducts(initialProducts); setSales(initialSales);
+    setProducts(initialProducts); setSerials(initialDemoSerials); setSerialInput(""); setSerialProductId(11); setProductSerialTracking(false); setSales(initialSales);
     setBranches([{ id: 1, name: "Cabang Utama" }, { id: 2, name: "Cabang Seulawah" }]); setActiveBranchId(1); setTransferTargetId(2); setNewBranchName("");
     setBranchStocks({ 1: Object.fromEntries(initialProducts.map(p => [p.id, p.stock])), 2: Object.fromEntries(initialProducts.map(p => [p.id, Math.max(0, Math.floor(p.stock / 2))])) });
     setIsOnline(true); setOfflineQueue([]);
@@ -327,8 +379,19 @@ export default function DemoPage() {
               <label className="text-xs font-semibold">Stok minimum<input type="number" min="0" value={productMinStock} onChange={e => setProductMinStock(e.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm font-normal"/></label>
               <label className="text-xs font-semibold">Kedaluwarsa<input type="date" value={productExpiryDate} onChange={e => setProductExpiryDate(e.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm font-normal"/></label>
               <label className="text-xs font-semibold">Garansi (bulan)<input type="number" min="0" max="120" value={productWarrantyMonths} onChange={e => setProductWarrantyMonths(e.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm font-normal"/></label>
+              <label className="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" checked={productSerialTracking} onChange={e => setProductSerialTracking(e.target.checked)} /> Lacak nomor seri per unit</label>
               <div className="flex items-end gap-2 lg:col-span-6"><button className="rounded-lg bg-emerald-950 px-4 py-2.5 text-sm font-bold text-lime-200">{editingProductId === null ? "Tambah produk" : "Simpan perubahan"}</button>{editingProductId !== null && <button type="button" onClick={() => { setEditingProductId(null); setProductName(""); setProductSku(""); setProductPrice(""); setProductCost(""); setProductStock("0"); setProductVariantLabel(""); setProductMinStock("5"); setProductExpiryDate(""); setProductWarrantyMonths(""); }} className="rounded-lg border px-4 py-2.5 text-sm font-semibold">Batal edit</button>}</div>
             </form>
+          </section>
+          <section className="rounded-2xl border bg-white p-5 shadow-sm">
+            <h3 className="font-bold">Nomor seri, penjualan, dan garansi</h3>
+            <p className="mt-1 text-xs text-slate-500">Daftarkan nomor seri per unit. Penjualan produk terlacak wajib mengambil nomor seri tersedia; retur layak jual mengembalikan unit ke stok.</p>
+            <form onSubmit={e => { e.preventDefault(); registerDemoSerial(); }} className="mt-4 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+              <select aria-label="Produk bernomor seri" value={serialProductId} onChange={e => setSerialProductId(Number(e.target.value))} className="rounded-lg border px-3 py-2 text-sm">{products.filter(p => p.serialTracking).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+              <input aria-label="Nomor seri baru" value={serialInput} onChange={e => setSerialInput(e.target.value)} placeholder="Masukkan nomor seri" maxLength={80} className="rounded-lg border px-3 py-2 text-sm" />
+              <button className="rounded-lg bg-emerald-900 px-4 py-2 text-sm font-bold text-white">Daftarkan nomor seri</button>
+            </form>
+            <div className="mt-4 space-y-2">{serials.filter(s => s.branchId === activeBranchId).map(s => <div key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm"><div><strong>{s.id}</strong><p className="text-xs text-slate-500">{products.find(p => p.id === s.productId)?.name ?? "Produk"} · {s.status}{s.saleId ? ` · ${s.saleId}` : ""}{s.warrantyUntil ? ` · Garansi sampai ${s.warrantyUntil}` : ""}</p></div>{s.status === "terjual" && <div className="flex gap-2"><button onClick={() => resolveDemoSerial(s.id,"return")} className="rounded-lg border px-3 py-1.5 text-xs font-semibold">Retur layak jual</button><button onClick={() => resolveDemoSerial(s.id,"warranty")} className="rounded-lg border px-3 py-1.5 text-xs font-semibold">Klaim garansi</button><button onClick={() => resolveDemoSerial(s.id,"lost")} className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700">Tandai hilang</button></div>}</div>)}{!serials.some(s => s.branchId === activeBranchId) && <p className="text-sm text-slate-400">Belum ada nomor seri pada cabang ini.</p>}</div>
           </section>
           <section className="rounded-2xl border border-amber-200 bg-amber-50/50 p-5">
             <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold text-amber-950">Peringatan kedaluwarsa</h3><p className="mt-1 text-xs text-amber-900/70">Produk aktif dengan tanggal kedaluwarsa dalam 30 hari atau sudah terlewat.</p></div><span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-amber-900">{expiryAlerts.length} produk</span></div>
