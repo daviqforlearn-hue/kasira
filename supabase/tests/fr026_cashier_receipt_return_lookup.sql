@@ -8,7 +8,9 @@ declare
   v_store uuid;
   v_branch uuid;
   v_shift uuid;
+  v_cashier_shift uuid;
   v_sale uuid;
+  v_own_sale uuid;
   v_item uuid;
   v_other_sale uuid;
   v_other_item uuid;
@@ -34,6 +36,9 @@ begin
   values(v_branch,v_store,v_cashier,'kasir',true)
   on conflict(branch_id,user_id) do update set active=true,role='kasir';
 
+  insert into public.cashier_shifts(store_id,branch_id,cashier_id,cashier_email,opening_cash,status)
+  values(v_store,v_branch,v_cashier,'s06-cashier@kasira.test',0,'open') returning id into v_cashier_shift;
+
   perform set_config('request.jwt.claim.sub',v_owner::text,true);
   perform set_config('request.jwt.claims',jsonb_build_object('sub',v_owner::text,'role','authenticated')::text,true);
   insert into public.cashier_shifts(store_id,branch_id,cashier_id,cashier_email,opening_cash,status)
@@ -42,6 +47,8 @@ begin
   values(v_store,v_branch,v_owner,v_shift,10000,10000,0,'tunai','selesai',10000) returning id into v_sale;
   insert into public.sale_items(sale_id,product_id,name,qty,price,subtotal,discount_amount,line_total)
   values(v_sale,null,'Produk uji',1,10000,10000,0,10000) returning id into v_item;
+  insert into public.sales(store_id,branch_id,cashier_id,shift_id,total,paid,change_amount,method,status,subtotal)
+  values(v_store,v_branch,v_cashier,v_cashier_shift,7000,7000,0,'tunai','selesai',7000) returning id into v_own_sale;
   insert into public.sales(store_id,branch_id,cashier_id,shift_id,total,paid,change_amount,method,status,subtotal)
   values(v_store,v_branch,v_owner,v_shift,20000,20000,0,'tunai','selesai',20000) returning id into v_other_sale;
   insert into public.sale_items(sale_id,product_id,name,qty,price,subtotal,discount_amount,line_total)
@@ -58,8 +65,12 @@ begin
   perform set_config('request.jwt.claims',jsonb_build_object('sub',v_cashier::text,'role','authenticated')::text,true);
   set local role authenticated;
 
-  if exists(select 1 from public.search_sale_history(v_store,v_branch,null,null,now()-interval '1 day',now()+interval '1 day',100,0)) then
-    raise exception 'Cashier history must not reveal another cashier transaction';
+  select count(*) into v_count from public.search_sale_history(v_store,v_branch,null,null,now()-interval '1 day',now()+interval '1 day',100,0);
+  if v_count<>1 or not exists(select 1 from public.search_sale_history(v_store,v_branch,null,null,now()-interval '1 day',now()+interval '1 day',100,0) where sale_id=v_own_sale) then
+    raise exception 'Cashier history must show own sale only; found % rows',v_count;
+  end if;
+  if exists(select 1 from public.search_sale_history(v_store,v_branch,left(upper(replace(v_sale::text,'-','')),8),null,now()-interval '1 day',now()+interval '1 day',100,0)) then
+    raise exception 'Cashier history search must not reveal another cashier receipt';
   end if;
   if exists(select 1 from public.cashier_shifts where id=v_shift) then
     raise exception 'Cashier must not read another cashier shift';
