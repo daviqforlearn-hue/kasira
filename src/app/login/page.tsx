@@ -9,6 +9,7 @@ function LoginForm() {
   const params = useSearchParams();
   const callbackError = params.get("auth") === "callback_error";
   const idleExpired = params.get("reason") === "idle";
+  const signupEnabled = process.env.NEXT_PUBLIC_SIGNUP_ENABLED === "true";
   const [mode, setMode] = useState<"masuk" | "daftar">(
     params.get("mode") === "daftar" ? "daftar" : "masuk"
   );
@@ -20,6 +21,10 @@ function LoginForm() {
   function submit(formData: FormData) {
     setError(null);
     setInfo(null);
+    if (mode === "daftar" && !signupEnabled) {
+      setInfo("Pendaftaran akun sementara ditutup sampai peluncuran Kasira. Kamu tetap bisa mencoba demo.");
+      return;
+    }
     formData.set("account_type", accountType);
     start(async () => {
       const res: AuthResult = mode === "masuk"
@@ -56,7 +61,7 @@ function LoginForm() {
         {idleExpired && (
           <p role="status" className="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Sesi berakhir setelah 30 menit tanpa aktivitas. Silakan masuk kembali.</p>
         )}
-        <form action={submit} className="space-y-4">
+        {mode === "daftar" && !signupEnabled ? <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"><p className="font-semibold">Pendaftaran belum dibuka</p><p className="mt-1 leading-6">Pembuatan akun baru akan dibuka setelah seluruh persiapan Kasira selesai. Untuk sekarang, kamu tetap bisa menjelajahi demo tanpa membuat akun.</p><Link href="/demo" className="mt-3 inline-flex rounded-full bg-emerald-900 px-4 py-2 text-xs font-semibold text-white">Jelajahi demo</Link></div> : <form action={submit} className="space-y-4">
           {mode === "daftar" && (
             <>
               <fieldset className="space-y-2">
@@ -151,7 +156,7 @@ function LoginForm() {
           >
             {pending ? "Memproses..." : mode === "masuk" ? "Masuk" : "Buat akun"}
           </button>
-        </form>
+        </form>}
       </div>
     </div>
   );
