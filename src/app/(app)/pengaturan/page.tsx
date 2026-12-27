@@ -34,7 +34,10 @@ export default async function PengaturanPage() {
     supabase.from("stores").select("id, name, address, payment_methods, plan, trial_started_at, trial_ends_at, trial_status, business_type, logo_url, tax_enabled, tax_rate, rounding_increment, rounding_mode").single(),
     supabase.auth.getUser(),
   ]);
-  const plan = planInfo[store?.plan ?? "gratis"] ?? planInfo.gratis;\n  const trialActive = store?.trial_status === "active" && !!store.trial_ends_at && new Date(store.trial_ends_at).getTime() > Date.now();\n  const trialExpired = store?.trial_status === "expired";\n  const trialDaysRemaining = trialActive ? Math.max(0, Math.ceil((new Date(store.trial_ends_at!).getTime() - Date.now()) / 86400000)) : 0;
+  const plan = planInfo[store?.plan ?? "gratis"] ?? planInfo.gratis;
+  const trialActive = store?.trial_status === "active" && !!store.trial_ends_at && new Date(store.trial_ends_at).getTime() > Date.now();
+  const trialExpired = store?.trial_status === "expired";
+  const trialDaysRemaining = trialActive ? Math.max(0, Math.ceil((new Date(store.trial_ends_at!).getTime() - Date.now()) / 86400000)) : 0;
 
   return (
     <div className="max-w-xl space-y-8">
@@ -180,7 +183,20 @@ export default async function PengaturanPage() {
                 </li>
               ))}
             </ul>
-            {trialActive && (\n              <div className="rounded-xl border border-forest/15 bg-sand/40 p-4">\n                <p className="text-sm font-semibold text-forest">Masa uji coba Multi-cabang</p>\n                <p className="mt-1 text-sm text-ink/65">Tersisa {trialDaysRemaining} hari. Trial berakhir {new Date(store.trial_ends_at!).toLocaleString("id-ID", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Jakarta" })} WIB.</p>\n                <p className="mt-2 text-xs text-ink/55">Tidak perlu kartu pembayaran dan tidak ada tagihan otomatis. Setelah berakhir, paket kembali ke Gratis. Data tetap disimpan; cabang tambahan dan staf yang hanya ditugaskan di sana menjadi nonaktif sampai upgrade.</p>\n              </div>\n            )}\n            {trialExpired && (\n              <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">\n                <p className="text-sm font-semibold text-amber-900">Masa trial telah berakhir</p>\n                <p className="mt-1 text-sm text-amber-900/80">Paket sekarang mengikuti batas Gratis. Cabang tambahan, penugasan staf, produk, dan riwayat transaksi tetap tersimpan; cabang tambahan tidak dihapus dan dapat diaktifkan kembali setelah upgrade.</p>\n              </div>\n            )}\n            <div className="space-y-3 border-t border-forest/10 pt-4">
+            {trialActive && (
+              <div className="rounded-xl border border-forest/15 bg-sand/40 p-4">
+                <p className="text-sm font-semibold text-forest">Masa uji coba Multi-cabang</p>
+                <p className="mt-1 text-sm text-ink/65">Tersisa {trialDaysRemaining} hari. Trial berakhir {new Date(store.trial_ends_at!).toLocaleString("id-ID", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Jakarta" })} WIB.</p>
+                <p className="mt-2 text-xs text-ink/55">Tidak perlu kartu pembayaran dan tidak ada tagihan otomatis. Setelah berakhir, paket kembali ke Gratis. Data tetap disimpan; cabang tambahan dan staf yang hanya ditugaskan di sana menjadi nonaktif sampai upgrade.</p>
+              </div>
+            )}
+            {trialExpired && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+                <p className="text-sm font-semibold text-amber-900">Masa trial telah berakhir</p>
+                <p className="mt-1 text-sm text-amber-900/80">Paket sekarang mengikuti batas Gratis. Cabang tambahan, penugasan staf, produk, dan riwayat transaksi tetap tersimpan; cabang tambahan tidak dihapus dan dapat diaktifkan kembali setelah upgrade.</p>
+              </div>
+            )}
+            <div className="space-y-3 border-t border-forest/10 pt-4">
               {store?.plan === "gratis" ? (
                 <p className="text-sm text-ink/60">Paket Gratis aktif. Untuk meminta aktivasi paket berbayar, hubungi tim Kasira melalui halaman kontak. Paket tidak akan berubah sebelum aktivasi dikonfirmasi.</p>
               ) : store?.plan === "multi" ? (
