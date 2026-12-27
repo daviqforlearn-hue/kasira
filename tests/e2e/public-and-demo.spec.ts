@@ -10,6 +10,11 @@ test.describe("public website screens W01–W04", () => {
     });
   }
 
+  test("login explains when a session expires after 30 minutes of inactivity", async ({ page }) => {
+    await page.goto("/login?reason=idle");
+    await expect(page.getByRole("status")).toContainText("Sesi berakhir setelah 30 menit tanpa aktivitas");
+  });
+
   test("pricing page clearly explains the 14-day Multi-cabang trial", async ({ page }) => {
     await page.goto("/harga");
     await expect(page.getByText(/Coba seluruh fitur Multi-cabang selama 14 hari/)).toBeVisible();
@@ -144,19 +149,24 @@ test.describe("public demo role and branch workflows", () => {
     }
   });
 
-  test("touch controls meet the SRS 48px target on phones", async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 800 });
-    await page.goto("/demo");
-    await page.getByRole("button", { name: /Staf \/ Kasir/ }).click();
-    const undersized = await page.locator("button:visible").evaluateAll((buttons) =>
-      buttons.flatMap((button) => {
-        const rect = button.getBoundingClientRect();
-        return rect.width < 48 || rect.height < 48
-          ? [{ label: (button.textContent ?? "").trim().slice(0, 40), width: rect.width, height: rect.height }]
-          : [];
-      }),
-    );
-    expect(undersized).toEqual([]);
+  test("touch controls meet the SRS 48px target on phones and tablets", async ({ browser }) => {
+    for (const viewport of [{ width: 360, height: 800 }, { width: 1024, height: 768 }]) {
+      const context = await browser.newContext({ viewport, hasTouch: true });
+      const page = await context.newPage();
+      await page.goto("/demo");
+      expect(await page.evaluate(() => window.matchMedia("(pointer: coarse)").matches)).toBe(true);
+      await page.getByRole("button", { name: /Staf \/ Kasir/ }).click();
+      const undersized = await page.locator("button:visible").evaluateAll((buttons) =>
+        buttons.flatMap((button) => {
+          const rect = button.getBoundingClientRect();
+          return rect.width < 48 || rect.height < 48
+            ? [{ label: (button.textContent ?? "").trim().slice(0, 40), width: rect.width, height: rect.height }]
+            : [];
+        }),
+      );
+      expect(undersized).toEqual([]);
+      await context.close();
+    }
   });
 });
 
