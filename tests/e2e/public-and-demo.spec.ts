@@ -221,7 +221,7 @@ test("store, rental and UMKM demos expose separate role workspaces", async ({ pa
   await page.getByLabel("Tarif per hari").fill("850000");
   await page.getByRole("button", { name: "Tambah armada demo" }).click();
   await expect(page.getByRole("status")).toContainText("Armada Toyota Fortuner Demo berhasil ditambahkan");
-  await expect(page.getByText("Toyota Fortuner Demo")).toBeVisible();
+  await expect(page.getByText("Toyota Fortuner Demo", { exact: true })).toBeVisible();
 
   const bookingStart = await page.evaluate(() => {
     const date = new Date();
