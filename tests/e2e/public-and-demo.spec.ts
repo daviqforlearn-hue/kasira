@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { resolveStoreWorkspaceRole } from "../../src/lib/role-scope";
 
 test.describe("public website screens W01–W04", () => {
   for (const route of ["/", "/fitur", "/harga", "/kontak"]) {
