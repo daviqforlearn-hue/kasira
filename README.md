@@ -20,6 +20,7 @@ Aplikasi kasir dan pengelolaan toko berbasis Next.js App Router, Tailwind CSS, d
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    - `SUPABASE_SERVICE_ROLE_KEY` (server-only, jangan gunakan prefix `NEXT_PUBLIC_`)
    - `NEXT_PUBLIC_SITE_URL` (URL aplikasi untuk callback Auth)
+   - `SIGNUP_ENABLED=true` dan `NEXT_PUBLIC_SIGNUP_ENABLED=true` hanya setelah peluncuran siap; tanpa kedua flag tersebut pendaftaran akun tetap ditutup.
 4. Terapkan seluruh file dalam `supabase/migrations/` secara berurutan pada database baru.
 5. Instal dependensi dan jalankan:
    ```bash
