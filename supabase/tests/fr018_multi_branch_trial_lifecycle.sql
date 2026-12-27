@@ -15,6 +15,8 @@ declare
   v_definition text;
   v_expire_position integer;
   v_plan_position integer;
+  v_auth_position integer;
+  v_store_position integer;
 begin
   insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
   values(v_owner,'authenticated','authenticated','fr018-owner-'||replace(v_owner::text,'-','')||'@kasira.test','',now(),'{}',
@@ -147,9 +149,14 @@ begin
   ] loop
     v_definition:=lower(pg_get_functiondef(v_signature::regprocedure));
     v_expire_position:=position('perform private.expire_store_trials()' in v_definition);
+    v_auth_position:=position('if auth.uid() is null' in v_definition);
+    v_store_position:=position('if p_store_id is null' in v_definition);
     v_plan_position:=position('select plan into v_plan' in v_definition);
-    if v_expire_position=0 or (v_plan_position>0 and v_expire_position>v_plan_position) then
-      raise exception 'Checkout does not synchronously expire trials before plan limits: %',v_signature;
+    if v_expire_position=0
+       or v_auth_position=0 or v_store_position=0
+       or v_expire_position<v_auth_position or v_expire_position<v_store_position
+       or (v_plan_position>0 and v_expire_position>v_plan_position) then
+      raise exception 'Checkout must authenticate and authorize the store before synchronous trial expiry, and expire before plan limits: %',v_signature;
     end if;
   end loop;
 end;
