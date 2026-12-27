@@ -1037,7 +1037,7 @@ export async function importProductsFromCsv(formData: FormData): Promise<CsvImpo
     const unknown = headers.filter((header) => !allowed.has(header));
     if (unknown.length) return { error: `Kolom tidak dikenal: ${unknown.join(", ")}.` };
   }
-  const index = (name: string) => headers.indexOf(mapping[name] ?? name);
+  const index = (name: string) => headers.indexOf(rawMapping ? (mapping[name] ?? "") : name);
   const cell = (cells: string[], name: string) => index(name) < 0 ? "" : String(cells[index(name)] ?? "").trim();
 
   const supabase = createClient();
