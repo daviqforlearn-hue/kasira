@@ -54,7 +54,7 @@ jobs:
           } > "$RUNNER_TEMP/kasira-backup/MANIFEST.txt"
           rm -f "$RUNNER_TEMP/kasira-backup/kasira.dump" "$RUNNER_TEMP/kasira-backup/contents.txt"
 
-      - name: Store encrypted backup for 30 days
+      - name: Store encrypted backup for 7 days
         uses: actions/upload-artifact@v4
         with:
           name: kasira-db-backup-${{ github.run_id }}
@@ -63,4 +63,4 @@ jobs:
             ${{ runner.temp }}/kasira-backup/SHA256SUMS
             ${{ runner.temp }}/kasira-backup/MANIFEST.txt
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 7
