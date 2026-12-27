@@ -220,10 +220,23 @@ test("store, rental and UMKM demos expose separate role workspaces", async ({ pa
   await page.getByLabel("Nomor polisi").fill("BL 7777 XY");
   await page.getByLabel("Tarif per hari").fill("850000");
   await page.getByRole("button", { name: "Tambah armada demo" }).click();
+  await expect(page.getByRole("status")).toContainText("Armada Toyota Fortuner Demo berhasil ditambahkan");
   await expect(page.getByText("Toyota Fortuner Demo")).toBeVisible();
 
+  const bookingStart = await page.evaluate(() => {
+    const date = new Date();
+    date.setDate(date.getDate() + 2);
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  });
+  const bookingEnd = await page.evaluate(() => {
+    const date = new Date();
+    date.setDate(date.getDate() + 4);
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  });
   await page.getByLabel("Nama pelanggan").fill("Budi Demo");
-  await page.getByLabel("Armada").selectOption("2");
+  await page.getByLabel("Armada").selectOption("4");
+  await page.getByLabel("Mulai").fill(bookingStart);
+  await page.getByLabel("Selesai").fill(bookingEnd);
   await page.getByRole("button", { name: "Simpan booking demo" }).click();
   await expect(page.getByRole("status")).toContainText("berhasil dibuat dan menunggu persetujuan");
 
