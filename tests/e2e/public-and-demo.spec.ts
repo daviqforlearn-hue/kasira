@@ -153,7 +153,7 @@ test.describe("public demo role and branch workflows", () => {
     for (const viewport of [{ width: 360, height: 800 }, { width: 1024, height: 768 }]) {
       const context = await browser.newContext({ viewport, hasTouch: true });
       const page = await context.newPage();
-      await page.goto("/demo");
+      await page.goto("http://127.0.0.1:3000/demo");
       expect(await page.evaluate(() => window.matchMedia("(pointer: coarse)").matches)).toBe(true);
       await page.getByRole("button", { name: /Staf Toko \/ Kasir/ }).click();
       const undersized = await page.locator("button:visible").evaluateAll((buttons) =>
