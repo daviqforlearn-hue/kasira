@@ -71,13 +71,13 @@ export default function IdleLogout() {
       if (expired) return;
       expired = true;
       if (timer) clearTimeout(timer);
-      clearActivity();
       try {
         await supabase.auth.signOut();
+        clearActivity();
       } catch {
-        // Always redirect locally even when the network is unavailable.
+        // Keep the stale timestamp so middleware can still enforce expiry on the next request.
       }
-      router.replace("/login");
+      router.replace("/login?reason=idle");
     };
 
     const schedule = () => {
