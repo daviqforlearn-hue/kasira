@@ -89,6 +89,8 @@ begin
  insert into public.product_categories(store_id,branch_id,name)
  values(v_store,v_branch2,'Kategori Cabang2 FR019') returning id into v_category_branch2;
  v_transfer:=public.create_inventory_transfer(v_src,v_dst,2,'Acceptance transfer');
+ perform set_config('test.transfer_source_product',v_src::text,true);
+ perform set_config('test.transfer_destination_product',v_dst::text,true);
  if (select stock from public.products where id=v_src)<>3 or (select stock from public.products where id=v_dst)<>2 then raise exception 'Transfer stock balances incorrect'; end if;
  if (select count(*) from public.inventory_movements where reference_id=v_transfer and movement_type in('transfer_out','transfer_in'))<>2 then raise exception 'Transfer ledger must contain paired movements'; end if;
 
@@ -131,8 +133,6 @@ begin
  perform set_config('test.staff_id',v_staff::text,true);
  perform set_config('test.admin_id',v_admin::text,true);
  perform set_config('test.global_admin_id',v_global_admin::text,true);
- perform set_config('test.transfer_source_product',v_src::text,true);
- perform set_config('test.transfer_destination_product',v_dst::text,true);
 end $fr019$;
 
 set local role authenticated;
