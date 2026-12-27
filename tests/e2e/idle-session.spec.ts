@@ -39,6 +39,7 @@ test.describe("30-minute idle session policy", () => {
 });
 
   test("server guard fails closed when the activity cookie is missing or invalid", () => {
+    const now = 1_800_000_000_000;
     expect(isIdleCookieExpired(null, now)).toBe(true);
     expect(isIdleCookieExpired("invalid", now)).toBe(true);
     expect(isIdleCookieExpired(String(now - IDLE_SESSION_MS), now)).toBe(true);
