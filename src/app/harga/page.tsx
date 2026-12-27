@@ -14,7 +14,9 @@ const plans: { name: string; price: number; description: string; limits: string[
 ];
 
 const questions = [
-  ["Bagaimana cara kerja trial 14 hari?", "Setiap akun pemilik usaha baru mendapat akses penuh paket Multi-cabang selama 14 hari. Tidak perlu kartu pembayaran dan tidak ada tagihan otomatis. Setelah trial berakhir, akun kembali ke batas paket Gratis."],\n  ["Apa yang terjadi pada data dan cabang setelah trial?", "Data, produk, staf, dan riwayat transaksi tidak dihapus. Cabang utama tetap berjalan sesuai batas Gratis. Cabang tambahan dan penugasan staf di cabang tersebut dinonaktifkan sementara sampai paket Multi-cabang diaktifkan."],\n  ["Apakah paket Gratis punya batas waktu?", "Tidak. Setelah trial selesai, paket Gratis dapat digunakan tanpa batas waktu selama penggunaan masih sesuai dengan batas paket."],
+  ["Bagaimana cara kerja trial 14 hari?", "Setiap akun pemilik usaha baru mendapat akses penuh paket Multi-cabang selama 14 hari. Tidak perlu kartu pembayaran dan tidak ada tagihan otomatis. Setelah trial berakhir, akun kembali ke batas paket Gratis."],
+  ["Apa yang terjadi pada data dan cabang setelah trial?", "Data, produk, staf, dan riwayat transaksi tidak dihapus. Cabang utama tetap berjalan sesuai batas Gratis. Cabang tambahan dan penugasan staf di cabang tersebut dinonaktifkan sementara sampai paket Multi-cabang diaktifkan."],
+  ["Apakah paket Gratis punya batas waktu?", "Tidak. Setelah trial selesai, paket Gratis dapat digunakan tanpa batas waktu selama penggunaan masih sesuai dengan batas paket."],
   ["Apa yang terjadi jika usaha berkembang?", "Paket dapat disesuaikan dengan kebutuhan jumlah kasir dan cabang. Data operasional tetap mengikuti ketentuan akun."],
   ["Apakah ada biaya transaksi otomatis?", "Kasira mencatat metode pembayaran yang diterima toko. Paket ini tidak menyertakan payment gateway otomatis."],
 ];
