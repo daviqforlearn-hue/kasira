@@ -192,3 +192,24 @@ a {
 .kasira-demo .bg-white\/90 { background-color: rgba(255,250,241,.92); }
 .kasira-demo .text-emerald-900 { color: #0b4f3f !important; }
 .kasira-demo > header .text-emerald-900 { color: #f6f7e9 !important; }
+
+
+/* SRS touch target: at least 48×48 px on phones and touch-oriented screens. */
+@media (pointer: coarse), (max-width: 768px) {
+  button,
+  [role="button"] {
+    min-width: 48px;
+    min-height: 48px;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]),
+  select {
+    min-height: 48px;
+  }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    width: 24px;
+    height: 24px;
+  }
+}

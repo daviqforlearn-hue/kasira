@@ -143,6 +143,21 @@ test.describe("public demo role and branch workflows", () => {
       expect(width, `horizontal overflow at ${viewport.width}px`).toBeLessThanOrEqual(viewport.width + 1);
     }
   });
+
+  test("touch controls meet the SRS 48px target on phones", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto("/demo");
+    await page.getByRole("button", { name: /Staf \/ Kasir/ }).click();
+    const undersized = await page.locator("button:visible").evaluateAll((buttons) =>
+      buttons.flatMap((button) => {
+        const rect = button.getBoundingClientRect();
+        return rect.width < 48 || rect.height < 48
+          ? [{ label: (button.textContent ?? "").trim().slice(0, 40), width: rect.width, height: rect.height }]
+          : [];
+      }),
+    );
+    expect(undersized).toEqual([]);
+  });
 });
 
 test("demo serial lifecycle blocks offline sale and reconciles a return", async ({ page }) => {
