@@ -100,3 +100,16 @@ Release acceptance still required: verify the newest Preview commit, exercise ow
 - Latest code checkpoint commit `23251a8bd55048c8161e043a1db701151e75cc38` passed ESLint, TypeScript, Next.js production build, all 7 Playwright browser tests and the isolated PostgreSQL 16 backup/restore drill.
 - Security Advisor now reports only 12 intentional authenticated SECURITY DEFINER core RPCs; the separate `security_definer_rpc_access.sql` and `security_definer_rpc_grants.sql` checks pass. Performance Advisor reports no missing FK indexes. The remaining unused-index info findings are not treated as failures on empty Staging.
 - FR-024 variant model clarified: each product row carries its own variant label, SKU/barcode, price and branch-scoped stock; parent/child grouping is not implemented unless the SRS requires it. Demo mirrors variant labels, minimum stock, expiry and warranty duration, and uses customer-level member discount percentages like the real POS. It now includes per-unit serial registration, online sale assignment, offline-sale blocking, branch-aware transfer, return/restock and warranty claim/repair; Playwright verifies the offline guard, sale assignment and return/restock. Production authenticated serial workflows remain subject to real-tenant browser acceptance. The stale Multi-cabang warning in Settings was corrected to link to the active branch-management page, and the serial registration selector now only lists products with per-unit serial tracking enabled.
+
+
+## FR-018 trial lifecycle implementation — 2026-12-28
+
+- New owner signups receive a 14-day Multi-cabang trial; existing accounts are not silently enrolled.
+- No card is required and no automatic billing/payment gateway is configured.
+- Trial expiry runs every minute and returns the store to Gratis. The primary branch remains active; additional branches and their branch assignments are deactivated, not deleted. Products, inventory, users, and transaction history remain stored.
+- The branch-creation RPC rejects additional branches when the trial has expired, even before the scheduled job processes the expiry.
+- A paid plan change during an active trial marks the trial as converted instead of allowing the expiry job to downgrade the paid account.
+- Settings and public pricing pages explain the trial duration, no-auto-charge policy, expiry and data retention. Branch management reflects expired-trial restrictions.
+- Added rollback-safe Staging acceptance: `supabase/tests/fr018_multi_branch_trial_lifecycle.sql`. It verifies exact 14-day signup provisioning, primary-branch retention, additional-branch deactivation, product/stock retention and branch-creation rejection after expiry.
+- Staging regression: all 24 SQL acceptance/security/performance scripts passed after the migration. Migration parity is 102 local files / 102 Staging versions. Trial expiry cron is installed. Post-test fixtures are empty; no critical Supabase Advisor issues.
+- Remaining release gates: current Preview browser acceptance for signup, countdown, expiry and paid upgrade; verify branch-scoped staff behavior with real owner/staff accounts; continue not to merge or promote until the full release checklist passes.
