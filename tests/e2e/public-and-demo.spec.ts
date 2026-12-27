@@ -75,3 +75,23 @@ test.describe("public demo role and branch workflows", () => {
     }
   });
 });
+
+test("demo serial lifecycle blocks offline sale and reconciles a return", async ({ page }) => {
+  await page.goto("/demo");
+  await page.getByRole("button", { name: /Staf \/ Kasir/ }).click();
+
+  await page.getByRole("button", { name: /Online · klik untuk offline/ }).click();
+  await page.getByRole("button", { name: /Router Wi-Fi AX1500/ }).click();
+  await page.getByRole("button", { name: "Selesaikan transaksi" }).click();
+  await expect(page.getByRole("status")).toContainText("Produk bernomor seri harus diproses online");
+
+  await page.getByRole("button", { name: /Offline · klik untuk online/ }).click();
+  await page.getByLabel("Uang diterima").fill("500000");
+  await page.getByRole("button", { name: "Selesaikan transaksi" }).click();
+  await expect(page.getByRole("status")).toContainText("Transaksi KS-");
+
+  await page.getByRole("button", { name: /Pemilik/ }).click();
+  await expect(page.getByText("KSR-AX-0001")).toBeVisible();
+  await page.getByRole("button", { name: "Retur layak jual" }).click();
+  await expect(page.getByRole("status")).toContainText("Retur KSR-AX-0001 diterima");
+});
