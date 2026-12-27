@@ -32,6 +32,7 @@ begin
  values(v_store,v_admin,'fr019-admin@kasira.test','admin',true);
  insert into public.branch_members(branch_id,store_id,user_id,role,active)
  values(v_branch2,v_store,v_admin,'admin',true);
+ update public.branch_members set active=false where branch_id=v_primary and user_id=v_admin;
  insert into public.rental_assets(store_id,branch_id,asset_code,name,billing_unit,daily_rate,deposit_amount)
  values(v_store,v_primary,'FR019-P1','Rental Cabang Utama','daily',500,0) returning id into v_asset_primary;
  insert into public.rental_assets(store_id,branch_id,asset_code,name,billing_unit,daily_rate,deposit_amount)
