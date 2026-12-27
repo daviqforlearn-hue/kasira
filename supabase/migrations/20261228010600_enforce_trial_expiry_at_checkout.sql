@@ -195,6 +195,7 @@ begin
 end;
 $function$
 
+;
 
 CREATE OR REPLACE FUNCTION public.create_sale(p_items jsonb, p_paid numeric, p_method text DEFAULT 'tunai'::text, p_store_id uuid DEFAULT NULL::uuid, p_idempotency_key uuid DEFAULT NULL::uuid, p_customer_id uuid DEFAULT NULL::uuid)
  RETURNS uuid
@@ -432,4 +433,4 @@ begin
 
   return v_sale;
 end;
-$function$
+$function$;
