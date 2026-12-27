@@ -67,6 +67,7 @@ export default function PosClient({ products, categories, customers, pricing, pa
   const [searching, setSearching] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [mobileCartOpen, setMobileCartOpen] = useState(false);
   const [cart, setCart] = useState<Record<string, number>>({});
   const [draftProducts, setDraftProducts] = useState<Record<string, Product>>({});
   const [paid, setPaid] = useState("");
@@ -206,6 +207,7 @@ export default function PosClient({ products, categories, customers, pricing, pa
 
   const roundMoney = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
   const selectedCustomer = customers.find((customer) => customer.id === selectedCustomerId);
+  const cartItemCount = lines.reduce((sum, line) => sum + line.qty, 0);
   const subtotal = roundMoney(lines.reduce((sum, line) => sum + line.product.price * line.qty, 0));
   const discountPercent = selectedCustomer?.discount_percent ?? 0;
   const discountAmount = roundMoney(lines.reduce((sum, line) => {
@@ -389,6 +391,7 @@ export default function PosClient({ products, categories, customers, pricing, pa
       }
       requestRef.current = null;
       setCart({});
+      setMobileCartOpen(false);
       setDraftProducts({});
       setPaid("");
       setPaymentConfirmed(false);
@@ -406,7 +409,7 @@ export default function PosClient({ products, categories, customers, pricing, pa
       const signature=JSON.stringify({items:lines.map(l=>({product_id:l.product.id,qty:l.qty})),paid:paidNum,customerId:selectedCustomerId||null});
       if(!requestRef.current||requestRef.current.signature!==signature)requestRef.current={signature,id:crypto.randomUUID()};
       const item:OfflineSaleDraft={idempotencyKey:requestRef.current.id,storeId,userId,branchId,shiftId,items:lines.map(l=>({product_id:l.product.id,qty:l.qty})),paid:paidNum,customerId:selectedCustomerId||null,clientCreatedAt:new Date().toISOString(),status:"queued",snapshot:{items:lines.map(l=>({product_id:l.product.id,qty:l.qty,sku:l.product.sku,name:l.product.name,price:l.product.price,cost:Number(l.product.cost??0)})),subtotal,discount_amount:discountAmount,tax_rate:effectiveTaxRate,tax_amount:taxAmount,rounding_adjustment:roundingAdjustment,total,discount_percent:discountPercent,tax_enabled:pricing.taxEnabled,rounding_increment:pricing.roundingIncrement,rounding_mode:pricing.roundingMode}};
-      start(async()=>{try{await saveOfflineSale(item);setOfflineQueue(q=>[...q.filter(x=>x.idempotencyKey!==item.idempotencyKey),item]);requestRef.current=null;setCart({});setDraftProducts({});setPaid("");setPaymentConfirmed(false);setMsg({type:"ok",text:"Transaksi tunai tersimpan di antrean perangkat dan akan disinkronkan saat koneksi kembali."});}catch{setMsg({type:"err",text:"Penyimpanan offline gagal. Transaksi belum tercatat; jangan anggap pembayaran tersimpan."});}});
+      start(async()=>{try{await saveOfflineSale(item);setOfflineQueue(q=>[...q.filter(x=>x.idempotencyKey!==item.idempotencyKey),item]);requestRef.current=null;setCart({});setMobileCartOpen(false);setDraftProducts({});setPaid("");setPaymentConfirmed(false);setMsg({type:"ok",text:"Transaksi tunai tersimpan di antrean perangkat dan akan disinkronkan saat koneksi kembali."});}catch{setMsg({type:"err",text:"Penyimpanan offline gagal. Transaksi belum tercatat; jangan anggap pembayaran tersimpan."});}});
       return;
     }
     if (method === "tunai" && paidNum < total) {
@@ -468,11 +471,11 @@ export default function PosClient({ products, categories, customers, pricing, pa
   }
 
   return (
-    <div className="space-y-4" data-kasira-pos>
+    <div className="space-y-4 pb-24 lg:pb-0" data-kasira-pos>
       {!isOnline && <p role="alert" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">Mode offline aktif. Hanya pembayaran tunai yang dapat dicatat ke antrean IndexedDB dan disinkronkan saat koneksi kembali.</p>}
       {offlineQueue.length>0&&<section className="mb-4 rounded-xl border border-forest/15 bg-white p-4"><div className="flex flex-wrap justify-between gap-2"><h2 className="font-semibold">Antrean transaksi offline</h2><div className="flex items-center gap-3"><span className="text-xs text-ink/55">{offlineQueue.length} transaksi</span><button type="button" onClick={()=>void syncOfflineQueue()} disabled={!isOnline} className="text-xs font-semibold text-forest underline disabled:opacity-50">Coba sinkronkan</button></div></div><ul className="mt-2 space-y-2 text-sm">{offlineQueue.map(item=><li key={item.idempotencyKey} className="flex flex-wrap justify-between gap-2 border-t border-forest/10 pt-2"><span>#{item.idempotencyKey.slice(0,8).toUpperCase()} · {rupiah(item.snapshot.total)}</span><span className={item.status==="conflict"?"font-semibold text-red-700":"text-ink/60"}>{item.status==="conflict"?"Konflik — perlu admin":item.status==="syncing"?"Menyinkronkan":"Menunggu sinkronisasi"}{item.reason ? " · "+item.reason : ""}</span></li>)}</ul></section>}
-      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
-      <section>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(320px,2fr)] xl:grid-cols-[minmax(0,1fr)_380px]">
+      <section className={mobileCartOpen ? "hidden lg:block" : "block"}>
         {pendingSales.length > 0 && (
           <div className="mb-6 space-y-3">
             <div>
@@ -535,8 +538,8 @@ export default function PosClient({ products, categories, customers, pricing, pa
         </div>
       </section>
 
-      <aside className="h-fit rounded-2xl border border-forest/10 bg-white p-5 lg:sticky lg:top-6">
-        <h2 className="font-semibold">Keranjang</h2>
+      <aside className={(mobileCartOpen ? "block" : "hidden lg:block") + " h-fit rounded-2xl border border-forest/10 bg-white p-5 lg:sticky lg:top-6"}>
+        <div className="flex items-center justify-between gap-3"><h2 className="font-semibold">Keranjang</h2><button type="button" onClick={() => setMobileCartOpen(false)} className="rounded-full border border-forest/20 px-3 py-1.5 text-xs font-medium text-forest lg:hidden">Kembali ke produk</button></div>
 
         <label className="mt-4 block text-sm">
           <span className="mb-1 block text-ink/70">Pelanggan / member</span>
@@ -668,6 +671,14 @@ export default function PosClient({ products, categories, customers, pricing, pa
         </button>
       </aside>
       </div>
+      {!mobileCartOpen && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-forest/15 bg-white/95 p-3 shadow-[0_-8px_24px_rgba(0,0,0,0.08)] backdrop-blur lg:hidden">
+          <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
+            <div className="min-w-0"><p className="text-xs text-ink/55">{cartItemCount} item dalam keranjang</p><p className="truncate text-base font-semibold tabular-nums">{rupiah(total)}</p></div>
+            <button type="button" onClick={() => setMobileCartOpen(true)} className="min-h-12 shrink-0 rounded-full bg-forest px-6 text-sm font-semibold text-white">Keranjang</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
