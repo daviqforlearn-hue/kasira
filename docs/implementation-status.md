@@ -111,7 +111,7 @@ Release acceptance still required: verify the newest Preview commit, exercise ow
 - A paid plan change during an active trial marks the trial as converted instead of allowing the expiry job to downgrade the paid account. Manual plan downgrades enforce the new plan's branch/cashier limits; later upgrades restore only records paused by the system, not manually disabled accounts. After expiry, upgrading to Toko restores paused cashier accounts while keeping extra branches inactive; upgrading later to Multi restores the retained branches and their branch assignments. Manually deactivated staff are not reactivated.
 - Settings and public pricing pages explain the trial duration, no-auto-charge policy, expiry and data retention. Branch management reflects expired-trial restrictions.
 - Added rollback-safe Staging acceptance: `supabase/tests/fr018_multi_branch_trial_lifecycle.sql`. It verifies exact 14-day signup provisioning, primary-branch retention, additional-branch deactivation, product/stock retention and branch-creation rejection after expiry.
-- Staging regression: all 24 SQL acceptance/security/performance scripts passed after the migration. Final migration parity after all FR-018 follow-ups: 107 local migration files and 107 Staging versions, exact match. Trial expiry cron is installed. Post-test fixtures are empty; no critical Supabase Advisor issues.
+- Staging regression: all 24 SQL acceptance/security/performance scripts passed after the migration. Final migration parity after all FR-018 follow-ups: 108 local migration files and 108 Staging versions, exact match. Trial expiry cron is installed. Post-test fixtures are empty; no critical Supabase Advisor issues.
 - Remaining release gates: current Preview browser acceptance for signup, countdown, expiry and paid upgrade; verify branch-scoped staff behavior with real owner/staff accounts; continue not to merge or promote until the full release checklist passes.
 
 
@@ -124,3 +124,4 @@ Release acceptance still required: verify the newest Preview commit, exercise ow
 - Remaining acceptance: authenticated browser upload with nonstandard headers, optional columns intentionally omitted, malformed/oversized XLSX, formula-injection payloads, duplicate SKU and partial insert failures.
 
 - Checkout-boundary regression: `fr018_multi_branch_trial_lifecycle.sql` also asserts both immediate and pending checkout call trial expiry before reading the effective plan, preventing a transaction during the minute between cron runs.
+- Security ordering: checkout housekeeping is called only after `auth.uid()` and store-membership validation, then runs before plan-limit evaluation. `fr018_multi_branch_trial_lifecycle.sql` asserts this order for immediate and pending checkout RPCs.
