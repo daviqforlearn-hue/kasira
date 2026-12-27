@@ -14,6 +14,17 @@ const statusInfo: Record<string, { text: string; cls: string }> = {
   dibatalkan: { text: "Dibatalkan", cls: "bg-red-100 text-red-700" },
 };
 const input = "rounded-lg border border-forest/15 bg-white px-3 py-1.5 text-sm outline-none focus:border-forest";
+type SaleLine = { id: string; product_id: string | null; name: string; qty: number; price: number; subtotal: number; discount_amount: number; line_total: number; product_serials?: { id: string; serial_number: string; status: string }[] };
+type ReturnLine = { sale_item_id: string; product_name: string; quantity: number; condition: string; subtotal: number; sale_return_serials?: { serial_id: string; status: string }[] };
+type ReturnRow = { id: string; status: string; reason: string; refund_amount: number; refund_method: string; refund_confirmed_at: string | null; created_at: string; sale_return_items?: ReturnLine[] };
+type SaleHistoryRow = {
+  id: string; subtotal: number; discount_amount: number; tax_rate: number; tax_amount: number;
+  rounding_adjustment: number; customer_name: string; member_discount_percent: number;
+  total: number; paid: number; change_amount: number; method: string; status: string;
+  alasan_batal: string; created_at: string; paid_at: string | null;
+  sale_items?: SaleLine[]; sale_returns?: ReturnRow[];
+};
+
 
 type HistoryParams = { q?: string; status?: string; from?: string; to?: string; page?: string };
 
@@ -42,7 +53,7 @@ export default async function RiwayatPage({ searchParams }: { searchParams?: His
   const page = Math.max(0, Math.min(10000, Number.isSafeInteger(Number(searchParams?.page)) ? Number(searchParams?.page) : 0));
   const pageSize = 100;
 
-  let sales: Array<Record<string, unknown>> = [];
+  let sales: SaleHistoryRow[] = [];
   let hasNext = false;
   let searchError = "";
   if (!validReceiptQuery) searchError = "Nomor struk harus berupa 1–8 karakter angka/huruf A–F.";
@@ -70,7 +81,7 @@ export default async function RiwayatPage({ searchParams }: { searchParams?: His
           .eq("store_id", me.storeId).eq("branch_id", branchId).in("id", visibleIds)
           .order("created_at", { ascending: false });
         if (error) searchError = "Gagal memuat detail transaksi.";
-        else sales = (data ?? []) as Array<Record<string, unknown>>;
+        else sales = (data ?? []) as unknown as SaleHistoryRow[];
       }
     }
   }
@@ -109,9 +120,6 @@ export default async function RiwayatPage({ searchParams }: { searchParams?: His
 
       {sales.map((s) => {
         const st = statusInfo[s.status] ?? statusInfo.selesai;
-        type SaleLine = { id: string; product_id: string | null; name: string; qty: number; price: number; subtotal: number; discount_amount: number; line_total: number; product_serials?: { id: string; serial_number: string; status: string }[] };
-        type ReturnLine = { sale_item_id: string; product_name: string; quantity: number; condition: string; subtotal: number; sale_return_serials?: { serial_id: string; status: string }[] };
-        type ReturnRow = { id: string; status: string; reason: string; refund_amount: number; refund_method: string; refund_confirmed_at: string | null; created_at: string; sale_return_items?: ReturnLine[] };
         const saleItems = (s.sale_items ?? []) as SaleLine[];
         const returns = (s.sale_returns ?? []) as ReturnRow[];
         const canReturn = saleItems.some((line) => Number(line.qty) > (returns
