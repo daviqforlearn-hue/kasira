@@ -141,16 +141,16 @@ do $fr019$
 begin
  if exists(select 1 from public.products where branch_id=current_setting('test.primary_branch')::uuid) then raise exception 'RLS exposed unassigned branch inventory'; end if;
  if not exists(select 1 from public.products where branch_id=current_setting('test.assigned_branch')::uuid) then raise exception 'RLS hid assigned branch inventory'; end if;
- if exists(select 1 from public.rental_assets where branch_id=current_setting('test.primary_branch')::uuid)
-   or not exists(select 1 from public.rental_assets where branch_id=current_setting('test.assigned_branch')::uuid) then raise exception 'RLS did not isolate rental assets by branch'; end if;
- if exists(select 1 from public.rental_bookings where branch_id=current_setting('test.primary_branch')::uuid)
-   or not exists(select 1 from public.rental_bookings where branch_id=current_setting('test.assigned_branch')::uuid) then raise exception 'RLS did not isolate rental bookings by branch'; end if;
- if exists(select 1 from public.rental_maintenance where branch_id=current_setting('test.primary_branch')::uuid)
-   or not exists(select 1 from public.rental_maintenance where branch_id=current_setting('test.assigned_branch')::uuid) then raise exception 'RLS did not isolate rental maintenance by branch'; end if;
- if exists(select 1 from public.rental_payments where branch_id=current_setting('test.primary_branch')::uuid)
-   or not exists(select 1 from public.rental_payments where branch_id=current_setting('test.assigned_branch')::uuid) then raise exception 'RLS did not isolate rental payments by branch'; end if;
- if exists(select 1 from public.rental_refunds where branch_id=current_setting('test.primary_branch')::uuid)
-   or not exists(select 1 from public.rental_refunds where branch_id=current_setting('test.assigned_branch')::uuid) then raise exception 'RLS did not isolate rental refunds by branch'; end if;
+ if exists(select 1 from public.rental_assets where store_id=current_setting('test.store_id')::uuid)
+   or exists(select 1 from public.rental_bookings where store_id=current_setting('test.store_id')::uuid)
+   or exists(select 1 from public.rental_maintenance where store_id=current_setting('test.store_id')::uuid)
+   or exists(select 1 from public.rental_payments where store_id=current_setting('test.store_id')::uuid)
+   or exists(select 1 from public.rental_refunds where store_id=current_setting('test.store_id')::uuid) then
+   raise exception 'Cashier must not read manager-only rental and finance records';
+ end if;
+ if exists(select 1 from public.inventory_transfers where store_id=current_setting('test.store_id')::uuid) then
+   raise exception 'Cashier must not read stock transfer records';
+ end if;
  if exists(select 1 from public.promotion_events where branch_id=current_setting('test.primary_branch')::uuid)
    or not exists(select 1 from public.promotion_events where branch_id=current_setting('test.assigned_branch')::uuid) then raise exception 'RLS did not isolate promotion events by branch'; end if;
 end $fr019$;
