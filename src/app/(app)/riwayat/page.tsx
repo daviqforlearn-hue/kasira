@@ -51,7 +51,7 @@ export default async function RiwayatPage({ searchParams }: { searchParams?: His
     : !q && !hasDateFilter
       ? wibDateRange(defaults.from, defaults.to)
       : null;
-  const page = Math.max(0, Math.min(10000, Number.isSafeInteger(Number(searchParams?.page)) ? Number(searchParams?.page) : 0));
+  const page = q ? 0 : Math.max(0, Math.min(10000, Number.isSafeInteger(Number(searchParams?.page)) ? Number(searchParams?.page) : 0));
   const pageSize = 100;
 
   let sales: SaleHistoryRow[] = [];
