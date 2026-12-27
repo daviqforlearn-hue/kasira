@@ -15,7 +15,9 @@ test.describe("demo persona workspaces", () => {
   test("owner rental opens a rental-only workspace", async ({ page }) => {
     await page.getByRole("button", { name: /Pemilik Rental/ }).click();
     await expect(page.getByRole("heading", { name: "Manajemen armada & penyewaan" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Armada rental" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Armada terdaftar" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Tambah armada" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Buat booking" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Kelola persediaan" })).toHaveCount(0);
   });
 
@@ -29,8 +31,10 @@ test.describe("demo persona workspaces", () => {
     await page.getByRole("button", { name: /Pemilik UMKM Lain/ }).click();
     await expect(page.getByText("UMKM Demo · Cabang Utama")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Ringkasan operasional" })).toBeVisible();
+    await expect(page.getByText("Kopi Arabika 250 g")).toBeVisible();
     await page.getByRole("button", { name: /Pemilik Toko/ }).click();
     await expect(page.getByText("Toko Contoh Sejahtera · Cabang Utama")).toBeVisible();
+    await expect(page.getByText("Air Mineral 600 ml")).toBeVisible();
   });
 
   test("new account registration remains closed until launch", async ({ page }) => {
