@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { defaultReportDates, isValidDateOnly, wibDateRange } from "@/lib/report-filters";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentRole, getActiveBranchId } from "@/lib/auth-role";
 import { rupiah } from "@/lib/format";
@@ -13,37 +15,99 @@ const statusInfo: Record<string, { text: string; cls: string }> = {
 };
 const input = "rounded-lg border border-forest/15 bg-white px-3 py-1.5 text-sm outline-none focus:border-forest";
 
-export default async function RiwayatPage() {
+type HistoryParams = { q?: string; status?: string; from?: string; to?: string; page?: string };
+
+export default async function RiwayatPage({ searchParams }: { searchParams?: HistoryParams }) {
   const me = await getCurrentRole();
-  const isManager = !!me && me.role !== "kasir" && me.role !== "pelanggan";
-
-  const since = new Date();
-  since.setDate(since.getDate() - 30);
-
+  if (!me || !me.storeId || me.role === "pelanggan") redirect("/login");
+  const isManager = me.role !== "kasir";
   const supabase = createClient();
-  const branchId = me && me.storeId ? await getActiveBranchId(me.storeId, me.userId) : null;
-  const { data: sales } = await supabase
-    .from("sales")
-    .select("id, subtotal, discount_amount, tax_rate, tax_amount, rounding_adjustment, customer_name, member_discount_percent, total, paid, change_amount, method, status, alasan_batal, created_at, paid_at, sale_items(id, product_id, name, qty, price, subtotal, discount_amount, line_total, product_serials(id, serial_number, status)), sale_returns(id, status, reason, refund_amount, refund_method, refund_confirmed_at, created_at, sale_return_items(sale_item_id, product_name, quantity, condition, subtotal, sale_return_serials(serial_id, status)))")
-    .eq("branch_id", branchId ?? "")
-    .gte("created_at", since.toISOString())
-    .order("created_at", { ascending: false })
-    .limit(100);
+  const branchId = await getActiveBranchId(me.storeId, me.userId);
+  if (!branchId) throw new Error("Cabang aktif tidak ditemukan.");
+
+  const q = (searchParams?.q ?? "").trim().toUpperCase();
+  const validReceiptQuery = q === "" || /^[0-9A-F]{1,8}$/.test(q);
+  const allowedStatuses = ["menunggu_pembayaran", "selesai", "menunggu_batal", "dibatalkan"];
+  const status = allowedStatuses.includes(searchParams?.status ?? "") ? searchParams?.status ?? null : null;
+  const fromParam = searchParams?.from ?? null;
+  const toParam = searchParams?.to ?? null;
+  const defaults = defaultReportDates();
+  const hasDateFilter = !!fromParam || !!toParam;
+  const validDates = !hasDateFilter || (isValidDateOnly(fromParam) && isValidDateOnly(toParam) && toParam >= fromParam);
+  const range = hasDateFilter && validDates
+    ? wibDateRange(fromParam!, toParam!)
+    : !q && !hasDateFilter
+      ? wibDateRange(defaults.from, defaults.to)
+      : null;
+  const page = Math.max(0, Math.min(10000, Number.isSafeInteger(Number(searchParams?.page)) ? Number(searchParams?.page) : 0));
+  const pageSize = 100;
+
+  let sales: Array<Record<string, unknown>> = [];
+  let hasNext = false;
+  let searchError = "";
+  if (!validReceiptQuery) searchError = "Nomor struk harus berupa 1–8 karakter angka/huruf A–F.";
+  else if (!validDates) searchError = "Rentang tanggal tidak valid. Isi tanggal awal dan akhir yang benar.";
+  else {
+    const { data: ids, error: searchFailure } = await supabase.rpc("search_sale_history", {
+      p_store_id: me.storeId,
+      p_branch_id: branchId,
+      p_receipt_prefix: q || null,
+      p_status: status,
+      p_from: range?.start ?? null,
+      p_to: range?.endExclusive ?? null,
+      p_limit: pageSize + 1,
+      p_offset: page * pageSize,
+    });
+    if (searchFailure) searchError = "Gagal mencari riwayat transaksi. Coba muat ulang halaman.";
+    else {
+      const saleIds = (ids ?? []).map((row: { sale_id: string }) => row.sale_id);
+      hasNext = saleIds.length > pageSize;
+      const visibleIds = saleIds.slice(0, pageSize);
+      if (visibleIds.length > 0) {
+        const { data, error } = await supabase
+          .from("sales")
+          .select("id, subtotal, discount_amount, tax_rate, tax_amount, rounding_adjustment, customer_name, member_discount_percent, total, paid, change_amount, method, status, alasan_batal, created_at, paid_at, sale_items(id, product_id, name, qty, price, subtotal, discount_amount, line_total, product_serials(id, serial_number, status)), sale_returns(id, status, reason, refund_amount, refund_method, refund_confirmed_at, created_at, sale_return_items(sale_item_id, product_name, quantity, condition, subtotal, sale_return_serials(serial_id, status)))")
+          .eq("store_id", me.storeId).eq("branch_id", branchId).in("id", visibleIds)
+          .order("created_at", { ascending: false });
+        if (error) searchError = "Gagal memuat detail transaksi.";
+        else sales = (data ?? []) as Array<Record<string, unknown>>;
+      }
+    }
+  }
+
+  const pageParams = new URLSearchParams();
+  if (q) pageParams.set("q", q);
+  if (status) pageParams.set("status", status);
+  if (fromParam) pageParams.set("from", fromParam);
+  if (toParam) pageParams.set("to", toParam);
+  const previousParams = new URLSearchParams(pageParams);
+  previousParams.set("page", String(Math.max(0, page - 1)));
+  const nextParams = new URLSearchParams(pageParams);
+  nextParams.set("page", String(page + 1));
 
   return (
     <div className="max-w-3xl space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Riwayat transaksi</h1>
-        <p className="mt-1 text-sm text-ink/60">Struk 30 hari terakhir, terbaru di atas.</p>
+        <p className="mt-1 text-sm text-ink/60">Cari nomor struk, filter status dan periode. Kasir hanya dapat melihat transaksi dalam cakupan aksesnya.</p>
       </div>
 
-      {(!sales || sales.length === 0) && (
+      <form method="get" className="grid gap-3 rounded-2xl border border-forest/10 bg-white p-5 sm:grid-cols-2">
+        <label className="grid gap-1 text-xs font-medium text-ink/60">Nomor struk (8 karakter pertama)<input name="q" value={q} maxLength={8} placeholder="Contoh: A1B2C3D4" className={input}/></label>
+        <label className="grid gap-1 text-xs font-medium text-ink/60">Status<select name="status" defaultValue={status ?? ""} className={input}><option value="">Semua status</option><option value="menunggu_pembayaran">Menunggu pembayaran</option><option value="selesai">Selesai</option><option value="menunggu_batal">Menunggu persetujuan batal</option><option value="dibatalkan">Dibatalkan</option></select></label>
+        <label className="grid gap-1 text-xs font-medium text-ink/60">Dari tanggal<input type="date" name="from" defaultValue={fromParam ?? ""} className={input}/></label>
+        <label className="grid gap-1 text-xs font-medium text-ink/60">Sampai tanggal<input type="date" name="to" defaultValue={toParam ?? ""} min={fromParam ?? undefined} className={input}/></label>
+        <div className="flex flex-wrap gap-2 sm:col-span-2"><button className="min-h-10 rounded-full bg-forest px-5 text-sm font-semibold text-white">Cari transaksi</button><Link href="/riwayat" className="inline-flex min-h-10 items-center rounded-full border border-forest/20 px-5 text-sm text-forest">Reset filter</Link></div>
+      </form>
+
+      {searchError && <p role="alert" className="rounded-xl border border-red-200 bg-white p-4 text-sm text-red-700">{searchError}</p>}
+      {(!searchError && sales.length === 0) && (
         <p className="rounded-2xl border border-forest/10 bg-white px-5 py-10 text-center text-sm text-ink/50">
           Belum ada transaksi.
         </p>
       )}
 
-      {(sales ?? []).map((s) => {
+      {sales.map((s) => {
         const st = statusInfo[s.status] ?? statusInfo.selesai;
         type SaleLine = { id: string; product_id: string | null; name: string; qty: number; price: number; subtotal: number; discount_amount: number; line_total: number; product_serials?: { id: string; serial_number: string; status: string }[] };
         type ReturnLine = { sale_item_id: string; product_name: string; quantity: number; condition: string; subtotal: number; sale_return_serials?: { serial_id: string; status: string }[] };
@@ -237,6 +301,13 @@ export default async function RiwayatPage() {
           </article>
         );
       })}
+      {!searchError && (page > 0 || hasNext) && (
+        <nav aria-label="Navigasi halaman riwayat" className="flex items-center justify-between border-t border-forest/10 pt-4">
+          {page > 0 ? <Link href={`/riwayat?${previousParams.toString()}`} className="rounded-full border border-forest/20 px-4 py-2 text-sm text-forest">Sebelumnya</Link> : <span />}
+          <span className="text-xs text-ink/50">Halaman {page + 1}</span>
+          {hasNext ? <Link href={`/riwayat?${nextParams.toString()}`} className="rounded-full border border-forest/20 px-4 py-2 text-sm text-forest">Berikutnya</Link> : <span />}
+        </nav>
+      )}
     </div>
   );
 }
