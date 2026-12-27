@@ -125,3 +125,11 @@ Release acceptance still required: verify the newest Preview commit, exercise ow
 
 - Checkout-boundary regression: `fr018_multi_branch_trial_lifecycle.sql` also asserts both immediate and pending checkout call trial expiry before reading the effective plan, preventing a transaction during the minute between cron runs.
 - Security ordering: checkout housekeeping is called only after `auth.uid()` and store-membership validation, then runs before plan-limit evaluation. `fr018_multi_branch_trial_lifecycle.sql` asserts this order for immediate and pending checkout RPCs.
+
+
+## SRS alignment updates — 28 December 2026
+
+- FR-013 report screen now accepts a validated WIB date range and accessible branch selection. All report totals, hourly distribution, cashier/product rankings, shift list and CSV/XLSX exports use the selected range and branch. Approved returns are deducted from net sales and product quantities; gross profit uses sale-time cost snapshots.
+- A01 manager workspace now shows active-branch sales total, paid transaction count, low-stock count and pending cancellation/return approvals, with links to the relevant workspaces.
+- NFR-004 encrypted artifact retention was changed from 30 days to the SRS-required 7 days; the daily backup schedule and encrypted isolated PostgreSQL restore drill remain.
+- Contact-provider delivery/operator inbox is not an SRS acceptance criterion. FR-016 acceptance is the W01–W04 responsive pages and validated contact form success/failure behavior.
