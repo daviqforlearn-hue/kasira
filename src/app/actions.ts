@@ -78,7 +78,7 @@ export async function createProduct(formData: FormData) {
 
 export async function updateProduct(formData: FormData) {
   const me = await getCurrentRole();
-  if (!me || me.scope !== "store" || me.role === "pelanggan") throw new Error("Hanya pemilik atau admin toko yang dapat mengubah akun staf");
+  if (!me || me.role === "kasir" || me.role === "pelanggan") throw new Error("Tidak punya akses");
   const supabase = createClient();
   const id = String(formData.get("id"));
   const name = String(formData.get("name") ?? "").trim();
@@ -667,7 +667,7 @@ export async function addStaff(formData: FormData): Promise<AuthResult> {
 
 export async function updateStaff(formData: FormData) {
   const me = await getCurrentRole();
-  if (!me || me.role === "kasir" || me.role === "pelanggan") throw new Error("Tidak punya akses");
+  if (!me || me.scope !== "store" || me.role === "pelanggan") throw new Error("Hanya pemilik atau admin toko yang dapat mengubah akun staf");
   const supabase = createClient();
   const id = String(formData.get("id"));
   const role = String(formData.get("role"));
@@ -695,7 +695,7 @@ export async function updateStaff(formData: FormData) {
 
 export async function resetStaffPassword(formData: FormData) {
   const me = await getCurrentRole();
-  if (!me || me.role === "kasir" || me.role === "pelanggan") throw new Error("Tidak punya akses");
+  if (!me || me.scope !== "store" || me.role === "pelanggan") throw new Error("Hanya pemilik atau admin toko yang dapat mereset kata sandi staf");
   const supabase = createClient();
   const id = String(formData.get("id"));
   const password = String(formData.get("password") ?? "");
