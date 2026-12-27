@@ -9,6 +9,18 @@ test.describe("public website screens W01–W04", () => {
     });
   }
 
+  test("pricing page clearly explains the 14-day Multi-cabang trial", async ({ page }) => {
+    await page.goto("/harga");
+    await expect(page.getByText(/Coba seluruh fitur Multi-cabang selama 14 hari/)).toBeVisible();
+    await expect(page.getByText(/Tanpa kartu pembayaran, tanpa tagihan otomatis/)).toBeVisible();
+    const trialFaq = page.locator("details").filter({ hasText: "Bagaimana cara kerja trial 14 hari?" });
+    await trialFaq.locator("summary").click();
+    await expect(trialFaq).toContainText("akun kembali ke batas paket Gratis");
+    const retentionFaq = page.locator("details").filter({ hasText: "Apa yang terjadi pada data dan cabang setelah trial?" });
+    await retentionFaq.locator("summary").click();
+    await expect(retentionFaq).toContainText("tidak dihapus");
+  });
+
   test("contact page exposes the required contact fields", async ({ page }) => {
     await page.goto("/kontak");
     await expect(page.getByLabel("Nama")).toBeVisible();
