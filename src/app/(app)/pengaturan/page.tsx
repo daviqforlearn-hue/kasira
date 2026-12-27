@@ -186,7 +186,7 @@ export default async function PengaturanPage() {
             {trialActive && (
               <div className="rounded-xl border border-forest/15 bg-sand/40 p-4">
                 <p className="text-sm font-semibold text-forest">Masa uji coba Multi-cabang</p>
-                <p className="mt-1 text-sm text-ink/65">Tersisa {trialDaysRemaining} hari. Trial berakhir {new Date(store.trial_ends_at!).toLocaleString("id-ID", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Jakarta" })} WIB.</p>
+                <p className="mt-1 text-sm text-ink/65">Tersisa {trialDaysRemaining} hari. Trial berakhir {trialEndsAt?.toLocaleString("id-ID", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Jakarta" })} WIB.</p>
                 <p className="mt-2 text-xs text-ink/55">Tidak perlu kartu pembayaran dan tidak ada tagihan otomatis. Setelah berakhir, paket kembali ke Gratis. Data tetap disimpan; cabang tambahan dan staf yang hanya ditugaskan di sana menjadi nonaktif sampai upgrade.</p>
               </div>
             )}
