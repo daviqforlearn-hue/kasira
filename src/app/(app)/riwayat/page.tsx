@@ -116,7 +116,7 @@ export default async function RiwayatPage({ searchParams }: { searchParams?: His
     <div className="max-w-3xl space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Riwayat transaksi</h1>
-        <p className="mt-1 text-sm text-ink/60">Cari nomor struk, filter status dan periode. Kasir hanya dapat melihat transaksi dalam cakupan aksesnya.</p>
+        <p className="mt-1 text-sm text-ink/60">Cari nomor struk, filter status dan periode. Kasir melihat riwayat transaksinya sendiri dan dapat mencari satu struk tertentu untuk pengajuan retur.</p>
       </div>
 
       <form method="get" className="grid gap-3 rounded-2xl border border-forest/10 bg-white p-5 sm:grid-cols-2">
@@ -169,9 +169,9 @@ export default async function RiwayatPage({ searchParams }: { searchParams?: His
                 {s.status === "menunggu_pembayaran" ? (
                   <Link href="/kasir" className="text-sm text-forest underline underline-offset-4">Lanjutkan di kasir</Link>
                 ) : (
-                  {isManager || s.cashier_id === me.userId
-                  ? <Link href={`/riwayat/${s.id}`} className="text-sm text-forest underline underline-offset-4">Lihat struk</Link>
-                  : <span className="text-xs text-ink/50">Struk ditemukan untuk retur</span>}
+                  isManager || s.cashier_id === me.userId
+                    ? <Link href={`/riwayat/${s.id}`} className="text-sm text-forest underline underline-offset-4">Lihat struk</Link>
+                    : <span className="text-xs text-ink/50">Struk ditemukan untuk retur</span>
                 )}
                 <p className={`text-base font-semibold ${s.status === "dibatalkan" ? "line-through text-ink/40" : ""}`}>
                   {rupiah(Number(s.total))}
