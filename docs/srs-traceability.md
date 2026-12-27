@@ -72,7 +72,7 @@ Allowed statuses: `Not started`, `In progress`, `Implemented — unverified`, `V
 | S03 | POS: search/scan/products/cart/discount/customer/total; mobile full-screen product list and separate cart; tablet 60/40 split | `/kasir`, `src/components/pos-client.tsx` | In progress — viewport layout and scanner/device acceptance |
 | S04 | Payment: cash/card/transfer/QRIS, received amount, quick amount, confirm/cancel | POS payment flow | In progress — non-cash proof confirmation and failure tests |
 | S05 | Success: change, print, send receipt, new transaction; printer failure | `/riwayat/[id]` receipt | In progress — browser/thermal printer acceptance |
-| S06 | History: search receipt number, status filter, details, continue, reprint, request cancel/return | `/riwayat`, `/riwayat/[id]` | In progress — added RLS-safe short receipt-prefix search, status/date filters and 100-row pagination; cashier/manager browser acceptance and recovery/approval edge cases remain |
+| S06 | History: search receipt number, status filter, details, continue, reprint, request cancel/return | `/riwayat`, `/riwayat/[id]` | In progress — own-sale RLS and 100-row history pagination are enforced; cashier can look up one exact receipt by code for return only, with branch authorization and manager approval; browser acceptance remains |
 | S07 | Close shift: expected cash, physical cash, difference, note; block pending transactions | `/kasir` shift flow | In progress — browser close/reconciliation states |
 
 ### Admin screens
@@ -113,3 +113,5 @@ The same-app `/demo` route is a clearly labelled client-side simulation, not a r
 
 - S06 receipt history now searches the displayed 8-character receipt prefix through an authenticated SECURITY INVOKER RPC (so sales RLS remains in force), supports status and optional WIB date filters, and paginates results. `fr026_receipt_history_search.sql` verifies prefix, status, date, cross-tenant and anonymous-execution behavior. Authenticated browser acceptance remains.
 - A01 and FR-013 were completed at the UI implementation level on the current branch: branch-scoped manager dashboard cards and the date/branch-filtered report with hourly, cashier, product, branch and stock summaries. These remain `In progress` / `Implemented — unverified` until real authenticated browser acceptance.
+
+- Cashier visibility hardening: permissive branch-wide SELECT policies on `sales`, `cashier_shifts`, and `sale_returns` were replaced with own-sale/own-shift/requested-return or manager scopes. Cashier cross-sale access is limited to the exact 8-character receipt lookup for a return request; `fr026_cashier_receipt_return_lookup.sql` verifies this boundary.
