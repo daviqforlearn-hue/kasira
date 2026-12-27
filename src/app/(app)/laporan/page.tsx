@@ -6,6 +6,7 @@ import { defaultReportDates, isValidDateOnly, wibDateRange, wibDateOnly } from "
 type SearchParams = { from?: string; to?: string; branch?: string };
 type SaleRow = { id: string; total: number; paid_at: string | null; cashier_id: string | null; branch_id: string };
 type ItemRow = { id: string; name: string; qty: number; line_total: number; cost_snapshot: number | null };
+type StockRow = { id: string; sku: string; name: string; stock: number; min_stock: number; cost: number };
 
 function hourInWib(value: string) {
   return new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jakarta", hour: "2-digit", hourCycle: "h23" }).format(new Date(value));
@@ -56,6 +57,19 @@ export default async function LaporanPage({ searchParams }: { searchParams?: Sea
     const { data, error } = await query;
     if (error) throw new Error("Gagal memuat rincian barang pada laporan.");
     items.push(...((data ?? []) as ItemRow[]));
+    if (!data || data.length < pageSize) break;
+  }
+
+  const stockRows: StockRow[] = [];
+  for (let offset = 0; ; offset += pageSize) {
+    let query = supabase.from("products")
+      .select("id,sku,name,stock,min_stock,cost")
+      .eq("store_id", me.storeId).eq("active", true)
+      .order("name").order("id").range(offset, offset + pageSize - 1);
+    if (selectedBranchId) query = query.eq("branch_id", selectedBranchId);
+    const { data, error } = await query;
+    if (error) throw new Error("Gagal memuat ringkasan stok laporan.");
+    stockRows.push(...((data ?? []) as StockRow[]));
     if (!data || data.length < pageSize) break;
   }
 
@@ -138,6 +152,13 @@ export default async function LaporanPage({ searchParams }: { searchParams?: Sea
   const cashierRows = [...perCashier.entries()].sort((a, b) => b[1].total - a[1].total);
   const hourRows = [...perHour.entries()].sort((a, b) => a[0].localeCompare(b[0]));
 
+  const stockSummary = {
+    products: stockRows.length,
+    units: stockRows.reduce((sum, product) => sum + Number(product.stock), 0),
+    costValue: stockRows.reduce((sum, product) => sum + Number(product.stock) * Number(product.cost), 0),
+    low: stockRows.filter((product) => Number(product.stock) <= Number(product.min_stock) && Number(product.min_stock) > 0),
+  };
+
   const cards = [
     { label: "Penjualan hari ini", value: rupiah(todayTotal), sub: `${todaySales.length} transaksi` },
     { label: "Penjualan periode", value: rupiah(periodTotal), sub: `${all.length} transaksi · ${from} s.d. ${to}` },
@@ -184,6 +205,26 @@ export default async function LaporanPage({ searchParams }: { searchParams?: Sea
         <div className="mt-3 divide-y divide-forest/10">
           {[...perBranch.entries()].sort((a,b)=>b[1].total-a[1].total).map(([id,row])=><div key={id} className="flex flex-wrap justify-between gap-2 py-3 text-sm"><span>{branchNames.get(id) ?? "Cabang"} · {row.count} transaksi</span><strong>{rupiah(row.total)}</strong></div>)}
           {perBranch.size===0&&<p className="py-3 text-sm text-ink/50">Belum ada transaksi pada periode ini.</p>}
+        </div>
+      </section>
+
+      <section className="space-y-4 rounded-2xl border border-forest/10 bg-white p-5">
+        <div><h2 className="font-semibold">Ringkasan stok saat ini</h2><p className="mt-1 text-xs text-ink/55">Posisi stok aktif untuk cabang yang dipilih; nilai modal memakai harga modal produk saat ini.</p></div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="rounded-lg bg-sand/40 p-3"><p className="text-xs text-ink/55">Jenis produk aktif</p><p className="mt-1 text-xl font-semibold tabular-nums">{stockSummary.products}</p></div>
+          <div className="rounded-lg bg-sand/40 p-3"><p className="text-xs text-ink/55">Total unit tersedia</p><p className="mt-1 text-xl font-semibold tabular-nums">{stockSummary.units}</p></div>
+          <div className="rounded-lg bg-sand/40 p-3"><p className="text-xs text-ink/55">Estimasi nilai modal stok</p><p className="mt-1 text-xl font-semibold">{rupiah(stockSummary.costValue)}</p></div>
+          <div className="rounded-lg bg-sand/40 p-3"><p className="text-xs text-ink/55">Produk stok menipis</p><p className="mt-1 text-xl font-semibold tabular-nums">{stockSummary.low.length}</p></div>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-forest/10 text-xs text-ink/55"><tr><th className="py-2 pr-3">Produk</th><th className="px-3 py-2">SKU</th><th className="px-3 py-2 text-right">Stok</th><th className="px-3 py-2 text-right">Minimum</th></tr></thead>
+            <tbody className="divide-y divide-forest/5">
+              {stockSummary.low.slice(0, 20).map((product) => <tr key={product.id}><td className="py-2 pr-3 font-medium">{product.name}</td><td className="px-3 py-2 font-mono text-xs text-ink/55">{product.sku}</td><td className="px-3 py-2 text-right tabular-nums">{product.stock}</td><td className="px-3 py-2 text-right tabular-nums">{product.min_stock}</td></tr>)}
+              {stockSummary.low.length === 0 && <tr><td colSpan={4} className="py-5 text-center text-ink/50">Tidak ada produk di bawah atau pada batas stok minimum.</td></tr>}
+            </tbody>
+          </table>
+          {stockSummary.low.length > 20 && <p className="mt-2 text-xs text-ink/50">Menampilkan 20 dari {stockSummary.low.length} produk stok menipis. Buka menu Stok untuk daftar lengkap.</p>}
         </div>
       </section>
 
