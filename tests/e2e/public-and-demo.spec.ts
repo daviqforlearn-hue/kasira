@@ -29,6 +29,48 @@ test.describe("public website screens W01–W04", () => {
     await expect(page.getByLabel("Jenis toko")).toBeVisible();
     await expect(page.getByLabel("Pertanyaan atau kebutuhan")).toBeVisible();
   });
+
+  test("public W01–W04 pages fit mobile, tablet and desktop widths", async ({ page }) => {
+    for (const viewport of [{ width: 360, height: 800 }, { width: 1024, height: 768 }, { width: 1366, height: 768 }]) {
+      await page.setViewportSize(viewport);
+      for (const route of ["/", "/fitur", "/harga", "/kontak"]) {
+        await page.goto(route);
+        await expect(page.locator("h1").first()).toBeVisible();
+        const width = await page.evaluate(() => document.documentElement.scrollWidth);
+        expect(width, `${route} has horizontal overflow at ${viewport.width}px`).toBeLessThanOrEqual(viewport.width + 1);
+      }
+    }
+  });
+
+  test("contact form shows a success message after the API accepts a submission", async ({ page }) => {
+    await page.route("**/api/contact", route => route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ ok: true, message: "Pesan berhasil disimpan. Terima kasih sudah menghubungi Kasira." }),
+    }));
+    await page.goto("/kontak");
+    await page.getByLabel("Nama").fill("Daviq Demo");
+    await page.getByLabel("Email").fill("demo@example.com");
+    await page.getByLabel("Jenis toko").selectOption("Warung / kelontong");
+    await page.getByLabel("Pertanyaan atau kebutuhan").fill("Saya ingin mencoba aplikasi Kasira untuk toko.");
+    await page.getByRole("button", { name: "Kirim pesan" }).click();
+    await expect(page.getByRole("status")).toContainText("Pesan berhasil disimpan");
+  });
+
+  test("contact form exposes a failure message when the API is unavailable", async ({ page }) => {
+    await page.route("**/api/contact", route => route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: JSON.stringify({ ok: false, message: "Layanan kontak sedang tidak tersedia. Silakan coba lagi nanti." }),
+    }));
+    await page.goto("/kontak");
+    await page.getByLabel("Nama").fill("Daviq Demo");
+    await page.getByLabel("Email").fill("demo@example.com");
+    await page.getByLabel("Jenis toko").selectOption("Elektronik");
+    await page.getByLabel("Pertanyaan atau kebutuhan").fill("Saya ingin mencoba aplikasi Kasira untuk toko.");
+    await page.getByRole("button", { name: "Kirim pesan" }).click();
+    await expect(page.getByRole("status")).toContainText("Layanan kontak sedang tidak tersedia");
+  });
 });
 
 test.describe("public demo role and branch workflows", () => {
