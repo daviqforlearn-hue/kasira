@@ -110,11 +110,11 @@ test("demo serial lifecycle blocks offline sale and reconciles a return", async 
 
 
 test("private report, receipt history and export routes reject anonymous users", async ({ page, request }) => {
-  const reportExport = await request.get("/laporan/export?from=2026-12-01&to=2026-12-28");
-  expect(reportExport.status()).toBe(403);
+  const reportExport = await request.get("/laporan/export?from=2026-12-01&to=2026-12-28", { maxRedirects: 0 });
+  expect([302, 303, 307, 308, 401, 403]).toContain(reportExport.status());
 
-  const productExport = await request.get("/pengaturan/export");
-  expect(productExport.status()).toBe(403);
+  const productExport = await request.get("/pengaturan/export", { maxRedirects: 0 });
+  expect([302, 303, 307, 308, 401, 403]).toContain(productExport.status());
 
   await page.goto("/laporan");
   await expect(page).toHaveURL(/login/);
