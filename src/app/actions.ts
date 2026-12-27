@@ -955,6 +955,41 @@ function parseProductCsv(input: string): string[][] {
   return rows;
 }
 
+export type ProductImportPreviewResult = {
+  error?: string;
+  headers?: string[];
+  sampleRows?: string[][];
+  totalRows?: number;
+};
+
+export async function previewProductsImport(formData: FormData): Promise<ProductImportPreviewResult> {
+  const me = await getCurrentRole();
+  if (!me || me.role === "kasir" || me.role === "pelanggan") return { error: "Hanya pemilik atau admin yang dapat mengimpor produk." };
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) return { error: "Pilih file CSV atau Excel terlebih dahulu." };
+  if (file.size > 2 * 1024 * 1024) return { error: "Ukuran file maksimal 2 MB." };
+  const extension = file.name.toLowerCase().split(".").pop();
+  if (extension !== "csv" && extension !== "xlsx") return { error: "Format belum didukung. Gunakan file .csv atau .xlsx." };
+
+  try {
+    const matrix = extension === "xlsx"
+      ? readXlsx(Buffer.from(await file.arrayBuffer()))
+      : parseProductCsv((await file.text()).replace(/^\\uFEFF/, ""));
+    if (matrix.length < 2) return { error: "File harus berisi header dan minimal satu baris produk." };
+    if (matrix.length > 1001) return { error: "Maksimal 1.000 baris produk per impor." };
+    const headers = matrix[0].map((value) => value.trim().toLowerCase());
+    if (headers.some((value) => !value)) return { error: "Nama setiap kolom wajib diisi." };
+    if (new Set(headers).size !== headers.length) return { error: "Nama kolom tidak boleh duplikat." };
+    return {
+      headers,
+      sampleRows: matrix.slice(1, 5).map((row) => headers.map((_, index) => String(row[index] ?? ""))),
+      totalRows: matrix.length - 1,
+    };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "File tidak dapat dibaca." };
+  }
+}
+
 export async function importProductsFromCsv(formData: FormData): Promise<CsvImportResult> {
   const me = await getCurrentRole();
   if (!me || me.role === "kasir" || me.role === "pelanggan") return { error: "Hanya pemilik atau admin yang dapat mengimpor produk." };
@@ -975,13 +1010,34 @@ export async function importProductsFromCsv(formData: FormData): Promise<CsvImpo
   if (matrix.length > 1001) return { error: "Maksimal 1.000 baris produk per impor." };
 
   const headers = matrix[0].map((value) => value.trim().toLowerCase());
-  const missing = ["name", "price"].filter((header) => !headers.includes(header));
-  if (missing.length) return { error: `Kolom wajib tidak ditemukan: ${missing.join(", ")}.` };
+  if (headers.some((header) => !header)) return { error: "Nama setiap kolom wajib diisi." };
   if (new Set(headers).size !== headers.length) return { error: "Nama kolom tidak boleh duplikat." };
   const allowed = new Set(["sku", "name", "price", "cost", "stock", "min_stock", "category"]);
-  const unknown = headers.filter((header) => !allowed.has(header));
-  if (unknown.length) return { error: `Kolom tidak dikenal: ${unknown.join(", ")}.` };
-  const index = (name: string) => headers.indexOf(name);
+  let mapping: Record<string, string> = {};
+  const rawMapping = String(formData.get("column_mapping") ?? "").trim();
+  if (rawMapping) {
+    try {
+      const parsed = JSON.parse(rawMapping) as Record<string, unknown>;
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return { error: "Pemetaan kolom tidak valid." };
+      for (const field of allowed) {
+        const source = parsed[field];
+        if (source === undefined || source === "") continue;
+        if (typeof source !== "string" || !headers.includes(source)) return { error: `Pemetaan kolom ${field} tidak valid.` };
+        mapping[field] = source;
+      }
+      const selectedSources = Object.values(mapping);
+      if (new Set(selectedSources).size !== selectedSources.length) return { error: "Satu kolom sumber tidak boleh dipakai untuk beberapa field." };
+      if (!mapping.name || !mapping.price) return { error: "Petakan kolom Nama dan Harga sebelum impor." };
+    } catch {
+      return { error: "Format pemetaan kolom tidak valid." };
+    }
+  } else {
+    const missing = ["name", "price"].filter((header) => !headers.includes(header));
+    if (missing.length) return { error: `Kolom wajib tidak ditemukan: ${missing.join(", ")}.` };
+    const unknown = headers.filter((header) => !allowed.has(header));
+    if (unknown.length) return { error: `Kolom tidak dikenal: ${unknown.join(", ")}.` };
+  }
+  const index = (name: string) => headers.indexOf(mapping[name] ?? name);
   const cell = (cells: string[], name: string) => index(name) < 0 ? "" : String(cells[index(name)] ?? "").trim();
 
   const supabase = createClient();
