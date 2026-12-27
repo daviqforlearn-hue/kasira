@@ -216,7 +216,6 @@ test("store, rental and UMKM demos expose separate role workspaces", async ({ pa
   await page.goto("/demo");
   await page.getByRole("button", { name: /Pemilik Rental/ }).click();
   await expect(page.getByRole("heading", { name: "Manajemen armada & penyewaan" })).toBeVisible();
-  await page.getByRole("button", { name: "Tambah armada demo" }).click();
   await page.getByLabel("Nama kendaraan").fill("Toyota Fortuner Demo");
   await page.getByLabel("Nomor polisi").fill("BL 7777 XY");
   await page.getByLabel("Tarif per hari").fill("850000");
