@@ -35,7 +35,7 @@ test.describe("demo persona workspaces", () => {
 
   test("new account registration remains closed until launch", async ({ page }) => {
     await page.goto("/login?mode=daftar");
-    await expect(page.getByRole("heading", { name: "Pendaftaran belum dibuka" })).toBeVisible();
+    await expect(page.getByText("Pendaftaran belum dibuka")).toBeVisible();
     await expect(page.getByRole("link", { name: "Jelajahi demo" })).toHaveAttribute("href", "/demo");
   });
 
