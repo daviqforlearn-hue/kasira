@@ -27,8 +27,7 @@ begin
     now(),now()
   );
 
-  select id,trial_started_at,trial_ends_at,trial_status
-    into v_store
+  select id into v_store
   from public.stores where owner_id=v_owner;
 
   if v_store is null then raise exception 'Owner signup did not create a store'; end if;
