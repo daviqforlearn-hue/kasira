@@ -71,6 +71,20 @@ test.describe("public website screens W01–W04", () => {
     await page.getByRole("button", { name: "Kirim pesan" }).click();
     await expect(page.getByRole("status")).toContainText("Layanan kontak sedang tidak tersedia");
   });
+
+  test("contact API rejects invalid field values before attempting storage", async ({ request }) => {
+    const invalidPayloads = [
+      { name: "A", email: "demo@example.com", store_type: "Warung / kelontong", message: "Pertanyaan valid untuk Kasira." },
+      { name: "Daviq Demo", email: "not-an-email", store_type: "Warung / kelontong", message: "Pertanyaan valid untuk Kasira." },
+      { name: "Daviq Demo", email: "demo@example.com", store_type: "Jenis usaha palsu", message: "Pertanyaan valid untuk Kasira." },
+      { name: "Daviq Demo", email: "demo@example.com", store_type: "Warung / kelontong", message: "Pendek" },
+    ];
+    for (const payload of invalidPayloads) {
+      const response = await request.post("/api/contact", { data: payload });
+      expect(response.status()).toBe(422);
+      expect((await response.json()).ok).toBe(false);
+    }
+  });
 });
 
 test.describe("public demo role and branch workflows", () => {
