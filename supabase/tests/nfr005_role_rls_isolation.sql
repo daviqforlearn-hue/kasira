@@ -95,6 +95,12 @@ begin
   exception when insufficient_privilege then null;
   end;
 
+  if has_table_privilege('authenticated','public.activity_logs','INSERT')
+     or has_table_privilege('authenticated','public.activity_logs','UPDATE')
+     or has_table_privilege('authenticated','public.activity_logs','DELETE') then
+    raise exception 'Activity logs must be immutable to authenticated clients';
+  end if;
+
   if has_table_privilege('authenticated','public.sale_receipt_shares','SELECT') then
     raise exception 'Receipt share records must not be directly readable by authenticated users';
   end if;
