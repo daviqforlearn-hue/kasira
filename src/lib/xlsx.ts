@@ -139,9 +139,9 @@ export function readXlsx(buffer: Buffer): string[][] {
   const rels = files.get("xl/_rels/workbook.xml.rels");
   if (!workbook || !rels) throw new Error("Workbook Excel tidak ditemukan.");
   const workbookXml = workbook.toString("utf8");
-  const sheetTags = [...workbookXml.matchAll(/<sheet\\b[^>]*>/g)];
+  const sheetTags = [...workbookXml.matchAll(/<sheet\b[^>]*>/g)];
   if (sheetTags.length !== 1) throw new Error("Workbook harus berisi tepat satu sheet data. Pisahkan sheet lain sebelum mengimpor.");
-  const relationId = /<sheet\\b[^>]*r:id="([^"]+)"/.exec(workbookXml)?.[1];
+  const relationId = /<sheet\b[^>]*r:id="([^"]+)"/.exec(workbookXml)?.[1];
   if (!relationId) throw new Error("Sheet Excel tidak ditemukan.");
   const relation = [...rels.toString("utf8").matchAll(/<Relationship\b[^>]*\/>/g)].map(m => m[0]).find(tag => attr(tag, "Id") === relationId);
   const target = relation ? attr(relation, "Target") : null;
@@ -152,26 +152,26 @@ export function readXlsx(buffer: Buffer): string[][] {
   const shared = files.get("xl/sharedStrings.xml");
   const strings = shared ? [...shared.toString("utf8").matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)].map(m => [...m[1].matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map(t => unxml(t[1])).join("")) : [];
   const rows: string[][] = [];
-  for (const rowMatch of sheet.toString("utf8").matchAll(/<row\\b([^>]*)>([\\s\\S]*?)<\\/row>/g)) {
+  for (const rowMatch of sheet.toString("utf8").matchAll(/<row\b([^>]*)>([\s\S]*?)<\/row>/g)) {
     const rowTag = rowMatch[0].slice(0, rowMatch[0].indexOf(">") + 1);
     const declaredRow = Number(attr(rowTag, "r") ?? rows.length + 1);
     if (!Number.isSafeInteger(declaredRow) || declaredRow < 1 || declaredRow > MAX_XLSX_ROWS) {
       throw new Error("Excel melebihi batas 1.000 baris data.");
     }
     const row: string[] = [];
-    for (const cellMatch of rowMatch[2].matchAll(/<c\\b([^>]*)>([\\s\\S]*?)<\\/c>/g)) {
+    for (const cellMatch of rowMatch[2].matchAll(/<c\b([^>]*)>([\s\S]*?)<\/c>/g)) {
       const meta = cellMatch[1], body = cellMatch[2];
-      if (/<f\\b[^>]*(?:\\/>|>[\\s\\S]*?<\\/f>)/i.test(body)) {
+      if (/<f\b[^>]*(?:\/>|>[\s\S]*?<\/f>)/i.test(body)) {
         throw new Error("Sel berisi rumus Excel tidak dapat diimpor. Salin hasilnya sebagai nilai terlebih dahulu.");
       }
       const ref = attr(meta, "r") ?? "A1", col = /^[A-Z]+/.exec(ref)?.[0] ?? "A";
       let index = 0; for (const ch of col) index = index * 26 + ch.charCodeAt(0) - 64; index--;
       if (index < 0 || index >= MAX_XLSX_COLUMNS) throw new Error("Excel melebihi batas 64 kolom.");
-      const cellRow = Number(/\\d+$/.exec(ref)?.[0] ?? declaredRow);
+      const cellRow = Number(/\d+$/.exec(ref)?.[0] ?? declaredRow);
       if (!Number.isSafeInteger(cellRow) || cellRow !== declaredRow || cellRow > MAX_XLSX_ROWS) {
         throw new Error("Referensi sel Excel tidak valid atau melebihi batas baris.");
       }
-      const type = attr(meta, "t"), value = /<v\\b[^>]*>([\\s\\S]*?)<\\/v>/.exec(body)?.[1] ?? "";
+      const type = attr(meta, "t"), value = /<v\b[^>]*>([\s\S]*?)<\/v>/.exec(body)?.[1] ?? "";
       let text = "";
       if (type === "s") {
         const stringIndex = Number(value);
@@ -179,7 +179,7 @@ export function readXlsx(buffer: Buffer): string[][] {
           throw new Error("Indeks shared string Excel tidak valid.");
         }
         text = strings[stringIndex];
-      } else if (type === "inlineStr") text = [...body.matchAll(/<t\\b[^>]*>([\\s\\S]*?)<\\/t>/g)].map(m => unxml(m[1])).join("");
+      } else if (type === "inlineStr") text = [...body.matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map(m => unxml(m[1])).join("");
       else text = unxml(value);
       row[index] = text;
     }
