@@ -3,7 +3,7 @@
 begin;
 do $fr019$
 declare
- v_user uuid:=gen_random_uuid(); v_staff uuid:=gen_random_uuid(); v_admin uuid:=gen_random_uuid(); v_other uuid:=gen_random_uuid();
+ v_user uuid:=gen_random_uuid(); v_staff uuid:=gen_random_uuid(); v_admin uuid:=gen_random_uuid(); v_global_admin uuid:=gen_random_uuid(); v_other uuid:=gen_random_uuid();
  v_store uuid; v_primary uuid; v_branch2 uuid; v_src uuid; v_dst uuid; v_transfer uuid;
  v_shift uuid; v_sale uuid; v_result jsonb; v_offline_id uuid:=gen_random_uuid(); v_conflict_id uuid:=gen_random_uuid();
  v_asset_primary uuid; v_asset_branch2 uuid; v_booking_primary uuid; v_booking_branch2 uuid;
@@ -29,10 +29,14 @@ begin
  insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
  values(v_admin,'authenticated','authenticated','fr019-admin-'||replace(v_admin::text,'-','')||'@kasira.test','',now(),'{}','{"staff":"true"}',now(),now());
  insert into public.store_members(store_id,user_id,email,role,active)
- values(v_store,v_admin,'fr019-admin@kasira.test','admin',true);
+ values(v_store,v_admin,'fr019-admin@kasira.test','kasir',true);
  insert into public.branch_members(branch_id,store_id,user_id,role,active)
  values(v_branch2,v_store,v_admin,'admin',true);
  update public.branch_members set active=false where branch_id=v_primary and user_id=v_admin;
+ insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
+ values(v_global_admin,'authenticated','authenticated','fr019-global-admin-'||replace(v_global_admin::text,'-','')||'@kasira.test','',now(),'{}','{"staff":"true"}',now(),now());
+ insert into public.store_members(store_id,user_id,email,role,active)
+ values(v_store,v_global_admin,'fr019-global-admin@kasira.test','admin',true);
  insert into public.rental_assets(store_id,branch_id,asset_code,name,billing_unit,daily_rate,deposit_amount)
  values(v_store,v_primary,'FR019-P1','Rental Cabang Utama','daily',500,0) returning id into v_asset_primary;
  insert into public.rental_assets(store_id,branch_id,asset_code,name,billing_unit,daily_rate,deposit_amount)
@@ -126,6 +130,7 @@ begin
  perform set_config('test.store_id',v_store::text,true);
  perform set_config('test.staff_id',v_staff::text,true);
  perform set_config('test.admin_id',v_admin::text,true);
+ perform set_config('test.global_admin_id',v_global_admin::text,true);
 end $fr019$;
 
 set local role authenticated;
@@ -228,6 +233,35 @@ begin
  insert into public.promotion_events(store_id,branch_id,name,code,discount_percent,starts_at,ends_at)
  values(current_setting('test.store_id')::uuid,current_setting('test.assigned_branch')::uuid,'Assigned promo','FR019-ADMIN-OK',5,now(),now()+interval '1 day');
 end $fr019_admin$;
+reset role;
+
+
+reset role;
+do $fr019_global_admin_context$
+begin
+ perform set_config('request.jwt.claim.sub',current_setting('test.global_admin_id'),true);
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('test.global_admin_id'),'role','authenticated')::text,true);
+end $fr019_global_admin_context$;
+set local role authenticated;
+do $fr019_global_admin$
+declare v_rows integer;
+begin
+ if not exists(select 1 from public.products where branch_id=current_setting('test.primary_branch')::uuid)
+   or not exists(select 1 from public.products where branch_id=current_setting('test.assigned_branch')::uuid) then
+   raise exception 'Global store admin must see products in all branches';
+ end if;
+ if not exists(select 1 from public.rental_assets where branch_id=current_setting('test.primary_branch')::uuid)
+   or not exists(select 1 from public.rental_assets where branch_id=current_setting('test.assigned_branch')::uuid) then
+   raise exception 'Global store admin must see rental assets in all branches';
+ end if;
+ if not exists(select 1 from public.promotion_events where branch_id=current_setting('test.primary_branch')::uuid)
+   or not exists(select 1 from public.promotion_events where branch_id=current_setting('test.assigned_branch')::uuid) then
+   raise exception 'Global store admin must see promotions in all branches';
+ end if;
+ update public.products set price=101 where branch_id=current_setting('test.primary_branch')::uuid and sku='TRANSFER-01';
+ get diagnostics v_rows=row_count;
+ if v_rows<>1 then raise exception 'Global store admin must manage product in any branch'; end if;
+end $fr019_global_admin$;
 reset role;
 
 do $fr019$
