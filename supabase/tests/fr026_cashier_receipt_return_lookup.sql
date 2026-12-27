@@ -20,6 +20,7 @@ declare
   v_found uuid;
   v_requested_by uuid;
   v_status text;
+  v_count integer;
 begin
   insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
   values(v_owner,'authenticated','authenticated','s06-owner-'||replace(v_owner::text,'-','')||'@kasira.test','',now(),'{}',
