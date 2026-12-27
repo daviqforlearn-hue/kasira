@@ -251,6 +251,6 @@ test("store, rental and UMKM demos expose separate role workspaces", async ({ pa
 
   await page.getByRole("button", { name: /Pemilik UMKM Lain/ }).click();
   await expect(page.getByText("Panel pemilik UMKM")).toBeVisible();
-  await expect(page.getByText("Kopi Arabika 250 g")).toBeVisible();
-  await expect(page.getByText("Air Mineral 600 ml")).toHaveCount(0);
+  await expect(page.getByRole("cell", { name: /Kopi Arabika 250 g/ })).toBeVisible();
+  await expect(page.getByRole("cell", { name: /Air Mineral 600 ml/ })).toHaveCount(0);
 });

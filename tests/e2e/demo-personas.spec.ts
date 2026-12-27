@@ -31,10 +31,10 @@ test.describe("demo persona workspaces", () => {
     await page.getByRole("button", { name: /Pemilik UMKM Lain/ }).click();
     await expect(page.getByText("UMKM Demo · Cabang Utama")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Ringkasan operasional" })).toBeVisible();
-    await expect(page.getByText("Kopi Arabika 250 g")).toBeVisible();
+    await expect(page.getByRole("cell", { name: /Kopi Arabika 250 g/ })).toBeVisible();
     await page.getByRole("button", { name: /Pemilik Toko/ }).click();
     await expect(page.getByText("Toko Contoh Sejahtera · Cabang Utama")).toBeVisible();
-    await expect(page.getByText("Air Mineral 600 ml")).toBeVisible();
+    await expect(page.getByRole("cell", { name: /Air Mineral 600 ml/ })).toBeVisible();
   });
 
   test("new account registration remains closed until launch", async ({ page }) => {
