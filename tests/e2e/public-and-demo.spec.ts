@@ -100,14 +100,14 @@ test.describe("public demo role and branch workflows", () => {
     });
 
     await page.goto("/demo");
-    await expect(page.getByRole("heading", { name: "Pilih peran untuk mulai" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Pilih jenis usaha dan peran" })).toBeVisible();
     await expect(page.getByText("Peringatan kedaluwarsa")).toBeVisible();
     await expect(page.getByLabel("Varian / atribut")).toBeVisible();
     await expect(page.getByLabel("Stok minimum")).toBeVisible();
     await expect(page.getByLabel("Kedaluwarsa")).toBeVisible();
     await expect(page.getByLabel("Garansi (bulan)")).toBeVisible();
 
-    await page.getByRole("button", { name: /Staf \/ Kasir/ }).click();
+    await page.getByRole("button", { name: /Staf Toko \/ Kasir/ }).click();
     const branchSelect = page.getByLabel("Pindah cabang");
     await branchSelect.selectOption({ label: "Cabang Seulawah" });
     await expect(page.getByText(/Cabang aktif: Cabang Seulawah/)).toBeVisible();
@@ -133,7 +133,7 @@ test.describe("public demo role and branch workflows", () => {
     await expect(page.getByText(/Shift sedang berjalan/)).toBeVisible();
     await expect(page.getByRole("button", { name: /Air Mineral 600 ml/ })).toContainText("Stok 48");
 
-    await page.getByRole("button", { name: /Pelanggan/ }).click();
+    await page.getByRole("button", { name: /Pelanggan Toko/ }).click();
     await expect(page.getByRole("heading", { name: "Akun pelanggan aktif" })).toBeVisible();
     await expect(page.getByText(/tidak dapat membuka dashboard pemilik/)).toBeVisible();
     expect(externalWrites).toEqual([]);
@@ -143,7 +143,7 @@ test.describe("public demo role and branch workflows", () => {
     await page.goto("/demo");
     for (const viewport of [{ width: 360, height: 800 }, { width: 1024, height: 768 }, { width: 1366, height: 768 }]) {
       await page.setViewportSize(viewport);
-      await expect(page.getByRole("heading", { name: "Pilih peran untuk mulai" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Pilih jenis usaha dan peran" })).toBeVisible();
       const width = await page.evaluate(() => document.documentElement.scrollWidth);
       expect(width, `horizontal overflow at ${viewport.width}px`).toBeLessThanOrEqual(viewport.width + 1);
     }
@@ -155,7 +155,7 @@ test.describe("public demo role and branch workflows", () => {
       const page = await context.newPage();
       await page.goto("/demo");
       expect(await page.evaluate(() => window.matchMedia("(pointer: coarse)").matches)).toBe(true);
-      await page.getByRole("button", { name: /Staf \/ Kasir/ }).click();
+      await page.getByRole("button", { name: /Staf Toko \/ Kasir/ }).click();
       const undersized = await page.locator("button:visible").evaluateAll((buttons) =>
         buttons.flatMap((button) => {
           const rect = button.getBoundingClientRect();
@@ -172,7 +172,7 @@ test.describe("public demo role and branch workflows", () => {
 
 test("demo serial lifecycle blocks offline sale and reconciles a return", async ({ page }) => {
   await page.goto("/demo");
-  await page.getByRole("button", { name: /Staf \/ Kasir/ }).click();
+  await page.getByRole("button", { name: /Staf Toko \/ Kasir/ }).click();
 
   await page.getByRole("button", { name: /Online · klik untuk offline/ }).click();
   await page.getByRole("button", { name: /Router Wi-Fi AX1500/ }).click();
@@ -184,7 +184,7 @@ test("demo serial lifecycle blocks offline sale and reconciles a return", async 
   await page.getByRole("button", { name: "Selesaikan transaksi" }).click();
   await expect(page.getByRole("status")).toContainText("Transaksi KS-");
 
-  await page.getByRole("button", { name: /Pemilik/ }).click();
+  await page.getByRole("button", { name: /Pemilik Toko/ }).click();
   await expect(page.getByText("KSR-AX-0001")).toBeVisible();
   await page.getByRole("button", { name: "Retur layak jual" }).click();
   await expect(page.getByRole("status")).toContainText("Retur KSR-AX-0001 diterima");
@@ -210,4 +210,35 @@ test("workspace role respects global and active-branch permissions", async () =>
   expect(resolveStoreWorkspaceRole("kasir", "admin")).toEqual({ role: "admin", scope: "branch" });
   expect(resolveStoreWorkspaceRole("kasir", "kasir")).toEqual({ role: "kasir", scope: "branch" });
   expect(resolveStoreWorkspaceRole("unknown", "admin")).toBeNull();
+});
+
+test("store, rental and UMKM demos expose separate role workspaces", async ({ page }) => {
+  await page.goto("/demo");
+  await page.getByRole("button", { name: /Pemilik Rental/ }).click();
+  await expect(page.getByRole("heading", { name: "Manajemen armada & penyewaan" })).toBeVisible();
+  await page.getByRole("button", { name: "Tambah armada demo" }).click();
+  await page.getByLabel("Nama kendaraan").fill("Toyota Fortuner Demo");
+  await page.getByLabel("Nomor polisi").fill("BL 7777 XY");
+  await page.getByLabel("Tarif per hari").fill("850000");
+  await page.getByRole("button", { name: "Tambah armada demo" }).click();
+  await expect(page.getByText("Toyota Fortuner Demo")).toBeVisible();
+
+  await page.getByLabel("Nama pelanggan").fill("Budi Demo");
+  await page.getByLabel("Armada").selectOption("2");
+  await page.getByRole("button", { name: "Simpan booking demo" }).click();
+  await expect(page.getByRole("status")).toContainText("berhasil dibuat dan menunggu persetujuan");
+
+  await page.getByRole("button", { name: /Staf Rental/ }).click();
+  await expect(page.getByRole("heading", { name: "Booking & serah-terima kendaraan" })).toBeVisible();
+  await expect(page.getByText(/Tidak ada akses laporan keuangan/)).toBeVisible();
+
+  await page.getByRole("button", { name: /Pelanggan Rental/ }).click();
+  await expect(page.getByRole("heading", { name: "Informasi penyewaan" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Booking saya" })).toBeVisible();
+  await expect(page.getByText("RNT-3001")).toBeVisible();
+
+  await page.getByRole("button", { name: /Pemilik UMKM Lain/ }).click();
+  await expect(page.getByText("Panel pemilik UMKM")).toBeVisible();
+  await expect(page.getByText("Kopi Arabika 250 g")).toBeVisible();
+  await expect(page.getByText("Air Mineral 600 ml")).toHaveCount(0);
 });
