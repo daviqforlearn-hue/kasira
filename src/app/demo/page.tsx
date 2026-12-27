@@ -381,7 +381,7 @@ export default function DemoPage() {
       setBranchStocks(current => Object.fromEntries(Object.entries(current).map(([branchId, stocks]) => [branchId, { ...stocks, [id]: Number(branchId) === activeBranchId ? stock : 0 }])));
       setNotice("Produk baru berhasil ditambahkan ke katalog demo.");
     }
-    setEditingProductId(null); setProductName(""); setProductSku(""); setProductCategory(scope === "umkm" ? "Kopi" : "Minuman"); setProductPrice(""); setProductCost(""); setProductStock("0"); setProductVariantLabel(""); setProductMinStock("5"); setProductExpiryDate(""); setProductWarrantyMonths(""); setProductSerialTracking(false);
+    setEditingProductId(null); setProductName(""); setProductSku(""); setProductCategory(scopeForRole(role) === "umkm" ? "Kopi" : "Minuman"); setProductPrice(""); setProductCost(""); setProductStock("0"); setProductVariantLabel(""); setProductMinStock("5"); setProductExpiryDate(""); setProductWarrantyMonths(""); setProductSerialTracking(false);
   }
   function editProduct(product: Product) {
     setEditingProductId(product.id); setProductName(product.name); setProductSku(product.sku);
