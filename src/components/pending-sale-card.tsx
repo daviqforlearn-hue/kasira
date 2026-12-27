@@ -43,6 +43,7 @@ export default function PendingSaleCard({ sale }: { sale: PendingSale }) {
   const remainingMinutes = now === null || !Number.isFinite(expiresAt)
     ? null
     : Math.max(0, Math.ceil((expiresAt - now) / 60000));
+  const finalMinute = !expired && remainingMinutes !== null && remainingMinutes <= 1;
   const total = Number(sale.total);
 
   function confirmPayment() {
