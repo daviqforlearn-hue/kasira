@@ -157,7 +157,7 @@ export default async function PengaturanPage() {
             </div>
           </section>
 
-          <section className={card}>
+          {isStoreManager && <section className={card}>
             <h2 className="font-semibold">Data toko</h2>
             <p className="text-sm text-ink/60">Unduh salinan data toko dalam format CSV atau Excel (.xlsx).</p>
             <div className="flex flex-wrap gap-2">
@@ -167,7 +167,7 @@ export default async function PengaturanPage() {
               <a href="/laporan/export?days=all" className="rounded-full border border-forest px-4 py-1.5 text-sm text-forest">Seluruh riwayat CSV</a>
               <a href="/laporan/export?days=all&amp;format=xlsx" className="rounded-full border border-forest px-4 py-1.5 text-sm text-forest">Seluruh riwayat Excel</a>
             </div>
-          </section>
+          </section>}
         </>
       )}
 
