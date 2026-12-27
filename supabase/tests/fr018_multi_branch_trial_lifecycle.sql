@@ -37,7 +37,8 @@ begin
   values(v_store,v_cashier1,'fr018-cashier1@kasira.test','kasir',true,now()-interval '2 minutes'),
         (v_store,v_cashier2,'fr018-cashier2@kasira.test','kasir',true,now()-interval '1 minute');
   insert into public.branch_members(branch_id,store_id,user_id,role,active)
-  values(v_primary,v_store,v_cashier1,'kasir',true),(v_extra,v_store,v_cashier2,'kasir',true)\n  on conflict(branch_id,user_id) do update set active=true;
+  values(v_primary,v_store,v_cashier1,'kasir',true),(v_extra,v_store,v_cashier2,'kasir',true)
+  on conflict(branch_id,user_id) do update set active=true;
 
   insert into public.products(store_id,branch_id,sku,name,price,cost,stock)
   values(v_store,v_extra,'FR018-PROD','Retained product',100,50,7) returning id into v_product;
