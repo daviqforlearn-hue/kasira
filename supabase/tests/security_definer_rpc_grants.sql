@@ -14,6 +14,7 @@ declare
     'create_pending_sale(jsonb,uuid,uuid,uuid)',
     'create_sale(jsonb,numeric,text,uuid,uuid,uuid)',
     'open_cashier_shift(uuid,numeric)',
+    'lookup_receipt_for_return(uuid,uuid,text)',
     'request_cancel(uuid,text)',
     'request_sale_return(uuid,jsonb,text)',
     'resolve_cancel(uuid,boolean)',
