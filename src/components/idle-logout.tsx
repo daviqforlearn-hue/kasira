@@ -93,7 +93,11 @@ export default function IdleLogout() {
     };
 
     const onStorage = (event: StorageEvent) => {
-      if (event.key !== IDLE_ACTIVITY_STORAGE_KEY || !event.newValue) return;
+      if (event.key !== IDLE_ACTIVITY_STORAGE_KEY) return;
+      if (!event.newValue) {
+        void expire();
+        return;
+      }
       const sharedActivity = parseActivityTimestamp(event.newValue, Date.now());
       if (sharedActivity === null || sharedActivity <= lastActivity) return;
       if (isIdleSessionExpired(sharedActivity, Date.now())) {
