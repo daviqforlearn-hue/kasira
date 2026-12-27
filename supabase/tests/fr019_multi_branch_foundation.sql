@@ -6,6 +6,8 @@ declare
  v_user uuid:=gen_random_uuid(); v_staff uuid:=gen_random_uuid(); v_other uuid:=gen_random_uuid();
  v_store uuid; v_primary uuid; v_branch2 uuid; v_src uuid; v_dst uuid; v_transfer uuid;
  v_shift uuid; v_sale uuid; v_result jsonb; v_offline_id uuid:=gen_random_uuid(); v_conflict_id uuid:=gen_random_uuid();
+ v_asset_primary uuid; v_asset_branch2 uuid; v_booking_primary uuid; v_booking_branch2 uuid;
+ v_maintenance_primary uuid; v_maintenance_branch2 uuid; v_payment_primary uuid; v_payment_branch2 uuid;
 begin
  insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
  values(v_user,'authenticated','authenticated','fr019-owner-'||replace(v_user::text,'-','')||'@kasira.test','',now(),'{}',
@@ -23,6 +25,32 @@ begin
  insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
  values(v_staff,'authenticated','authenticated','fr019-staff-'||replace(v_staff::text,'-','')||'@kasira.test','',now(),'{}','{"staff":"true"}',now(),now());
  insert into public.store_members(store_id,user_id,email,role,active) values(v_store,v_staff,'fr019-staff@kasira.test','kasir',true);
+ insert into public.rental_assets(store_id,branch_id,asset_code,name,billing_unit,daily_rate,deposit_amount)
+ values(v_store,v_primary,'FR019-P1','Rental Cabang Utama','daily',500,0) returning id into v_asset_primary;
+ insert into public.rental_assets(store_id,branch_id,asset_code,name,billing_unit,daily_rate,deposit_amount)
+ values(v_store,v_branch2,'FR019-B2','Rental Cabang Kedua','daily',500,0) returning id into v_asset_branch2;
+ insert into public.rental_maintenance(store_id,branch_id,asset_id,title,cost,status)
+ values(v_store,v_primary,v_asset_primary,'Servis Cabang Utama',10,'scheduled') returning id into v_maintenance_primary;
+ insert into public.rental_maintenance(store_id,branch_id,asset_id,title,cost,status)
+ values(v_store,v_branch2,v_asset_branch2,'Servis Cabang Kedua',10,'scheduled') returning id into v_maintenance_branch2;
+ insert into public.rental_bookings(store_id,branch_id,asset_id,booking_code,customer_name,starts_at,ends_at,status,billing_unit)
+ values(v_store,v_primary,v_asset_primary,'','Pelanggan Utama',now()+interval '30 days',now()+interval '31 days','confirmed','daily')
+ returning id into v_booking_primary;
+ insert into public.rental_bookings(store_id,branch_id,asset_id,booking_code,customer_name,starts_at,ends_at,status,billing_unit)
+ values(v_store,v_branch2,v_asset_branch2,'','Pelanggan Kedua',now()+interval '30 days',now()+interval '31 days','confirmed','daily')
+ returning id into v_booking_branch2;
+ insert into public.rental_payments(store_id,branch_id,booking_id,amount,method,status)
+ values(v_store,v_primary,v_booking_primary,100,'transfer','confirmed') returning id into v_payment_primary;
+ insert into public.rental_payments(store_id,branch_id,booking_id,amount,method,status)
+ values(v_store,v_branch2,v_booking_branch2,100,'transfer','confirmed') returning id into v_payment_branch2;
+ insert into public.rental_refunds(store_id,branch_id,payment_id,amount,method,reason)
+ values(v_store,v_primary,v_payment_primary,50,'transfer','Uji isolasi') ;
+ insert into public.rental_refunds(store_id,branch_id,payment_id,amount,method,reason)
+ values(v_store,v_branch2,v_payment_branch2,50,'transfer','Uji isolasi') ;
+ insert into public.promotion_events(store_id,branch_id,name,code,discount_percent,starts_at,ends_at)
+ values(v_store,v_primary,'Promo Cabang Utama','FR019-P1',5,now(),now()+interval '1 day');
+ insert into public.promotion_events(store_id,branch_id,name,code,discount_percent,starts_at,ends_at)
+ values(v_store,v_branch2,'Promo Cabang Kedua','FR019-B2',5,now(),now()+interval '1 day');
  update public.branch_members set active=false where branch_id=v_primary and user_id=v_staff;
  insert into public.branch_members(branch_id,store_id,user_id,role,active) values(v_branch2,v_store,v_staff,'kasir',true);
  perform set_config('request.jwt.claim.sub',v_staff::text,true);
@@ -92,6 +120,18 @@ do $fr019$
 begin
  if exists(select 1 from public.products where branch_id=current_setting('test.primary_branch')::uuid) then raise exception 'RLS exposed unassigned branch inventory'; end if;
  if not exists(select 1 from public.products where branch_id=current_setting('test.assigned_branch')::uuid) then raise exception 'RLS hid assigned branch inventory'; end if;
+ if exists(select 1 from public.rental_assets where branch_id=current_setting('test.primary_branch')::uuid)
+   or not exists(select 1 from public.rental_assets where branch_id=current_setting('test.assigned_branch')::uuid) then raise exception 'RLS did not isolate rental assets by branch'; end if;
+ if exists(select 1 from public.rental_bookings where branch_id=current_setting('test.primary_branch')::uuid)
+   or not exists(select 1 from public.rental_bookings where branch_id=current_setting('test.assigned_branch')::uuid) then raise exception 'RLS did not isolate rental bookings by branch'; end if;
+ if exists(select 1 from public.rental_maintenance where branch_id=current_setting('test.primary_branch')::uuid)
+   or not exists(select 1 from public.rental_maintenance where branch_id=current_setting('test.assigned_branch')::uuid) then raise exception 'RLS did not isolate rental maintenance by branch'; end if;
+ if exists(select 1 from public.rental_payments where branch_id=current_setting('test.primary_branch')::uuid)
+   or not exists(select 1 from public.rental_payments where branch_id=current_setting('test.assigned_branch')::uuid) then raise exception 'RLS did not isolate rental payments by branch'; end if;
+ if exists(select 1 from public.rental_refunds where branch_id=current_setting('test.primary_branch')::uuid)
+   or not exists(select 1 from public.rental_refunds where branch_id=current_setting('test.assigned_branch')::uuid) then raise exception 'RLS did not isolate rental refunds by branch'; end if;
+ if exists(select 1 from public.promotion_events where branch_id=current_setting('test.primary_branch')::uuid)
+   or not exists(select 1 from public.promotion_events where branch_id=current_setting('test.assigned_branch')::uuid) then raise exception 'RLS did not isolate promotion events by branch'; end if;
 end $fr019$;
 reset role;
 
