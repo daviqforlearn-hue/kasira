@@ -101,6 +101,13 @@ export default function DemoPage() {
   const [rentalBookings, setRentalBookings] = useState<DemoRentalBooking[]>([
     { id: "RNT-3001", customer: "Nadia", unitId: 1, start: "2026-12-28", end: "2026-12-30", total: 700000, status: "menunggu" },
   ]);
+  const [newRentalName, setNewRentalName] = useState("");
+  const [newRentalPlate, setNewRentalPlate] = useState("");
+  const [newRentalRate, setNewRentalRate] = useState("350000");
+  const [newBookingCustomer, setNewBookingCustomer] = useState("");
+  const [newBookingUnitId, setNewBookingUnitId] = useState("1");
+  const [newBookingStart, setNewBookingStart] = useState("2026-12-29");
+  const [newBookingEnd, setNewBookingEnd] = useState("2026-12-30");
 
   const cart = staffCart;
   const setCart = setStaffCart;
@@ -249,6 +256,49 @@ export default function DemoPage() {
     }
     setBranchStocks(nextBranchStocks); setSales(current => [...completed, ...current]); setOfflineQueue(conflicts);
     setNotice(`${synced} transaksi berhasil disinkronkan.${conflicts.length ? ` ${conflicts.length} transaksi menjadi konflik karena stok berubah dan perlu pemeriksaan pemilik.` : ""}`);
+  }
+  function addRentalUnit() {
+    const name = newRentalName.trim();
+    const plate = newRentalPlate.trim().toUpperCase();
+    const rate = Number(newRentalRate);
+    if (!name || !plate || !Number.isSafeInteger(rate) || rate <= 0) {
+      setNotice("Nama armada, nomor polisi, dan tarif harian harus valid.");
+      return;
+    }
+    if (rentalUnits.some(unit => unit.plate.toUpperCase() === plate)) {
+      setNotice("Nomor polisi sudah terdaftar pada demo.");
+      return;
+    }
+    const id = Math.max(0, ...rentalUnits.map(unit => unit.id)) + 1;
+    setRentalUnits(current => [...current, { id, name, plate, rate, status: "tersedia" }]);
+    setNewRentalName(""); setNewRentalPlate("");
+    setNotice(`Armada ${name} berhasil ditambahkan ke simulasi.`);
+  }
+  function createRentalBooking() {
+    const customer = newBookingCustomer.trim();
+    const unitId = Number(newBookingUnitId);
+    const unit = rentalUnits.find(item => item.id === unitId);
+    const start = new Date(`${newBookingStart}T00:00:00`).getTime();
+    const end = new Date(`${newBookingEnd}T00:00:00`).getTime();
+    const days = Math.ceil((end - start) / 86400000);
+    if (!customer || !unit || !Number.isFinite(start) || !Number.isFinite(end) || days < 1) {
+      setNotice("Pelanggan, armada, dan rentang tanggal booking harus valid.");
+      return;
+    }
+    const overlaps = rentalBookings.some(booking =>
+      booking.unitId === unitId
+      && !["selesai", "dibatalkan"].includes(booking.status)
+      && newBookingStart <= booking.end
+      && newBookingEnd >= booking.start
+    );
+    if (unit.status !== "tersedia" || overlaps) {
+      setNotice("Armada tidak tersedia pada rentang tanggal tersebut.");
+      return;
+    }
+    const id = `RNT-${String(Date.now()).slice(-6)}`;
+    setRentalBookings(current => [...current, { id, customer, unitId, start: newBookingStart, end: newBookingEnd, total: days * unit.rate, status: "menunggu" }]);
+    setNewBookingCustomer("");
+    setNotice(`Booking ${id} berhasil dibuat dan menunggu persetujuan.`);
   }
   function updateRentalStatus(id: string, status: DemoRentalBooking["status"]) {
     const booking = rentalBookings.find(b => b.id === id);
@@ -452,9 +502,10 @@ export default function DemoPage() {
           <div><p className="text-sm font-semibold text-emerald-800">Workspace pemilik rental</p><h2 className="text-2xl font-extrabold">Manajemen armada & penyewaan</h2><p className="text-sm text-slate-500">Kelola ketersediaan kendaraan, booking pelanggan, dan status perjalanan dalam workspace rental terpisah.</p></div>
           <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[["Total armada",rentalUnits.length],["Tersedia",rentalUnits.filter(u=>u.status==="tersedia").length],["Sedang disewa",rentalUnits.filter(u=>u.status==="disewa").length],["Booking menunggu",pendingRentalBookings]].map(([label,value])=><div key={String(label)} className="rounded-2xl border bg-white p-4 shadow-sm"><p className="text-sm text-slate-500">{label}</p><p className="mt-2 text-2xl font-extrabold">{value}</p></div>)}</section>
           <section className="grid gap-5 lg:grid-cols-2">
-            <div className="rounded-2xl border bg-white p-5 shadow-sm"><h3 className="text-lg font-bold">Armada rental</h3><div className="mt-4 space-y-3">{rentalUnits.map(u=><div key={u.id} className="flex items-center justify-between gap-3 border-b pb-3 text-sm"><div><strong>{u.name}</strong><p className="text-xs text-slate-500">{u.plate} · {money(u.rate)}/hari</p></div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold">{u.status}</span></div>)}</div><p className="mt-3 text-xs text-slate-500">Status armada berubah mengikuti proses booking, mulai sewa, dan pengembalian.</p></div>
-            <div className="rounded-2xl border bg-white p-5 shadow-sm"><h3 className="text-lg font-bold">Booking & persetujuan</h3><div className="mt-4 space-y-3">{rentalBookings.map(b=><div key={b.id} className="rounded-xl bg-slate-50 p-3 text-sm"><div className="flex flex-wrap justify-between gap-2"><strong>{b.id} · {b.customer}</strong><span className="text-xs font-semibold">{b.status}</span></div><p className="mt-1 text-xs text-slate-500">{rentalUnits.find(u=>u.id===b.unitId)?.name} · {b.start} — {b.end} · {money(b.total)}</p><div className="mt-3 flex flex-wrap gap-2">{b.status==="menunggu"&&<button onClick={()=>updateRentalStatus(b.id,"dikonfirmasi")} className="rounded-lg bg-emerald-900 px-3 py-2 text-xs font-bold text-white">Konfirmasi booking</button>}{b.status==="dikonfirmasi"&&<button onClick={()=>updateRentalStatus(b.id,"berjalan")} className="rounded-lg bg-emerald-900 px-3 py-2 text-xs font-bold text-white">Mulai sewa</button>}{b.status==="berjalan"&&<button onClick={()=>updateRentalStatus(b.id,"selesai")} className="rounded-lg border px-3 py-2 text-xs font-bold">Tandai dikembalikan</button>}{["menunggu","dikonfirmasi"].includes(b.status)&&<button onClick={()=>updateRentalStatus(b.id,"dibatalkan")} className="rounded-lg border border-red-200 px-3 py-2 text-xs font-bold text-red-700">Batalkan</button>}</div></div>)}{!rentalBookings.length&&<p className="text-sm text-slate-400">Belum ada booking.</p>}</div></div>
+            <div className="rounded-2xl border bg-white p-5 shadow-sm"><h3 className="text-lg font-bold">Tambah armada</h3><form className="mt-4 space-y-3" onSubmit={event=>{event.preventDefault();addRentalUnit();}}><label className="block text-sm font-medium">Nama kendaraan<input value={newRentalName} onChange={event=>setNewRentalName(event.target.value)} className="mt-1 w-full rounded-lg border p-2.5" placeholder="Toyota Innova Reborn" /></label><label className="block text-sm font-medium">Nomor polisi<input value={newRentalPlate} onChange={event=>setNewRentalPlate(event.target.value)} className="mt-1 w-full rounded-lg border p-2.5" placeholder="BL 1234 XX" /></label><label className="block text-sm font-medium">Tarif per hari<input type="number" min="1" step="1000" value={newRentalRate} onChange={event=>setNewRentalRate(event.target.value)} className="mt-1 w-full rounded-lg border p-2.5" /></label><button type="submit" className="min-h-12 rounded-lg bg-emerald-900 px-4 py-2.5 text-sm font-bold text-white">Tambah armada demo</button></form><div className="mt-5 border-t pt-4"><h4 className="font-semibold">Armada terdaftar</h4><div className="mt-3 space-y-3">{rentalUnits.map(u=><div key={u.id} className="flex items-center justify-between gap-3 border-b pb-3 text-sm"><div><strong>{u.name}</strong><p className="text-xs text-slate-500">{u.plate} · {money(u.rate)}/hari</p></div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold">{u.status}</span></div>)}</div></div></div>
+            <div className="rounded-2xl border bg-white p-5 shadow-sm"><h3 className="text-lg font-bold">Buat booking</h3><form className="mt-4 space-y-3" onSubmit={event=>{event.preventDefault();createRentalBooking();}}><label className="block text-sm font-medium">Nama pelanggan<input value={newBookingCustomer} onChange={event=>setNewBookingCustomer(event.target.value)} className="mt-1 w-full rounded-lg border p-2.5" placeholder="Nama pelanggan" /></label><label className="block text-sm font-medium">Armada<select value={newBookingUnitId} onChange={event=>setNewBookingUnitId(event.target.value)} className="mt-1 w-full rounded-lg border p-2.5">{rentalUnits.filter(u=>u.status==="tersedia").map(u=><option key={u.id} value={u.id}>{u.name} · {money(u.rate)}/hari</option>)}</select></label><div className="grid grid-cols-2 gap-3"><label className="block text-sm font-medium">Mulai<input type="date" value={newBookingStart} onChange={event=>setNewBookingStart(event.target.value)} className="mt-1 w-full rounded-lg border p-2.5" /></label><label className="block text-sm font-medium">Selesai<input type="date" value={newBookingEnd} onChange={event=>setNewBookingEnd(event.target.value)} className="mt-1 w-full rounded-lg border p-2.5" /></label></div><button type="submit" className="min-h-12 rounded-lg bg-emerald-900 px-4 py-2.5 text-sm font-bold text-white">Simpan booking demo</button></form><p className="mt-3 text-xs text-slate-500">Booking baru masuk status menunggu persetujuan. Tarif dihitung otomatis berdasarkan jumlah hari.</p></div>
           </section>
+          <section className="rounded-2xl border bg-white p-5 shadow-sm"><h3 className="text-lg font-bold">Booking & persetujuan</h3><div className="mt-4 space-y-3">{rentalBookings.map(b=><div key={b.id} className="rounded-xl bg-slate-50 p-3 text-sm"><div className="flex flex-wrap justify-between gap-2"><strong>{b.id} · {b.customer}</strong><span className="text-xs font-semibold">{b.status}</span></div><p className="mt-1 text-xs text-slate-500">{rentalUnits.find(u=>u.id===b.unitId)?.name} · {b.start} — {b.end} · {money(b.total)}</p><div className="mt-3 flex flex-wrap gap-2">{b.status==="menunggu"&&<button onClick={()=>updateRentalStatus(b.id,"dikonfirmasi")} className="rounded-lg bg-emerald-900 px-3 py-2 text-xs font-bold text-white">Konfirmasi booking</button>}{b.status==="dikonfirmasi"&&<button onClick={()=>updateRentalStatus(b.id,"berjalan")} className="rounded-lg bg-emerald-900 px-3 py-2 text-xs font-bold text-white">Mulai sewa</button>}{b.status==="berjalan"&&<button onClick={()=>updateRentalStatus(b.id,"selesai")} className="rounded-lg border px-3 py-2 text-xs font-bold">Tandai dikembalikan</button>}{["menunggu","dikonfirmasi"].includes(b.status)&&<button onClick={()=>updateRentalStatus(b.id,"dibatalkan")} className="rounded-lg border border-red-200 px-3 py-2 text-xs font-bold text-red-700">Batalkan</button>}</div></div>)}{!rentalBookings.length&&<p className="text-sm text-slate-400">Belum ada booking.</p>}</div></section>
         </div>}
         {role === "staff-rental" && <div className="space-y-5">
           <div><p className="text-sm font-semibold text-emerald-800">Workspace staf rental</p><h2 className="text-2xl font-extrabold">Booking & serah-terima kendaraan</h2><p className="text-sm text-slate-500">Fokus staf rental: cek booking, menyiapkan unit, memulai sewa, dan mencatat pengembalian. Tidak ada akses laporan keuangan atau pengaturan pemilik.</p></div>
@@ -469,7 +520,7 @@ export default function DemoPage() {
             <div className="mt-5 rounded-xl bg-slate-50 p-4"><p className="font-semibold">Hak akses akun</p><p className="mt-1 text-sm text-slate-600">Akun pelanggan tidak dapat membuka dashboard pemilik, mengelola produk/stok, mengakses POS, melihat laporan internal, atau mengatur cabang.</p></div>
             <div className="mt-4 flex flex-wrap gap-2"><Link href="/daftar" className="rounded-lg bg-emerald-900 px-4 py-2.5 text-sm font-bold text-white">Buat akun Kasira</Link><Link href="/" className="rounded-lg border px-4 py-2.5 text-sm font-semibold">Lihat website</Link></div>
           </section>
-          {role === "customer-rental" ? <div className="mt-4 rounded-xl border bg-slate-50 p-4"><h3 className="font-semibold">Unit tersedia untuk disewa</h3><div className="mt-3 space-y-2">{rentalUnits.filter(u=>u.status==="tersedia").map(u=><div key={u.id} className="flex justify-between gap-3 text-sm"><span>{u.name}</span><span className="font-semibold">{money(u.rate)}/hari</span></div>)}</div><p className="mt-3 text-xs text-slate-500">Pelanggan dapat melihat contoh unit dan status ketersediaan. Booking mandiri belum diaktifkan pada demo.</p></div> : <p className="text-xs text-slate-500">Portal belanja online belum termasuk cakupan aplikasi kasir toko pada SRS.</p>}
+          {role === "customer-rental" ? <><div className="mt-4 rounded-xl border bg-slate-50 p-4"><h3 className="font-semibold">Booking saya</h3>{rentalBookings.filter(b=>b.customer.toLowerCase()==="nadia").map(b=><div key={b.id} className="mt-3 rounded-lg bg-white p-3 text-sm"><div className="flex justify-between gap-2"><strong>{b.id}</strong><span className="font-semibold">{b.status}</span></div><p className="mt-1 text-xs text-slate-500">{rentalUnits.find(u=>u.id===b.unitId)?.name} · {b.start} — {b.end}</p><p className="mt-1 font-semibold">{money(b.total)}</p></div>)}{!rentalBookings.some(b=>b.customer.toLowerCase()==="nadia")&&<p className="mt-2 text-sm text-slate-500">Belum ada booking aktif.</p>}</div><div className="mt-4 rounded-xl border bg-slate-50 p-4"><h3 className="font-semibold">Unit tersedia untuk disewa</h3><div className="mt-3 space-y-2">{rentalUnits.filter(u=>u.status==="tersedia").map(u=><div key={u.id} className="flex justify-between gap-3 text-sm"><span>{u.name}</span><span className="font-semibold">{money(u.rate)}/hari</span></div>)}</div><p className="mt-3 text-xs text-slate-500">Pelanggan dapat melihat contoh unit dan status ketersediaan. Pengajuan booking mandiri belum diaktifkan pada demo.</p></div></> : <p className="text-xs text-slate-500">Portal belanja online belum termasuk cakupan aplikasi kasir toko pada SRS.</p>}
         </div>}
 
         <footer className="mt-8 flex flex-col justify-between gap-2 border-t border-slate-200 py-5 text-xs text-slate-500 sm:flex-row"><span>Kasira Demo · Data simulasi tersimpan hanya selama sesi halaman ini.</span><Link href="/" className="font-semibold text-emerald-900">Kembali ke website Kasira</Link></footer>
