@@ -49,4 +49,16 @@ test.describe("demo persona workspaces", () => {
     await expect(page.getByRole("heading", { name: "Informasi penyewaan" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Unit tersedia untuk disewa" })).toBeVisible();
   });
+
+  test("reset keeps the active UMKM and rental persona", async ({ page }) => {
+    await page.getByRole("button", { name: /Pemilik UMKM Lain/ }).click();
+    await page.getByRole("button", { name: "Reset simulasi" }).click();
+    await expect(page.getByText("UMKM Demo · Cabang Utama")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Ringkasan operasional" })).toBeVisible();
+    await expect(page.getByLabel("Kategori")).toHaveValue("Kopi");
+
+    await page.getByRole("button", { name: /Pemilik Rental/ }).click();
+    await page.getByRole("button", { name: "Reset simulasi" }).click();
+    await expect(page.getByRole("heading", { name: "Manajemen armada & penyewaan" })).toBeVisible();
+  });
 });

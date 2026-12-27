@@ -409,7 +409,7 @@ export default function DemoPage() {
     setPromotionName(""); setPromotionCode(""); setPromotionPercent("10");
     setNotice("Event diskon dibuat dan langsung aktif pada checkout demo.");
   }
-  function resetDemo(scope: "store" | "rental" | "umkm" = "store") {
+  function resetDemo(scope: "store" | "rental" | "umkm" = (role.includes("rental") ? "rental" : role === "owner-umkm" ? "umkm" : "store")) {
     const scopedProducts = scope === "umkm" ? initialUmkmProducts : initialProducts;
     setProducts(scopedProducts); setSerials(scope === "umkm" ? [] : initialDemoSerials); setSerialInput(""); setSerialProductId(scopedProducts[0]?.id ?? 1); setProductSerialTracking(false); setSales(scope === "umkm" ? initialUmkmSales : initialSales);
     setBranches([{ id: 1, name: "Cabang Utama" }, { id: 2, name: "Cabang Seulawah" }]); setActiveBranchId(1); setTransferTargetId(2); setTransferProductId(scopedProducts[0]?.id ?? 1); setNewBranchName("");
@@ -417,7 +417,7 @@ export default function DemoPage() {
     setIsOnline(true); setOfflineQueue([]);
     setRentalUnits([{ id: 1, name: "Toyota Avanza", plate: "BL 1234 KZ", rate: 350000, status: "tersedia" }, { id: 2, name: "Toyota Innova Zenix", plate: "BL 1888 PG", rate: 650000, status: "tersedia" }, { id: 3, name: "Mitsubishi Pajero Sport", plate: "BL 9090 AK", rate: 900000, status: "perawatan" }]);
     setRentalBookings([{ id: "RNT-3001", customer: "Nadia", unitId: 1, start: "2026-12-28", end: "2026-12-30", total: 700000, status: "menunggu" }]);
-    setStaffCart({}); setCash("50000"); setStaffMethod("Tunai"); setSelectedCustomerId(""); setShiftOpenByBranch({ 1: true, 2: true }); setClosingCash("524500"); setStockDraft({}); setPromotionEvents([]); setPromoInput(""); setEditingProductId(null); setProductName(""); setProductSku(""); setProductCategory("Minuman"); setProductPrice(""); setProductCost(""); setProductStock("0"); setProductVariantLabel(""); setProductMinStock("5"); setProductExpiryDate(""); setProductWarrantyMonths(""); setPromotionName(""); setPromotionCode(""); setPromotionPercent("10"); setNotice("Seluruh data demo kembali ke kondisi awal."); setRole(scope === "rental" ? "owner-rental" : scope === "umkm" ? "owner-umkm" : "owner-store"); setNewRentalName(""); setNewRentalPlate(""); setNewRentalRate("350000"); setNewBookingCustomer(""); setNewBookingUnitId("2"); setNewBookingStart(dateAfter(1)); setNewBookingEnd(dateAfter(2));
+    setStaffCart({}); setCash("50000"); setStaffMethod("Tunai"); setSelectedCustomerId(""); setShiftOpenByBranch({ 1: true, 2: true }); setClosingCash("524500"); setStockDraft({}); setPromotionEvents([]); setPromoInput(""); setEditingProductId(null); setProductName(""); setProductSku(""); setProductCategory(scope === "umkm" ? "Kopi" : "Minuman"); setProductPrice(""); setProductCost(""); setProductStock("0"); setProductVariantLabel(""); setProductMinStock("5"); setProductExpiryDate(""); setProductWarrantyMonths(""); setPromotionName(""); setPromotionCode(""); setPromotionPercent("10"); setNotice("Seluruh data demo kembali ke kondisi awal."); setRole(scope === "rental" ? "owner-rental" : scope === "umkm" ? "owner-umkm" : "owner-store"); setNewRentalName(""); setNewRentalPlate(""); setNewRentalRate("350000"); setNewBookingCustomer(""); setNewBookingUnitId("2"); setNewBookingStart(dateAfter(1)); setNewBookingEnd(dateAfter(2));
   }
 
   const roles: { id: Role; label: string; sub: string; group: string }[] = [
