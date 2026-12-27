@@ -169,6 +169,19 @@ begin
  if not private.user_can_access_branch(current_setting('test.assigned_branch')::uuid,true) then
    raise exception 'Branch admin cannot access assigned branch';
  end if;
+ if not exists(select 1 from public.store_branches where id=current_setting('test.assigned_branch')::uuid)
+   or exists(select 1 from public.store_branches where id=current_setting('test.primary_branch')::uuid) then
+   raise exception 'Branch admin branch selector is not limited to assigned branches';
+ end if;
+ if exists(select 1 from public.store_members where user_id=current_setting('test.global_admin_id')::uuid) then
+   raise exception 'Branch admin can read unassigned store staff';
+ end if;
+ perform public.set_active_branch(current_setting('test.assigned_branch')::uuid);
+ begin
+   perform public.set_active_branch(current_setting('test.primary_branch')::uuid);
+   raise exception 'Branch admin switched to an unassigned branch';
+ exception when insufficient_privilege then null;
+ end;
  if exists(select 1 from public.products where branch_id=current_setting('test.primary_branch')::uuid)
    or not exists(select 1 from public.products where branch_id=current_setting('test.assigned_branch')::uuid) then
    raise exception 'Branch admin product visibility is not scoped';
@@ -255,6 +268,14 @@ begin
    or not exists(select 1 from public.products where branch_id=current_setting('test.assigned_branch')::uuid) then
    raise exception 'Global store admin must see products in all branches';
  end if;
+ if (select count(*) from public.store_branches where store_id=current_setting('test.store_id')::uuid and active)<2 then
+   raise exception 'Global store admin must see all active branches';
+ end if;
+ if (select count(*) from public.store_members where store_id=current_setting('test.store_id')::uuid)<3 then
+   raise exception 'Global store admin must see the store staff roster';
+ end if;
+ perform public.set_active_branch(current_setting('test.primary_branch')::uuid);
+ perform public.set_active_branch(current_setting('test.assigned_branch')::uuid);
  if not exists(select 1 from public.rental_assets where branch_id=current_setting('test.primary_branch')::uuid)
    or not exists(select 1 from public.rental_assets where branch_id=current_setting('test.assigned_branch')::uuid) then
    raise exception 'Global store admin must see rental assets in all branches';
