@@ -40,7 +40,7 @@ begin
   insert into public.product_serials(store_id,branch_id,product_id,serial_number)
   values(v_store,v_branch,v_product,'NFR005-SERIAL');
   insert into public.inventory_movements(store_id,branch_id,product_id,product_name,user_id,movement_type,quantity,stock_before,stock_after,note)
-  values(v_store,v_branch,v_product,'Produk NFR005',v_owner,'restock',1,0,1,'NFR005 fixture');
+  values(v_store,v_branch,v_product,'Produk NFR005',v_owner,'purchase',1,0,1,'NFR005 fixture');
   insert into public.activity_logs(store_id,branch_id,user_id,action,detail)
   values(v_store,v_branch,v_owner,'nfr005_fixture','{}');
 
