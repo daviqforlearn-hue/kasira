@@ -28,6 +28,13 @@ const initialProducts: Product[] = [
   { id: 10, sku: "899100300010", name: "Minyak Goreng 1 L", category: "Sembako", price: 18500, cost: 16200, stock: 15 },
   { id: 11, sku: "899100310011", name: "Router Wi-Fi AX1500", category: "Perangkat", price: 399000, cost: 280000, stock: 2, serialTracking: true, warrantyMonths: 12 },
 ].map(p => ({ ...p, minStock: 5, ...(p.id === 1 ? { expiryDate: dateAfter(4) } : {}), ...(p.id === 2 ? { expiryDate: dateAfter(18) } : {}) }));
+const initialUmkmProducts: Product[] = [
+  { id: 101, sku: "UMKM-001", name: "Kopi Arabika 250 g", category: "Kopi", price: 65000, cost: 42000, stock: 24 },
+  { id: 102, sku: "UMKM-002", name: "Keripik Pisang", category: "Camilan", price: 18000, cost: 10500, stock: 35 },
+  { id: 103, sku: "UMKM-003", name: "Sambal Rumahan 150 ml", category: "Makanan", price: 22000, cost: 13000, stock: 18 },
+  { id: 104, sku: "UMKM-004", name: "Kue Kering Toples", category: "Kue", price: 48000, cost: 31000, stock: 12 },
+  { id: 105, sku: "UMKM-005", name: "Tas Anyaman", category: "Kerajinan", price: 85000, cost: 52000, stock: 8 },
+].map(p => ({ ...p, minStock: 5 }));
 const initialDemoSerials: DemoSerial[] = [
   { id: "KSR-AX-0001", productId: 11, branchId: 1, status: "tersedia" },
   { id: "KSR-AX-0002", productId: 11, branchId: 1, status: "tersedia" },
@@ -41,6 +48,10 @@ const initialSales: Sale[] = [
   { id: "KS-1048", time: "09:12", items: 3, total: 24500, cost: 15300, method: "Tunai", cashier: "Ayu", branchId: 1 },
   { id: "KS-1047", time: "08:54", items: 2, total: 13500, cost: 8400, method: "QRIS", cashier: "Ayu", branchId: 1 },
   { id: "KS-1046", time: "08:31", items: 4, total: 42000, cost: 29400, method: "Transfer", cashier: "Bima", branchId: 1 },
+];
+const initialUmkmSales: Sale[] = [
+  { id: "UM-2051", time: "10:15", items: 2, total: 83000, cost: 55000, method: "Transfer", cashier: "Rani", branchId: 1 },
+  { id: "UM-2050", time: "09:42", items: 3, total: 58000, cost: 36500, method: "Tunai", cashier: "Rani", branchId: 1 },
 ];
 const money = (value: number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(value);
 const clock = () => new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit" }).format(new Date());
@@ -134,7 +145,18 @@ export default function DemoPage() {
   const pendingRentalBookings = rentalBookings.filter(b => b.status === "menunggu").length;
   const expectedCash = openingCash + cashSales;
 
-  function switchRole(next: Role) { setRole(next); setNotice(""); setQuery(""); }
+  function scopeForRole(value: Role): "store" | "rental" | "umkm" {
+    if (value.includes("rental")) return "rental";
+    if (value.includes("umkm")) return "umkm";
+    return "store";
+  }
+  function switchRole(next: Role) {
+    const scopeChanged = scopeForRole(role) !== scopeForRole(next);
+    if (scopeChanged) resetDemo(scopeForRole(next));
+    setRole(next);
+    setNotice(scopeChanged ? "Workspace jenis usaha diganti. Data contoh dimulai dari dataset usaha tersebut." : "");
+    setQuery("");
+  }
   function addToCart(id: number) {
     const product = branchProducts.find(p => p.id === id);
     if (!product || (cart[id] || 0) >= product.stock) { setNotice("Stok cabang aktif tidak mencukupi."); return; }
@@ -387,14 +409,15 @@ export default function DemoPage() {
     setPromotionName(""); setPromotionCode(""); setPromotionPercent("10");
     setNotice("Event diskon dibuat dan langsung aktif pada checkout demo.");
   }
-  function resetDemo() {
-    setProducts(initialProducts); setSerials(initialDemoSerials); setSerialInput(""); setSerialProductId(11); setProductSerialTracking(false); setSales(initialSales);
+  function resetDemo(scope: "store" | "rental" | "umkm" = "store") {
+    const scopedProducts = scope === "umkm" ? initialUmkmProducts : initialProducts;
+    setProducts(scopedProducts); setSerials(scope === "umkm" ? [] : initialDemoSerials); setSerialInput(""); setSerialProductId(11); setProductSerialTracking(false); setSales(scope === "umkm" ? initialUmkmSales : initialSales);
     setBranches([{ id: 1, name: "Cabang Utama" }, { id: 2, name: "Cabang Seulawah" }]); setActiveBranchId(1); setTransferTargetId(2); setNewBranchName("");
-    setBranchStocks({ 1: Object.fromEntries(initialProducts.map(p => [p.id, p.stock])), 2: Object.fromEntries(initialProducts.map(p => [p.id, Math.max(0, Math.floor(p.stock / 2))])) });
+    setBranchStocks({ 1: Object.fromEntries(scopedProducts.map(p => [p.id, p.stock])), 2: Object.fromEntries(scopedProducts.map(p => [p.id, Math.max(0, Math.floor(p.stock / 2))])) });
     setIsOnline(true); setOfflineQueue([]);
     setRentalUnits([{ id: 1, name: "Toyota Avanza", plate: "BL 1234 KZ", rate: 350000, status: "tersedia" }, { id: 2, name: "Toyota Innova Zenix", plate: "BL 1888 PG", rate: 650000, status: "tersedia" }, { id: 3, name: "Mitsubishi Pajero Sport", plate: "BL 9090 AK", rate: 900000, status: "perawatan" }]);
     setRentalBookings([{ id: "RNT-3001", customer: "Nadia", unitId: 1, start: "2026-12-28", end: "2026-12-30", total: 700000, status: "menunggu" }]);
-    setStaffCart({}); setCash("50000"); setStaffMethod("Tunai"); setSelectedCustomerId(""); setShiftOpenByBranch({ 1: true, 2: true }); setClosingCash("524500"); setStockDraft({}); setPromotionEvents([]); setPromoInput(""); setEditingProductId(null); setProductName(""); setProductSku(""); setProductCategory("Minuman"); setProductPrice(""); setProductCost(""); setProductStock("0"); setProductVariantLabel(""); setProductMinStock("5"); setProductExpiryDate(""); setProductWarrantyMonths(""); setPromotionName(""); setPromotionCode(""); setPromotionPercent("10"); setNotice("Seluruh data demo kembali ke kondisi awal."); setRole("owner-store"); setNewRentalName(""); setNewRentalPlate(""); setNewRentalRate("350000"); setNewBookingCustomer(""); setNewBookingUnitId("1"); setNewBookingStart(dateAfter(1)); setNewBookingEnd(dateAfter(2));
+    setStaffCart({}); setCash("50000"); setStaffMethod("Tunai"); setSelectedCustomerId(""); setShiftOpenByBranch({ 1: true, 2: true }); setClosingCash("524500"); setStockDraft({}); setPromotionEvents([]); setPromoInput(""); setEditingProductId(null); setProductName(""); setProductSku(""); setProductCategory("Minuman"); setProductPrice(""); setProductCost(""); setProductStock("0"); setProductVariantLabel(""); setProductMinStock("5"); setProductExpiryDate(""); setProductWarrantyMonths(""); setPromotionName(""); setPromotionCode(""); setPromotionPercent("10"); setNotice("Seluruh data demo kembali ke kondisi awal."); setRole(scope === "rental" ? "owner-rental" : scope === "umkm" ? "owner-umkm" : "owner-store"); setNewRentalName(""); setNewRentalPlate(""); setNewRentalRate("350000"); setNewBookingCustomer(""); setNewBookingUnitId("1"); setNewBookingStart(dateAfter(1)); setNewBookingEnd(dateAfter(2));
   }
 
   const roles: { id: Role; label: string; sub: string; group: string }[] = [
