@@ -463,6 +463,7 @@ export default function PosClient({ products, categories, customers, pricing, pa
       requestRef.current = null;
       setMsg({ type: "ok", text: `Transaksi berhasil. Kembalian ${rupiah(change)}` });
       setCart({});
+      setMobileCartOpen(false);
       setDraftProducts({});
       setPaid("");
       setPaymentConfirmed(false);
