@@ -38,3 +38,17 @@ Semua perubahan dalam branch pengerjaan saat ini diterapkan pada Supabase Stagin
 ## GitHub dan Vercel
 
 Push ke branch yang terhubung memicu GitHub Actions untuk TypeScript check dan Next.js production build. Integrasi GitHub–Vercel dapat memicu Preview deployment otomatis jika kuota dan layanan Vercel tersedia. Deployment yang gagal karena batas kuota perlu diverifikasi atau dipicu ulang setelah batas tersedia; jangan menganggap Preview lama sebagai versi terbaru.
+
+
+## Demo workspace
+
+Halaman `/demo` menyediakan pilihan workspace yang terpisah berdasarkan jenis usaha dan peran:
+
+- Pemilik Toko: katalog, persediaan, POS, laporan, dan cabang.
+- Pemilik Rental: armada, booking, status sewa, dan pengembalian.
+- Pemilik UMKM Lain: operasional penjualan dan persediaan untuk usaha umum.
+- Staf Toko/Kasir: shift, transaksi, pembayaran, dan antrean offline.
+- Staf Rental: persiapan kendaraan, serah-terima, dan pengembalian.
+- Pelanggan Toko dan Pelanggan Rental: tampilan pelanggan dengan akses terbatas sesuai konteks usaha.
+
+Data di halaman demo hanya simulasi browser dan tidak membuat transaksi atau akun sungguhan.
