@@ -11,6 +11,10 @@ declare
   v_extra uuid;
   v_product uuid;
   v_result integer;
+  v_signature text;
+  v_definition text;
+  v_expire_position integer;
+  v_plan_position integer;
 begin
   insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
   values(v_owner,'authenticated','authenticated','fr018-owner-'||replace(v_owner::text,'-','')||'@kasira.test','',now(),'{}',
@@ -136,6 +140,18 @@ begin
   if not exists(select 1 from cron.job where jobname='kasira-expire-store-trials') then
     raise exception 'Trial expiry cron job is not installed';
   end if;
+
+  foreach v_signature in array array[
+    'public.create_sale(jsonb,numeric,text,uuid,uuid,uuid)',
+    'public.create_pending_sale(jsonb,uuid,uuid,uuid)'
+  ] loop
+    v_definition:=lower(pg_get_functiondef(v_signature::regprocedure));
+    v_expire_position:=position('perform private.expire_store_trials()' in v_definition);
+    v_plan_position:=position('select plan into v_plan' in v_definition);
+    if v_expire_position=0 or (v_plan_position>0 and v_expire_position>v_plan_position) then
+      raise exception 'Checkout does not synchronously expire trials before plan limits: %',v_signature;
+    end if;
+  end loop;
 end;
 $fr018$;
 rollback;
