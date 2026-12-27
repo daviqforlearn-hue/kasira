@@ -44,6 +44,9 @@ export async function forgotPassword(formData: FormData): Promise<AuthResult> {
 }
 
 export async function signupAccount(formData: FormData): Promise<AuthResult> {
+  if (process.env.SIGNUP_ENABLED !== "true") {
+    return { error: "Pendaftaran akun sementara ditutup sampai peluncuran Kasira." };
+  }
   const accountType = String(formData.get("account_type") ?? "");
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
