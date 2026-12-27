@@ -4,7 +4,7 @@ This tracker follows the 30 requirements in the project SRS. A requirement is no
 
 | ID | Requirement | Status | Remaining acceptance work |
 |---|---|---|---|
-| NFR-001 | Product search under 2 seconds | In progress | Added active-product trigram indexes for name/SKU and a tenant-scoped server search endpoint; POS debounces requests, filters categories, shows loading/error states and ignores stale responses. Staging benchmark with 5,000 active products returned 50 matches in 12.9 ms (below the 2-second target); PostgreSQL chose a sequential scan at this small fixture size. Reproducible rollback-safe benchmark: `supabase/tests/nfr001_product_search_benchmark.sql`. Two-cashier concurrency benchmark remains. |
+| NFR-001 | Product search under 2 seconds | DB benchmark passed; browser p95 pending | Two independent Staging sessions each executed 100 repetitions of the exact POS query concurrently against 5,000 active products. p95: 13.280 ms / 13.435 ms; max: 20.364 ms / 17.793 ms. Reproducible rollback-safe 100-sample benchmark: `supabase/tests/nfr001_product_search_benchmark.sql`. These are DB-side timings; authenticated end-to-end browser/API latency remains to be measured. |
 | FR-010 | Recover pending transactions after interruption | In progress | Server-side Menunggu Pembayaran reserves stock for 15 minutes, supports idempotent retry and cashier confirmation; Supabase Cron now expires overdue reservations every minute, marks the sale cancelled, restores stock and writes a reservation-release ledger row. Staging expiry acceptance test now verifies reserved stock restoration, one ledger row, cancellation status and idempotent repeat execution; browser/device recovery tests remain. |
 | FR-007 | Open and close cashier shifts | In progress | Staging SQL acceptance passes for opening, checkout, pending-cancel lock, refund cash movement and closing reconciliation. New FR-007 test asserts cash sales only, cash-in/out movements, mismatch-note requirement and exact close reconciliation; browser acceptance tests remain. |
 | NFR-004 | Backup and restore | In progress | Added encrypted daily pg_dump workflow, dump-catalog validation, 7-day artifact retention and restore runbook. Automated PostgreSQL 16 isolated restore drill now passes on the latest branch commit (dump, age encryption/decryption, transactional restore, core data/RLS/RPC assertions). Activation still requires KASIRA_DATABASE_URL and BACKUP_AGE_RECIPIENT secrets on the default branch; full isolated Supabase project restore and confirmation of Production managed-backup plan remain outstanding. |
@@ -45,7 +45,7 @@ This tracker follows the 30 requirements in the project SRS. A requirement is no
 6. Multi-branch and offline synchronization.
 7. Backup/restore drill, performance benchmark and full responsive regression testing.
 
-Security review note: Supabase reports 13 authenticated-executable SECURITY DEFINER RPCs after adding the two return workflow RPCs. They are intentional for atomic POS operations; each checks auth.uid() and store membership/manager role, uses an empty search_path, and is not executable by anon. Security Advisor reports no critical findings. Continue reviewing these functions as features expand.
+Security review note: Supabase reports 13 authenticated-executable SECURITY DEFINER RPCs after adding the scoped one-receipt lookup RPC. They are intentional for atomic POS operations; each checks auth.uid() and store membership/manager role, uses an empty search_path, and is not executable by anon. Security Advisor reports no critical findings. Continue reviewing these functions as features expand.
 
 
 
@@ -53,13 +53,13 @@ Security review note: Supabase reports 13 authenticated-executable SECURITY DEFI
 
 Re-ran the FR-024 rental lifecycle acceptance on Staging; it passed (no SQL exception). Performance Advisor previously flagged eight unindexed foreign keys across promotion and rental tables. Added migration `20261226201939_index_rental_and_promotion_foreign_keys.sql` to Staging and repository with matching version. Catalog verification confirmed covering indexes for the flagged `created_by`, `store_id`, `asset_id`, `booking_id`, and `payment_id` references. Added `supabase/tests/nfr_fk_index_coverage.sql`; the same eight-column coverage assertions passed on Staging. Advisor's subsequent snapshot still lists unused-index INFO findings; those are not treated as missing-index failures, and no index was dropped without workload evidence.
 
-Added `supabase/tests/security_definer_rpc_access.sql` as a repeatable regression check for the 12 authenticated POS RPCs. The script asserts that `anon` cannot execute them, `authenticated` retains the required POS execution grants, and each function pins an empty `search_path`. The same assertions executed successfully against Staging on 2026-12-27.
+Added `supabase/tests/security_definer_rpc_access.sql` as a repeatable regression check for the 13 authenticated POS/receipt RPCs. The script asserts that `anon` cannot execute them, `authenticated` retains the required POS execution grants, and each function pins an empty `search_path`. The same assertions executed successfully against Staging on 2026-12-27.
 
 A read-only Supabase Staging audit of every `SECURITY DEFINER` function confirmed:
 
 - Every public definer function pins `search_path` to the empty string.
 - No public definer function is executable by `anon`.
-- All 12 authenticated-executable public RPCs check `auth.uid()` and verify store membership/ownership or manager permissions (directly or through the private membership helpers) before changing tenant data.
+- All 13 authenticated-executable public RPCs check `auth.uid()` and verify store membership/ownership or manager permissions (directly or through the private membership helpers) before changing tenant data.
 - Receipt-share creation, scheduled pending-sale expiry, login-lockout helpers, signup trigger and receipt-print tracking are not executable by `anon` or `authenticated` where they are intended for service/trigger use.
 
 Supabase's generic `authenticated_security_definer_function_executable` warning remains because the 12 POS RPCs intentionally need to be callable by signed-in users. It is not treated as a clean bill of health by itself: the function-level authorization checks, empty search paths, grants and tenant-isolation acceptance scripts remain release gates. Do not revoke authenticated RPC access without replacing the client call path; that would break POS operations.
