@@ -72,7 +72,8 @@ export default function IdleLogout() {
       expired = true;
       if (timer) clearTimeout(timer);
       try {
-        await supabase.auth.signOut();
+        const { error } = await supabase.auth.signOut();
+        if (error) throw error;
         clearActivity();
       } catch {
         // Keep the stale timestamp so middleware can still enforce expiry on the next request.

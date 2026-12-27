@@ -19,11 +19,8 @@ const LOGO_MAX_BYTES = 150 * 1024;
 
 export async function logout() {
   const supabase = createClient();
-  try {
-    await supabase.auth.signOut();
-  } catch {
-    // Clear the idle marker and leave the protected area even if the network is down.
-  }
+  const { error } = await supabase.auth.signOut();
+  if (error) throw new Error("Sesi belum dapat diakhiri. Periksa koneksi lalu coba keluar lagi.");
   cookies().delete(IDLE_ACTIVITY_COOKIE);
   redirect("/login");
 }
