@@ -58,6 +58,14 @@ export default function IdleLogout() {
     let lastActivity = resolveLastActivity(readActivityCookie(), readStoredActivity(), Date.now());
     let lastPersistedActivity = lastActivity;
     let expired = false;
+    const supabase = createClient();
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      if (event !== "SIGNED_OUT" || expired) return;
+      expired = true;
+      if (timer) clearTimeout(timer);
+      clearActivity();
+      router.replace("/login");
+    });
 
     const expire = async () => {
       if (expired) return;
@@ -65,7 +73,7 @@ export default function IdleLogout() {
       if (timer) clearTimeout(timer);
       clearActivity();
       try {
-        await createClient().auth.signOut();
+        await supabase.auth.signOut();
       } catch {
         // Always redirect locally even when the network is unavailable.
       }
@@ -133,6 +141,7 @@ export default function IdleLogout() {
       activityListeners.forEach((listener, event) => window.removeEventListener(event, listener));
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("storage", onStorage);
+      subscription.unsubscribe();
     };
   }, [router]);
 
