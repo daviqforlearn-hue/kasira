@@ -128,10 +128,11 @@ export async function loginAccount(formData: FormData): Promise<AuthResult> {
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) {
     if (admin) {
-      const { error: recordError } = await admin.rpc("login_record_failure", { p_email: email });
+      const { data: lockedNow, error: recordError } = await admin.rpc("login_record_failure", { p_email: email });
       if (recordError) {
         return { error: "Layanan keamanan login sedang bermasalah. Coba lagi beberapa saat." };
       }
+      if (lockedNow) return { error: "Terlalu banyak percobaan login. Akun dikunci selama 15 menit." };
     }
     return { error: "Email atau kata sandi salah. Jika belum punya akun, pilih Daftar." };
   }
