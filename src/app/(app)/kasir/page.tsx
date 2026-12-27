@@ -3,6 +3,8 @@ import { getCurrentRole, getActiveBranchId } from "@/lib/auth-role";
 import PosClient from "@/components/pos-client";
 import ShiftPanel from "@/components/shift-panel";
 import PendingSaleCard from "@/components/pending-sale-card";
+import { wibDateRange, wibDateOnly } from "@/lib/report-filters";
+import { rupiah } from "@/lib/format";
 
 export default async function KasirPage() {
   const me = await getCurrentRole();
@@ -19,7 +21,22 @@ export default async function KasirPage() {
     .eq("status", "menunggu_pembayaran");
   if (me.role === "kasir") pendingQuery = pendingQuery.eq("cashier_id", me.userId);
 
-  const [{ data: products }, { data: categories }, { data: shift }, { data: pendingSales }, { data: customers }, { data: storePricing }, { data: lowStockProducts }] = await Promise.all([
+  const isManager = me.role !== "kasir";
+  const today = wibDateOnly(new Date());
+  const { start: todayStart, endExclusive: todayEnd } = wibDateRange(today, today);
+  const dashboardSales: Array<{ total: number }> = [];
+  if (isManager) {
+    for (let offset = 0; ; offset += 500) {
+      const { data, error } = await supabase.from("sales").select("total")
+        .eq("store_id", me.storeId).eq("branch_id", branchId).eq("status", "selesai")
+        .gte("paid_at", todayStart).lt("paid_at", todayEnd)
+        .order("paid_at").order("id").range(offset, offset + 499);
+      if (error) throw new Error("Gagal memuat ringkasan dashboard.");
+      dashboardSales.push(...(data ?? []).map((sale) => ({ total: Number(sale.total) })));
+      if (!data || data.length < 500) break;
+    }
+  }
+  const [{ data: products }, { data: categories }, { data: shift }, { data: pendingSales }, { data: customers }, { data: storePricing }, { data: lowStockProducts }, { count: pendingCancelCount }, { count: pendingReturnCount }] = await Promise.all([
     supabase
       .from("products")
       .select("id, sku, name, price, cost, stock, min_stock, category_id")
@@ -55,13 +72,40 @@ export default async function KasirPage() {
       .eq("id", me.storeId)
       .maybeSingle(),
     supabase.rpc("list_low_stock_products", { p_store_id: me.storeId }),
+    isManager
+      ? supabase.from("sales").select("id", { count: "exact", head: true }).eq("store_id", me.storeId).eq("branch_id", branchId).eq("status", "menunggu_batal")
+      : Promise.resolve({ count: 0 }),
+    isManager
+      ? supabase.from("sale_returns").select("id", { count: "exact", head: true }).eq("store_id", me.storeId).eq("branch_id", branchId).eq("status", "menunggu")
+      : Promise.resolve({ count: 0 }),
   ]);
 
   const lowStockItems = (lowStockProducts ?? []) as Array<{ id: string; name: string; stock: number; min_stock: number }>;
+  const dashboardTotal = dashboardSales.reduce((sum, sale) => sum + sale.total, 0);
+  const dashboardApprovals = Number(pendingCancelCount ?? 0) + Number(pendingReturnCount ?? 0);
 
   return (
     <div>
-      <h1 className="mb-6 text-2xl font-semibold tracking-tight">Kasir</h1>
+      {isManager && (
+        <section aria-labelledby="dashboard-heading" className="mb-8 space-y-4">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[.16em] text-forest/60">Ringkasan cabang aktif</p>
+            <h1 id="dashboard-heading" className="mt-1 text-2xl font-semibold tracking-tight">Dashboard</h1>
+            <p className="mt-1 text-sm text-ink/55">Ringkasan hari ini untuk cabang yang sedang dipilih · WIB.</p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <article className="rounded-2xl border border-forest/10 bg-white p-4"><p className="text-xs text-ink/55">Penjualan hari ini</p><p className="mt-2 text-2xl font-semibold tabular-nums">{rupiah(dashboardTotal)}</p></article>
+            <article className="rounded-2xl border border-forest/10 bg-white p-4"><p className="text-xs text-ink/55">Transaksi lunas</p><p className="mt-2 text-2xl font-semibold tabular-nums">{dashboardSales.length}</p></article>
+            <article className="rounded-2xl border border-forest/10 bg-white p-4"><p className="text-xs text-ink/55">Stok menipis</p><p className="mt-2 text-2xl font-semibold tabular-nums">{lowStockItems.length}</p><p className="mt-1 text-xs text-ink/50">Produk pada atau di bawah stok minimum</p></article>
+            <article className="rounded-2xl border border-forest/10 bg-white p-4"><p className="text-xs text-ink/55">Permintaan persetujuan</p><p className="mt-2 text-2xl font-semibold tabular-nums">{dashboardApprovals}</p><p className="mt-1 text-xs text-ink/50">{pendingCancelCount ?? 0} pembatalan · {pendingReturnCount ?? 0} retur</p></article>
+          </div>
+          <div className="flex flex-wrap gap-2 text-sm">
+            <a href="/riwayat" className="rounded-full border border-forest/20 px-4 py-2 text-forest">Buka persetujuan</a>
+            <a href="/laporan" className="rounded-full border border-forest/20 px-4 py-2 text-forest">Lihat laporan</a>
+          </div>
+        </section>
+      )}
+      <h2 className="mb-6 text-2xl font-semibold tracking-tight">{isManager ? "Operasional kasir" : "Kasir"}</h2>
       {lowStockItems.length > 0 && (
         <section role="status" className="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950">
           <div className="flex flex-wrap items-center justify-between gap-2">
