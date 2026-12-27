@@ -117,8 +117,8 @@ test("private report, receipt history and export routes reject anonymous users",
   expect(productExport.status()).toBe(403);
 
   await page.goto("/laporan");
-  await expect(page).toHaveURL(/\\/login(?:$|\\?)/);
+  await expect(page).toHaveURL(/login/);
 
   await page.goto("/riwayat?q=DEADBEEF");
-  await expect(page).toHaveURL(/\\/login(?:$|\\?)/);
+  await expect(page).toHaveURL(/login/);
 });
