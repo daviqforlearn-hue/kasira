@@ -20,6 +20,7 @@ begin
         'create_pending_sale',
         'create_sale',
         'open_cashier_shift',
+        'lookup_receipt_for_return',
         'request_cancel',
         'request_sale_return',
         'resolve_cancel',
