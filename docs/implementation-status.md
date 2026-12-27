@@ -106,9 +106,9 @@ Release acceptance still required: verify the newest Preview commit, exercise ow
 
 - New owner signups receive a 14-day Multi-cabang trial; existing accounts are not silently enrolled.
 - No card is required and no automatic billing/payment gateway is configured.
-- Trial expiry runs every minute and returns the store to Gratis. The primary branch remains active; additional branches and their branch assignments are deactivated, not deleted. Products, inventory, users, and transaction history remain stored.
+- Trial expiry runs every minute and returns the store to Gratis. The primary branch remains active; additional branches and their branch assignments are paused, as are cashiers above the Free-plan limit. Products, inventory, users, assignments and transaction history remain stored. A marker distinguishes system-paused access from manually deactivated users.
 - The branch-creation RPC rejects additional branches when the trial has expired, even before the scheduled job processes the expiry.
-- A paid plan change during an active trial marks the trial as converted instead of allowing the expiry job to downgrade the paid account.
+- A paid plan change during an active trial marks the trial as converted instead of allowing the expiry job to downgrade the paid account. After expiry, upgrading to Toko restores paused cashier accounts while keeping extra branches inactive; upgrading later to Multi restores the retained branches and their branch assignments. Manually deactivated staff are not reactivated.
 - Settings and public pricing pages explain the trial duration, no-auto-charge policy, expiry and data retention. Branch management reflects expired-trial restrictions.
 - Added rollback-safe Staging acceptance: `supabase/tests/fr018_multi_branch_trial_lifecycle.sql`. It verifies exact 14-day signup provisioning, primary-branch retention, additional-branch deactivation, product/stock retention and branch-creation rejection after expiry.
 - Staging regression: all 24 SQL acceptance/security/performance scripts passed after the migration. Migration parity is 102 local files / 102 Staging versions. Trial expiry cron is installed. Post-test fixtures are empty; no critical Supabase Advisor issues.
