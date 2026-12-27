@@ -1,6 +1,6 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { IDLE_ACTIVITY_COOKIE, IDLE_SESSION_MS, parseActivityTimestamp } from "@/lib/idle-session";
+import { IDLE_ACTIVITY_COOKIE, isIdleCookieExpired } from "@/lib/idle-session";
 
 const PROTECTED = [
   "/kasir", "/produk", "/stok", "/laporan", "/riwayat",
@@ -41,8 +41,7 @@ export async function middleware(request: NextRequest) {
 
   if (user && (isProtected || path === "/login")) {
     const activityCookie = request.cookies.get(IDLE_ACTIVITY_COOKIE)?.value ?? null;
-    const lastActivity = parseActivityTimestamp(activityCookie, Date.now());
-    if (activityCookie && (lastActivity === null || Date.now() - lastActivity >= IDLE_SESSION_MS)) {
+    if (isIdleCookieExpired(activityCookie, Date.now())) {
       const url = request.nextUrl.clone();
       url.pathname = "/login";
       url.searchParams.set("reason", "idle");
@@ -51,18 +50,9 @@ export async function middleware(request: NextRequest) {
       try {
         await supabase.auth.signOut();
       } catch {
-        // The stale activity cookie keeps this request blocked if auth is temporarily unavailable.
+        // Missing/stale activity marker keeps protected routes blocked if auth is temporarily unavailable.
       }
       return response;
-    }
-    if (!activityCookie) {
-      response.cookies.set(IDLE_ACTIVITY_COOKIE, String(Date.now()), {
-        httpOnly: false,
-        secure: request.nextUrl.protocol === "https:",
-        sameSite: "lax",
-        path: "/",
-        maxAge: 60 * 60 * 24 * 30,
-      });
     }
   }
 
