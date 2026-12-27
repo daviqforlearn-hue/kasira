@@ -101,14 +101,7 @@ export async function signupAccount(formData: FormData): Promise<AuthResult> {
     await supabase.auth.signOut();
     return { error: "Akun dibuat, tetapi perannya belum dapat diverifikasi. Hubungi dukungan." };
   }
-    cookies().set(IDLE_ACTIVITY_COOKIE, String(Date.now()), {
-    httpOnly: false,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 30,
-  });
-    cookies().set(IDLE_ACTIVITY_COOKIE, String(Date.now()), {
+  cookies().set(IDLE_ACTIVITY_COOKIE, String(Date.now()), {
     httpOnly: false,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
@@ -164,6 +157,13 @@ export async function loginAccount(formData: FormData): Promise<AuthResult> {
     await supabase.auth.signOut();
     return { error: "Akun belum memiliki peran atau toko aktif. Hubungi pemilik toko." };
   }
+  cookies().set(IDLE_ACTIVITY_COOKIE, String(Date.now()), {
+    httpOnly: false,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 30,
+  });
   if (me.role === "pelanggan") redirect("/pelanggan");
   await logActivity("login");
   redirect("/kasir");

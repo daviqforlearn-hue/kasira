@@ -8,6 +8,7 @@ import {
   IDLE_ACTIVITY_PERSIST_INTERVAL_MS,
   IDLE_ACTIVITY_STORAGE_KEY,
   isIdleSessionExpired,
+  parseActivityTimestamp,
   remainingIdleSessionMs,
   resolveLastActivity,
 } from "@/lib/idle-session";
@@ -93,8 +94,8 @@ export default function IdleLogout() {
 
     const onStorage = (event: StorageEvent) => {
       if (event.key !== IDLE_ACTIVITY_STORAGE_KEY || !event.newValue) return;
-      const sharedActivity = resolveLastActivity(null, event.newValue, Date.now());
-      if (sharedActivity <= lastActivity) return;
+      const sharedActivity = parseActivityTimestamp(event.newValue, Date.now());
+      if (sharedActivity === null || sharedActivity <= lastActivity) return;
       if (isIdleSessionExpired(sharedActivity, Date.now())) {
         void expire();
         return;
@@ -110,7 +111,7 @@ export default function IdleLogout() {
     if (isIdleSessionExpired(lastActivity, Date.now())) {
       void expire();
     } else {
-      if (!readActivityCookie() && !readStoredActivity()) writeActivity(lastActivity);
+      writeActivity(lastActivity);
       schedule();
     }
 
