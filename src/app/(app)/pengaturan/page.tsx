@@ -27,6 +27,8 @@ const card = "space-y-4 rounded-2xl border border-forest/10 bg-white p-6";
 export default async function PengaturanPage() {
   const me = await getCurrentRole();
   const isManager = !!me && me.role !== "kasir" && me.role !== "pelanggan";
+  const isStoreManager = !!me && me.scope === "store";
+  const isBranchAdmin = !!me && me.scope === "branch" && me.role === "admin";
   const isOwner = me?.role === "pemilik";
 
   const supabase = createClient();
@@ -137,7 +139,7 @@ export default async function PengaturanPage() {
           Email: <span className="font-medium text-ink">{user?.email ?? "-"}</span>
         </p>
         <p className="text-sm text-ink/60">
-          Peran: <span className="font-medium text-forest">{roleLabel[me?.role ?? ""] ?? "-"}</span>
+          Peran: <span className="font-medium text-forest">{isBranchAdmin ? "Admin cabang" : roleLabel[me?.role ?? ""] ?? "-"}</span>
         </p>
         <div className="border-t border-forest/10 pt-4">
           <h3 className="mb-3 text-sm font-medium">Ganti kata sandi</h3>
@@ -150,7 +152,7 @@ export default async function PengaturanPage() {
           <section className={card}>
             <h2 className="font-semibold">Manajemen</h2>
             <div className="flex flex-wrap gap-2 text-sm">
-              <Link href="/pengaturan/pengguna" className="rounded-full border border-forest px-4 py-1.5 text-forest">Kelola pengguna</Link>
+              {isStoreManager && <Link href="/pengaturan/pengguna" className="rounded-full border border-forest px-4 py-1.5 text-forest">Kelola pengguna</Link> }
               <Link href="/pengaturan/log" className="rounded-full border border-forest px-4 py-1.5 text-forest">Log aktivitas</Link>
             </div>
           </section>
