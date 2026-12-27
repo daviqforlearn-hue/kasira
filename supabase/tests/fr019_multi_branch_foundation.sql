@@ -3,10 +3,11 @@
 begin;
 do $fr019$
 declare
- v_user uuid:=gen_random_uuid(); v_staff uuid:=gen_random_uuid(); v_other uuid:=gen_random_uuid();
+ v_user uuid:=gen_random_uuid(); v_staff uuid:=gen_random_uuid(); v_admin uuid:=gen_random_uuid(); v_other uuid:=gen_random_uuid();
  v_store uuid; v_primary uuid; v_branch2 uuid; v_src uuid; v_dst uuid; v_transfer uuid;
  v_shift uuid; v_sale uuid; v_result jsonb; v_offline_id uuid:=gen_random_uuid(); v_conflict_id uuid:=gen_random_uuid();
  v_asset_primary uuid; v_asset_branch2 uuid; v_booking_primary uuid; v_booking_branch2 uuid;
+ v_category_primary uuid; v_category_branch2 uuid;
  v_maintenance_primary uuid; v_maintenance_branch2 uuid; v_payment_primary uuid; v_payment_branch2 uuid;
 begin
  insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
@@ -25,6 +26,12 @@ begin
  insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
  values(v_staff,'authenticated','authenticated','fr019-staff-'||replace(v_staff::text,'-','')||'@kasira.test','',now(),'{}','{"staff":"true"}',now(),now());
  insert into public.store_members(store_id,user_id,email,role,active) values(v_store,v_staff,'fr019-staff@kasira.test','kasir',true);
+ insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
+ values(v_admin,'authenticated','authenticated','fr019-admin-'||replace(v_admin::text,'-','')||'@kasira.test','',now(),'{}','{"staff":"true"}',now(),now());
+ insert into public.store_members(store_id,user_id,email,role,active)
+ values(v_store,v_admin,'fr019-admin@kasira.test','admin',true);
+ insert into public.branch_members(branch_id,store_id,user_id,role,active)
+ values(v_branch2,v_store,v_admin,'admin',true);
  insert into public.rental_assets(store_id,branch_id,asset_code,name,billing_unit,daily_rate,deposit_amount)
  values(v_store,v_primary,'FR019-P1','Rental Cabang Utama','daily',500,0) returning id into v_asset_primary;
  insert into public.rental_assets(store_id,branch_id,asset_code,name,billing_unit,daily_rate,deposit_amount)
@@ -72,6 +79,10 @@ begin
  perform set_config('request.jwt.claims',jsonb_build_object('sub',v_user::text,'role','authenticated')::text,true);
  insert into public.products(store_id,branch_id,sku,name,price,cost,stock) values(v_store,v_primary,'TRANSFER-01','Barang Transfer',100,50,5) returning id into v_src;
  insert into public.products(store_id,branch_id,sku,name,price,cost,stock) values(v_store,v_branch2,'TRANSFER-01','Barang Transfer',100,50,0) returning id into v_dst;
+ insert into public.product_categories(store_id,branch_id,name)
+ values(v_store,v_primary,'Kategori Utama FR019') returning id into v_category_primary;
+ insert into public.product_categories(store_id,branch_id,name)
+ values(v_store,v_branch2,'Kategori Cabang2 FR019') returning id into v_category_branch2;
  v_transfer:=public.create_inventory_transfer(v_src,v_dst,2,'Acceptance transfer');
  if (select stock from public.products where id=v_src)<>3 or (select stock from public.products where id=v_dst)<>2 then raise exception 'Transfer stock balances incorrect'; end if;
  if (select count(*) from public.inventory_movements where reference_id=v_transfer and movement_type in('transfer_out','transfer_in'))<>2 then raise exception 'Transfer ledger must contain paired movements'; end if;
@@ -113,6 +124,7 @@ begin
  perform set_config('test.assigned_branch',v_branch2::text,true);
  perform set_config('test.store_id',v_store::text,true);
  perform set_config('test.staff_id',v_staff::text,true);
+ perform set_config('test.admin_id',v_admin::text,true);
 end $fr019$;
 
 set local role authenticated;
@@ -133,6 +145,88 @@ begin
  if exists(select 1 from public.promotion_events where branch_id=current_setting('test.primary_branch')::uuid)
    or not exists(select 1 from public.promotion_events where branch_id=current_setting('test.assigned_branch')::uuid) then raise exception 'RLS did not isolate promotion events by branch'; end if;
 end $fr019$;
+
+reset role;
+do $fr019_admin_context$
+begin
+ perform set_config('request.jwt.claim.sub',current_setting('test.admin_id'),true);
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('test.admin_id'),'role','authenticated')::text,true);
+end $fr019_admin_context$;
+set local role authenticated;
+do $fr019_admin$
+declare
+ v_rows integer;
+begin
+ if private.user_can_access_branch(current_setting('test.primary_branch')::uuid,true) then
+   raise exception 'Branch admin can access an unassigned branch';
+ end if;
+ if not private.user_can_access_branch(current_setting('test.assigned_branch')::uuid,true) then
+   raise exception 'Branch admin cannot access assigned branch';
+ end if;
+ if exists(select 1 from public.products where branch_id=current_setting('test.primary_branch')::uuid)
+   or not exists(select 1 from public.products where branch_id=current_setting('test.assigned_branch')::uuid) then
+   raise exception 'Branch admin product visibility is not scoped';
+ end if;
+ if exists(select 1 from public.product_categories where branch_id=current_setting('test.primary_branch')::uuid)
+   or not exists(select 1 from public.product_categories where branch_id=current_setting('test.assigned_branch')::uuid) then
+   raise exception 'Branch admin category visibility is not scoped';
+ end if;
+ if exists(select 1 from public.rental_assets where branch_id=current_setting('test.primary_branch')::uuid)
+   or not exists(select 1 from public.rental_assets where branch_id=current_setting('test.assigned_branch')::uuid) then
+   raise exception 'Branch admin rental visibility is not scoped';
+ end if;
+ if exists(select 1 from public.rental_bookings where branch_id=current_setting('test.primary_branch')::uuid)
+   or not exists(select 1 from public.rental_bookings where branch_id=current_setting('test.assigned_branch')::uuid) then
+   raise exception 'Branch admin booking visibility is not scoped';
+ end if;
+ if exists(select 1 from public.rental_payments where branch_id=current_setting('test.primary_branch')::uuid)
+   or not exists(select 1 from public.rental_payments where branch_id=current_setting('test.assigned_branch')::uuid) then
+   raise exception 'Branch admin payment visibility is not scoped';
+ end if;
+ if exists(select 1 from public.promotion_events where branch_id=current_setting('test.primary_branch')::uuid)
+   or not exists(select 1 from public.promotion_events where branch_id=current_setting('test.assigned_branch')::uuid) then
+   raise exception 'Branch admin promotion visibility is not scoped';
+ end if;
+
+ update public.products set price=999 where branch_id=current_setting('test.primary_branch')::uuid;
+ get diagnostics v_rows=row_count;
+ if v_rows<>0 then raise exception 'Branch admin changed product in unassigned branch'; end if;
+ begin
+   insert into public.products(store_id,branch_id,sku,name,price)
+   values(current_setting('test.store_id')::uuid,current_setting('test.primary_branch')::uuid,'FR019-DENIED','Denied product',1);
+   raise exception 'Branch admin inserted product in unassigned branch';
+ exception when insufficient_privilege then null;
+ end;
+ insert into public.products(store_id,branch_id,sku,name,price)
+ values(current_setting('test.store_id')::uuid,current_setting('test.assigned_branch')::uuid,'FR019-ADMIN-OK','Assigned product',1);
+
+ begin
+   insert into public.product_categories(store_id,branch_id,name)
+   values(current_setting('test.store_id')::uuid,current_setting('test.primary_branch')::uuid,'Denied category');
+   raise exception 'Branch admin inserted category in unassigned branch';
+ exception when insufficient_privilege then null;
+ end;
+ insert into public.product_categories(store_id,branch_id,name)
+ values(current_setting('test.store_id')::uuid,current_setting('test.assigned_branch')::uuid,'Assigned category');
+
+ begin
+   insert into public.rental_assets(store_id,branch_id,asset_code,name)
+   values(current_setting('test.store_id')::uuid,current_setting('test.primary_branch')::uuid,'FR019-DENIED','Denied rental');
+   raise exception 'Branch admin inserted rental in unassigned branch';
+ exception when insufficient_privilege then null;
+ end;
+ insert into public.rental_assets(store_id,branch_id,asset_code,name)
+ values(current_setting('test.store_id')::uuid,current_setting('test.assigned_branch')::uuid,'FR019-ADMIN-OK','Assigned rental');
+
+ begin
+   insert into public.promotion_events(store_id,branch_id,name,code,discount_percent,starts_at,ends_at)
+   values(current_setting('test.store_id')::uuid,current_setting('test.primary_branch')::uuid,'Denied promo','FR019-DENIED',5,now(),now()+interval '1 day');
+   raise exception 'Branch admin inserted promotion in unassigned branch';
+ exception when insufficient_privilege then null;
+ end;
+ insert into public.promotion_events(store_id,branch_id,name,code,discount_percent,starts_at,ends_at)
+ values(current_setting('test.store_id')::uuid,current_setting('test.assigned_branch')::uuid,'Assigned promo','FR019-ADMIN-OK',5,now(),now()+interval '1 day');
+end $fr019_admin$;
 reset role;
 
 do $fr019$
