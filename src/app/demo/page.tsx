@@ -381,7 +381,7 @@ export default function DemoPage() {
       setBranchStocks(current => Object.fromEntries(Object.entries(current).map(([branchId, stocks]) => [branchId, { ...stocks, [id]: Number(branchId) === activeBranchId ? stock : 0 }])));
       setNotice("Produk baru berhasil ditambahkan ke katalog demo.");
     }
-    setEditingProductId(null); setProductName(""); setProductSku(""); setProductCategory("Minuman"); setProductPrice(""); setProductCost(""); setProductStock("0"); setProductVariantLabel(""); setProductMinStock("5"); setProductExpiryDate(""); setProductWarrantyMonths(""); setProductSerialTracking(false);
+    setEditingProductId(null); setProductName(""); setProductSku(""); setProductCategory(scope === "umkm" ? "Kopi" : "Minuman"); setProductPrice(""); setProductCost(""); setProductStock("0"); setProductVariantLabel(""); setProductMinStock("5"); setProductExpiryDate(""); setProductWarrantyMonths(""); setProductSerialTracking(false);
   }
   function editProduct(product: Product) {
     setEditingProductId(product.id); setProductName(product.name); setProductSku(product.sku);
@@ -411,8 +411,8 @@ export default function DemoPage() {
   }
   function resetDemo(scope: "store" | "rental" | "umkm" = "store") {
     const scopedProducts = scope === "umkm" ? initialUmkmProducts : initialProducts;
-    setProducts(scopedProducts); setSerials(scope === "umkm" ? [] : initialDemoSerials); setSerialInput(""); setSerialProductId(11); setProductSerialTracking(false); setSales(scope === "umkm" ? initialUmkmSales : initialSales);
-    setBranches([{ id: 1, name: "Cabang Utama" }, { id: 2, name: "Cabang Seulawah" }]); setActiveBranchId(1); setTransferTargetId(2); setNewBranchName("");
+    setProducts(scopedProducts); setSerials(scope === "umkm" ? [] : initialDemoSerials); setSerialInput(""); setSerialProductId(scopedProducts[0]?.id ?? 1); setProductSerialTracking(false); setSales(scope === "umkm" ? initialUmkmSales : initialSales);
+    setBranches([{ id: 1, name: "Cabang Utama" }, { id: 2, name: "Cabang Seulawah" }]); setActiveBranchId(1); setTransferTargetId(2); setTransferProductId(scopedProducts[0]?.id ?? 1); setNewBranchName("");
     setBranchStocks({ 1: Object.fromEntries(scopedProducts.map(p => [p.id, p.stock])), 2: Object.fromEntries(scopedProducts.map(p => [p.id, Math.max(0, Math.floor(p.stock / 2))])) });
     setIsOnline(true); setOfflineQueue([]);
     setRentalUnits([{ id: 1, name: "Toyota Avanza", plate: "BL 1234 KZ", rate: 350000, status: "tersedia" }, { id: 2, name: "Toyota Innova Zenix", plate: "BL 1888 PG", rate: 650000, status: "tersedia" }, { id: 3, name: "Mitsubishi Pajero Sport", plate: "BL 9090 AK", rate: 900000, status: "perawatan" }]);
