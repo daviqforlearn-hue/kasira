@@ -130,7 +130,7 @@ export default function IdleLogout() {
 
     const activityListeners = new Map<(typeof EVENTS)[number], EventListener>();
     EVENTS.forEach(event => {
-      const listener: EventListener = () => reset();
+      const listener: EventListener = () => reset(event !== "pointermove");
       activityListeners.set(event, listener);
       window.addEventListener(event, listener, { passive: true });
     });
