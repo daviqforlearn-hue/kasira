@@ -435,7 +435,7 @@ export default function DemoPage() {
       <header className="border-b border-emerald-900/10 bg-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
           <div className="flex items-center gap-3"><Link href="/" className="text-xl font-extrabold tracking-tight text-emerald-900">Kasira</Link><span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">MODE DEMO</span></div>
-          <div className="flex flex-wrap items-center gap-2 text-sm"><span className="hidden text-slate-500 sm:inline">{role.includes("rental") ? "Rental Demo Aceh" : role === "owner-umkm" ? "UMKM Demo" : "Toko Contoh Sejahtera"} · Cabang Utama</span><button onClick={resetDemo} className="rounded-lg border border-slate-200 px-3 py-2 font-semibold hover:bg-slate-50">Reset simulasi</button><Link href="/daftar" className="rounded-lg bg-emerald-900 px-4 py-2 font-semibold text-white hover:bg-emerald-800">Buat akun</Link></div>
+          <div className="flex flex-wrap items-center gap-2 text-sm"><span className="hidden text-slate-500 sm:inline">{role.includes("rental") ? "Rental Demo Aceh" : role === "owner-umkm" ? "UMKM Demo" : "Toko Contoh Sejahtera"} · Cabang Utama</span><button onClick={() => resetDemo(scopeForRole(role))} className="rounded-lg border border-slate-200 px-3 py-2 font-semibold hover:bg-slate-50">Reset simulasi</button><Link href="/daftar" className="rounded-lg bg-emerald-900 px-4 py-2 font-semibold text-white hover:bg-emerald-800">Buat akun</Link></div>
         </div>
       </header>
 
