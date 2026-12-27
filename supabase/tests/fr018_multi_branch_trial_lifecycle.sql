@@ -51,7 +51,7 @@ begin
   returning id into v_product;
 
   update public.stores
-  set trial_ends_at=now()-interval '1 second'
+  set trial_started_at=now()-interval '15 days',\n      trial_ends_at=now()-interval '1 second'
   where id=v_store;
 
   v_result:=private.expire_store_trials();
