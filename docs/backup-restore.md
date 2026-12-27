@@ -2,7 +2,7 @@
 
 ## Backup schedule and protection
 
-The repository workflow `.github/workflows/database-backup.yml` creates a daily PostgreSQL custom-format dump at 19:17 UTC (02:17 WIB), validates that PostgreSQL can read the dump catalog, encrypts it with age, and stores the encrypted artifact for 30 days.
+The repository workflow `.github/workflows/database-backup.yml` creates a daily PostgreSQL custom-format dump at 19:17 UTC (02:17 WIB), validates that PostgreSQL can read the dump catalog, encrypts it with age, and stores the encrypted artifact for 7 days.
 
 The workflow requires two repository Actions secrets:
 
