@@ -1013,7 +1013,7 @@ export async function importProductsFromCsv(formData: FormData): Promise<CsvImpo
   if (headers.some((header) => !header)) return { error: "Nama setiap kolom wajib diisi." };
   if (new Set(headers).size !== headers.length) return { error: "Nama kolom tidak boleh duplikat." };
   const allowed = new Set(["sku", "name", "price", "cost", "stock", "min_stock", "category"]);
-  let mapping: Record<string, string> = {};
+  const mapping: Record<string, string> = {};
   const rawMapping = String(formData.get("column_mapping") ?? "").trim();
   if (rawMapping) {
     try {
