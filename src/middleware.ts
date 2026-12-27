@@ -39,6 +39,8 @@ export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const isProtected = PROTECTED.some((p) => path.startsWith(p));
 
+  if (user && path === "/login" && request.nextUrl.searchParams.get("reason") === "idle") return response;
+
   if (user && (isProtected || path === "/login")) {
     const activityCookie = request.cookies.get(IDLE_ACTIVITY_COOKIE)?.value ?? null;
     if (isIdleCookieExpired(activityCookie, Date.now())) {
@@ -62,7 +64,7 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  if (path === "/login" && user) {
+  if (path === "/login" && user && request.nextUrl.searchParams.get("reason") !== "idle") {
     // Resolve store access from database as well, so existing owners and
     // staff accounts continue to work even if their JWT predates metadata changes.
     const { data: owned } = await supabase
