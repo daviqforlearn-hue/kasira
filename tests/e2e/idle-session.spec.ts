@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import {
   IDLE_SESSION_MS,
   isIdleSessionExpired,
+  isIdleCookieExpired,
   parseActivityTimestamp,
   remainingIdleSessionMs,
   resolveLastActivity,
@@ -36,3 +37,10 @@ test.describe("30-minute idle session policy", () => {
     expect(resolveLastActivity(null, null, now)).toBe(now);
   });
 });
+
+  test("server guard fails closed when the activity cookie is missing or invalid", () => {
+    expect(isIdleCookieExpired(null, now)).toBe(true);
+    expect(isIdleCookieExpired("invalid", now)).toBe(true);
+    expect(isIdleCookieExpired(String(now - IDLE_SESSION_MS), now)).toBe(true);
+    expect(isIdleCookieExpired(String(now - 1000), now)).toBe(false);
+  });
