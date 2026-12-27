@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { defaultReportDates, isValidDateOnly, wibDateRange } from "@/lib/report-filters";
 import { createClient } from "@/lib/supabase/server";
+import { adminClient } from "@/lib/supabase/admin";
 import { getCurrentRole, getActiveBranchId } from "@/lib/auth-role";
 import { rupiah } from "@/lib/format";
 import { requestCancel, cancelSale, resolveCancel, requestSaleReturn, resolveSaleReturn } from "@/app/actions";
@@ -21,7 +22,7 @@ type SaleHistoryRow = {
   id: string; subtotal: number; discount_amount: number; tax_rate: number; tax_amount: number;
   rounding_adjustment: number; customer_name: string; member_discount_percent: number;
   total: number; paid: number; change_amount: number; method: string; status: string;
-  alasan_batal: string; created_at: string; paid_at: string | null;
+  alasan_batal: string; created_at: string; paid_at: string | null; cashier_id: string | null;
   sale_items?: SaleLine[]; sale_returns?: ReturnRow[];
 };
 
@@ -59,30 +60,45 @@ export default async function RiwayatPage({ searchParams }: { searchParams?: His
   if (!validReceiptQuery) searchError = "Nomor struk harus berupa 1–8 karakter angka/huruf A–F.";
   else if (!validDates) searchError = "Rentang tanggal tidak valid. Isi tanggal awal dan akhir yang benar.";
   else {
-    const { data: ids, error: searchFailure } = await supabase.rpc("search_sale_history", {
-      p_store_id: me.storeId,
-      p_branch_id: branchId,
-      p_receipt_prefix: q || null,
-      p_status: status,
-      p_from: range?.start ?? null,
-      p_to: range?.endExclusive ?? null,
-      p_limit: pageSize + 1,
-      p_offset: page * pageSize,
-    });
-    if (searchFailure) searchError = "Gagal mencari riwayat transaksi. Coba muat ulang halaman.";
-    else {
-      const saleIds = (ids ?? []).map((row: { sale_id: string }) => row.sale_id);
-      hasNext = saleIds.length > pageSize;
-      const visibleIds = saleIds.slice(0, pageSize);
-      if (visibleIds.length > 0) {
-        const { data, error } = await supabase
-          .from("sales")
-          .select("id, subtotal, discount_amount, tax_rate, tax_amount, rounding_adjustment, customer_name, member_discount_percent, total, paid, change_amount, method, status, alasan_batal, created_at, paid_at, sale_items(id, product_id, name, qty, price, subtotal, discount_amount, line_total, product_serials(id, serial_number, status)), sale_returns(id, status, reason, refund_amount, refund_method, refund_confirmed_at, created_at, sale_return_items(sale_item_id, product_name, quantity, condition, subtotal, sale_return_serials(serial_id, status)))")
-          .eq("store_id", me.storeId).eq("branch_id", branchId).in("id", visibleIds)
-          .order("created_at", { ascending: false });
-        if (error) searchError = "Gagal memuat detail transaksi.";
-        else sales = (data ?? []) as unknown as SaleHistoryRow[];
+    let saleIds: string[] = [];
+    if (me.role === "kasir" && q) {
+      const { data: lookup, error: lookupError } = await supabase.rpc("lookup_receipt_for_return", {
+        p_store_id: me.storeId,
+        p_branch_id: branchId,
+        p_receipt_prefix: q,
+      });
+      if (lookupError) searchError = "Struk tidak ditemukan atau tidak dapat diakses pada cabang ini.";
+      else saleIds = (lookup ?? []).map((row: { sale_id: string }) => row.sale_id);
+    } else {
+      const { data: ids, error: searchFailure } = await supabase.rpc("search_sale_history", {
+        p_store_id: me.storeId,
+        p_branch_id: branchId,
+        p_receipt_prefix: q || null,
+        p_status: status,
+        p_from: range?.start ?? null,
+        p_to: range?.endExclusive ?? null,
+        p_limit: pageSize + 1,
+        p_offset: page * pageSize,
+      });
+      if (searchFailure) searchError = "Gagal mencari riwayat transaksi. Coba muat ulang halaman.";
+      else {
+        saleIds = (ids ?? []).map((row: { sale_id: string }) => row.sale_id);
+        hasNext = saleIds.length > pageSize;
       }
+    }
+    const visibleIds = saleIds.slice(0, me.role === "kasir" && q ? 1 : pageSize);
+    if (!searchError && visibleIds.length > 0) {
+      const saleReader = me.role === "kasir" && q ? adminClient() : supabase;
+      let detailQuery = saleReader
+        .from("sales")
+        .select("id, cashier_id, subtotal, discount_amount, tax_rate, tax_amount, rounding_adjustment, customer_name, member_discount_percent, total, paid, change_amount, method, status, alasan_batal, created_at, paid_at, sale_items(id, product_id, name, qty, price, subtotal, discount_amount, line_total, product_serials(id, serial_number, status)), sale_returns(id, status, reason, refund_amount, refund_method, refund_confirmed_at, created_at, sale_return_items(sale_item_id, product_name, quantity, condition, subtotal, sale_return_serials(serial_id, status)))")
+        .eq("store_id", me.storeId).eq("branch_id", branchId).in("id", visibleIds);
+      if (status) detailQuery = detailQuery.eq("status", status);
+      if (range?.start) detailQuery = detailQuery.gte("created_at", range.start);
+      if (range?.endExclusive) detailQuery = detailQuery.lt("created_at", range.endExclusive);
+      const { data, error } = await detailQuery.order("created_at", { ascending: false });
+      if (error) searchError = "Gagal memuat detail transaksi.";
+      else sales = (data ?? []) as unknown as SaleHistoryRow[];
     }
   }
 
@@ -153,7 +169,9 @@ export default async function RiwayatPage({ searchParams }: { searchParams?: His
                 {s.status === "menunggu_pembayaran" ? (
                   <Link href="/kasir" className="text-sm text-forest underline underline-offset-4">Lanjutkan di kasir</Link>
                 ) : (
-                  <Link href={`/riwayat/${s.id}`} className="text-sm text-forest underline underline-offset-4">Lihat struk</Link>
+                  {isManager || s.cashier_id === me.userId
+                  ? <Link href={`/riwayat/${s.id}`} className="text-sm text-forest underline underline-offset-4">Lihat struk</Link>
+                  : <span className="text-xs text-ink/50">Struk ditemukan untuk retur</span>}
                 )}
                 <p className={`text-base font-semibold ${s.status === "dibatalkan" ? "line-through text-ink/40" : ""}`}>
                   {rupiah(Number(s.total))}
@@ -187,7 +205,7 @@ export default async function RiwayatPage({ searchParams }: { searchParams?: His
               </footer>
             </div>
 
-            {s.status === "selesai" && (
+            {s.status === "selesai" && (isManager || s.cashier_id === me.userId) && (
               <div className="border-t border-forest/10 px-5 py-3">
                 <form action={isManager ? cancelSale : requestCancel} className="flex flex-wrap gap-2">
                   <input type="hidden" name="id" value={s.id} />
