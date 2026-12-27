@@ -122,3 +122,10 @@ test("private report, receipt history and export routes reject anonymous users",
   await page.goto("/riwayat?q=DEADBEEF");
   await expect(page).toHaveURL(/login/);
 });
+
+test("workspace role respects global and active-branch permissions", async () => {
+  expect(resolveStoreWorkspaceRole("admin", "kasir")).toEqual({ role: "admin", scope: "store" });
+  expect(resolveStoreWorkspaceRole("kasir", "admin")).toEqual({ role: "admin", scope: "branch" });
+  expect(resolveStoreWorkspaceRole("kasir", "kasir")).toEqual({ role: "kasir", scope: "branch" });
+  expect(resolveStoreWorkspaceRole("unknown", "admin")).toBeNull();
+});
