@@ -33,6 +33,12 @@ test.describe("demo persona workspaces", () => {
     await expect(page.getByText("Toko Contoh Sejahtera · Cabang Utama")).toBeVisible();
   });
 
+  test("new account registration remains closed until launch", async ({ page }) => {
+    await page.goto("/login?mode=daftar");
+    await expect(page.getByRole("heading", { name: "Pendaftaran belum dibuka" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Jelajahi demo" })).toHaveAttribute("href", "/demo");
+  });
+
   test("customer rental and customer store are separate demo choices", async ({ page }) => {
     await expect(page.getByRole("button", { name: /Pelanggan Toko/ })).toBeVisible();
     await page.getByRole("button", { name: /Pelanggan Rental/ }).click();
