@@ -107,3 +107,18 @@ test("demo serial lifecycle blocks offline sale and reconciles a return", async 
   await page.getByRole("button", { name: "Retur layak jual" }).click();
   await expect(page.getByRole("status")).toContainText("Retur KSR-AX-0001 diterima");
 });
+
+
+test("private report, receipt history and export routes reject anonymous users", async ({ page, request }) => {
+  const reportExport = await request.get("/laporan/export?from=2026-12-01&to=2026-12-28");
+  expect(reportExport.status()).toBe(403);
+
+  const productExport = await request.get("/pengaturan/export");
+  expect(productExport.status()).toBe(403);
+
+  await page.goto("/laporan");
+  await expect(page).toHaveURL(/\\/login(?:$|\\?)/);
+
+  await page.goto("/riwayat?q=DEADBEEF");
+  await expect(page).toHaveURL(/\\/login(?:$|\\?)/);
+});
