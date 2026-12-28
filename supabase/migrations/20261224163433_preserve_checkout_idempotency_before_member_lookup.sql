@@ -193,5 +193,5 @@ begin
 
   return v_sale;
 end;
-$function$
+$function$;
 
