@@ -130,7 +130,7 @@ begin
 
   return v_sale;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.confirm_pending_sale(p_sale_id uuid, p_paid numeric, p_method text, p_money_received boolean)
@@ -196,7 +196,7 @@ begin
 
   return v_sale.id;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.cancel_pending_sale(p_sale_id uuid, p_confirm_no_payment boolean, p_reason text)
@@ -272,7 +272,7 @@ begin
       paid_at=null
   where id=v_sale.id;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.close_cashier_shift(p_shift_id uuid, p_closing_cash numeric, p_note text DEFAULT ''::text)
@@ -348,7 +348,7 @@ begin
 
   return jsonb_build_object('closed',true,'needs_note',false,'expected_cash',v_expected,'difference',v_difference);
 end;
-$function$
+$function$;
 
 revoke all on function public.create_pending_sale(jsonb,uuid,uuid) from public,anon,authenticated;
 revoke all on function public.confirm_pending_sale(uuid,numeric,text,boolean) from public,anon,authenticated;
