@@ -95,7 +95,7 @@ export async function signupAccount(formData: FormData): Promise<AuthResult> {
   if (accountType === "pemilik" && !allowedBusinessTypes.includes(businessTypeChoice)) {
     return { error: "Pilih jenis usaha yang tersedia." };
   }
-  if (accountType === "pemilik" && (!businessType || businessType.length > 80 || (businessTypeChoice === "Lainnya" && businessType.length < 2))) {
+  if (accountType === "pemilik" && (!businessTypeLabel || businessTypeLabel.length > 80 || (businessTypeChoice === "Lainnya" && businessTypeLabel.length < 2))) {
     return { error: "Jenis usaha wajib diisi (2–80 karakter)." };
   }
   const allowedPaymentMethods = ["tunai", "kartu", "transfer", "qris"];
