@@ -14,6 +14,7 @@ function LoginForm() {
     params.get("mode") === "daftar" ? "daftar" : "masuk"
   );
   const [accountType, setAccountType] = useState<"pemilik" | "pelanggan">("pemilik");
+  const [businessType, setBusinessType] = useState("Toko / Retail");
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -107,7 +108,24 @@ function LoginForm() {
               {accountType === "pemilik" && (
                 <>
                   <label className="block text-sm">
-                    <span className="mb-1 block text-ink/70">Nama toko</span>
+                    <span className="mb-1 block text-ink/70">Jenis usaha</span>
+                    <select name="business_type" value={businessType} onChange={(event) => setBusinessType(event.target.value)} required className="w-full rounded-lg border border-forest/15 bg-white px-3 py-2.5 outline-none focus:border-forest">
+                      {[
+                        "Toko / Retail", "Coffee Shop / Kafe", "Restoran / Rumah Makan",
+                        "Rental Mobil / Motor", "Rental Barang / Peralatan", "Grosir / Distributor",
+                        "Apotek / Toko Kesehatan", "Laundry", "Salon / Barbershop",
+                        "Bengkel", "Jasa / Profesional", "Minimarket", "Lainnya",
+                      ].map((type) => <option key={type} value={type}>{type}</option>)}
+                    </select>
+                  </label>
+                  {businessType === "Lainnya" && (
+                    <label className="block text-sm">
+                      <span className="mb-1 block text-ink/70">Tulis jenis usaha</span>
+                      <input name="business_type_custom" required minLength={2} maxLength={80} placeholder="Contoh: studio foto, pet shop, atau usaha lainnya" className="w-full rounded-lg border border-forest/15 px-3 py-2.5 outline-none focus:border-forest" />
+                    </label>
+                  )}
+                  <label className="block text-sm">
+                    <span className="mb-1 block text-ink/70">Nama toko / usaha</span>
                     <input name="nama_toko" required maxLength={100} autoComplete="organization" className="w-full rounded-lg border border-forest/15 px-3 py-2.5 outline-none focus:border-forest" />
                   </label>
                   <label className="block text-sm">
