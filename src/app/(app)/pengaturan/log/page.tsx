@@ -1,4 +1,4 @@
-import { requireManager } from "@/lib/auth-role";
+import { requireManager, getActiveBranchId } from "@/lib/auth-role";
 import { createClient } from "@/lib/supabase/server";
 
 const LABEL: Record<string, string> = {
@@ -17,12 +17,14 @@ const LABEL: Record<string, string> = {
 };
 
 export default async function LogPage() {
-  await requireManager();
+  const me = await requireManager();
   const supabase = createClient();
+  const branchId = await getActiveBranchId(me.storeId, me.userId);
   const [{ data: logs }, { data: members }] = await Promise.all([
     supabase
       .from("activity_logs")
       .select("id, action, detail, user_id, created_at")
+      .eq("branch_id", branchId ?? "")
       .order("created_at", { ascending: false })
       .limit(200),
     supabase.from("store_members").select("user_id, email"),

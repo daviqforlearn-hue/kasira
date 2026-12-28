@@ -1,0 +1,14 @@
+drop policy if exists rental_assets_write on public.rental_assets;
+drop policy if exists rental_assets_insert on public.rental_assets;
+drop policy if exists rental_assets_update on public.rental_assets;
+drop policy if exists rental_assets_delete on public.rental_assets;
+create policy rental_assets_insert on public.rental_assets for insert to authenticated with check (store_id in (select private.manager_store_ids()));
+create policy rental_assets_update on public.rental_assets for update to authenticated using (store_id in (select private.manager_store_ids())) with check (store_id in (select private.manager_store_ids()));
+create policy rental_assets_delete on public.rental_assets for delete to authenticated using (store_id in (select private.manager_store_ids()));
+drop policy if exists rental_maintenance_write on public.rental_maintenance;
+drop policy if exists rental_maintenance_insert on public.rental_maintenance;
+drop policy if exists rental_maintenance_update on public.rental_maintenance;
+drop policy if exists rental_maintenance_delete on public.rental_maintenance;
+create policy rental_maintenance_insert on public.rental_maintenance for insert to authenticated with check (store_id in (select private.manager_store_ids()));
+create policy rental_maintenance_update on public.rental_maintenance for update to authenticated using (store_id in (select private.manager_store_ids())) with check (store_id in (select private.manager_store_ids()));
+create policy rental_maintenance_delete on public.rental_maintenance for delete to authenticated using (store_id in (select private.manager_store_ids()));

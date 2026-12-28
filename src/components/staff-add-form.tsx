@@ -32,7 +32,7 @@ export default function StaffAddForm({ canAddAdmin }: { canAddAdmin: boolean }) 
         Kirim undangan email (staf membuat kata sandinya sendiri)
       </label>
       {!undang && (
-        <input name="password" type="password" minLength={6} placeholder="Kata sandi sementara (min. 6 karakter)" className={`${input} sm:col-span-2`} />
+        <input name="password" type="password" minLength={8} placeholder="Kata sandi sementara (min. 8 karakter)" className={`${input} sm:col-span-2`} />
       )}
       <button disabled={pending} className="rounded-full bg-forest py-2.5 text-sm font-medium text-white disabled:opacity-60 sm:col-span-2">
         {pending ? "Menyimpan..." : "Tambah pengguna"}

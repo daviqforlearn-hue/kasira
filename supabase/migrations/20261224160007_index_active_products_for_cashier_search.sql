@@ -1,0 +1,1 @@
+create index products_active_store_name_idx on public.products(store_id,name) where active=true;

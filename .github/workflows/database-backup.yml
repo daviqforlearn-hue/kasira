@@ -1,0 +1,66 @@
+name: Kasira encrypted database backup
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 19 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kasira-database-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      KASIRA_DATABASE_URL: ${{ secrets.KASIRA_DATABASE_URL }}
+      BACKUP_AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
+    steps:
+      - name: Validate required secrets
+        shell: bash
+        run: |
+          test -n "$KASIRA_DATABASE_URL" || { echo "::error::Missing KASIRA_DATABASE_URL"; exit 1; }
+          test -n "$BACKUP_AGE_RECIPIENT" || { echo "::error::Missing BACKUP_AGE_RECIPIENT"; exit 1; }
+
+      - name: Install PostgreSQL and age tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client age
+
+      - name: Create and validate logical dump
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/kasira-backup"
+          pg_dump --format=custom --no-owner --no-acl --dbname="$KASIRA_DATABASE_URL" --file="$RUNNER_TEMP/kasira-backup/kasira.dump"
+          pg_restore --list "$RUNNER_TEMP/kasira-backup/kasira.dump" > "$RUNNER_TEMP/kasira-backup/contents.txt"
+          test -s "$RUNNER_TEMP/kasira-backup/contents.txt"
+
+      - name: Encrypt dump and create manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          age --recipient "$BACKUP_AGE_RECIPIENT" --output "$RUNNER_TEMP/kasira-backup/kasira.dump.age" "$RUNNER_TEMP/kasira-backup/kasira.dump"
+          sha256sum "$RUNNER_TEMP/kasira-backup/kasira.dump.age" > "$RUNNER_TEMP/kasira-backup/SHA256SUMS"
+          {
+            echo "created_at_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "git_commit=$GITHUB_SHA"
+            echo "project=Kasira"
+            echo "format=pg_dump custom, age encrypted"
+          } > "$RUNNER_TEMP/kasira-backup/MANIFEST.txt"
+          rm -f "$RUNNER_TEMP/kasira-backup/kasira.dump" "$RUNNER_TEMP/kasira-backup/contents.txt"
+
+      - name: Store encrypted backup for 7 days
+        uses: actions/upload-artifact@v4
+        with:
+          name: kasira-db-backup-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/kasira-backup/kasira.dump.age
+            ${{ runner.temp }}/kasira-backup/SHA256SUMS
+            ${{ runner.temp }}/kasira-backup/MANIFEST.txt
+          if-no-files-found: error
+          retention-days: 7

@@ -1,4 +1,4 @@
-import { requireManager } from "@/lib/auth-role";
+import { requireStoreManager } from "@/lib/auth-role";
 import { createClient } from "@/lib/supabase/server";
 import { updateStaff, resetStaffPassword } from "@/app/actions";
 import StaffAddForm from "@/components/staff-add-form";
@@ -6,7 +6,7 @@ import StaffAddForm from "@/components/staff-add-form";
 const input = "rounded-lg border border-forest/15 bg-white px-2 py-1.5 text-sm outline-none focus:border-forest";
 
 export default async function PenggunaPage() {
-  const me = await requireManager();
+  const me = await requireStoreManager();
   const supabase = createClient();
   const { data: members } = await supabase
     .from("store_members")

@@ -1,10 +1,15 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { IDLE_ACTIVITY_COOKIE, isIdleCookieExpired } from "@/lib/idle-session";
 
-const PROTECTED = ["/kasir", "/produk", "/laporan", "/riwayat", "/pengaturan"];
+const PROTECTED = [
+  "/kasir", "/produk", "/stok", "/laporan", "/riwayat",
+  "/pengaturan", "/promosi", "/rental", "/notifikasi", "/pelanggan",
+];
 
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });
+  let idleRedirectUrl: URL | null = null;
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -16,7 +21,9 @@ export async function middleware(request: NextRequest) {
         },
         setAll(cookiesToSet: { name: string; value: string; options: CookieOptions }[]) {
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-          response = NextResponse.next({ request });
+          response = idleRedirectUrl
+            ? NextResponse.redirect(idleRedirectUrl)
+            : NextResponse.next({ request });
           cookiesToSet.forEach(({ name, value, options }) =>
             response.cookies.set(name, value, options)
           );
@@ -32,16 +39,59 @@ export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const isProtected = PROTECTED.some((p) => path.startsWith(p));
 
+  if (user && path === "/login" && request.nextUrl.searchParams.get("reason") === "idle") return response;
+
+  if (user && (isProtected || path === "/login")) {
+    const activityCookie = request.cookies.get(IDLE_ACTIVITY_COOKIE)?.value ?? null;
+    if (isIdleCookieExpired(activityCookie, Date.now())) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/login";
+      url.searchParams.set("reason", "idle");
+      idleRedirectUrl = url;
+      response = NextResponse.redirect(url);
+      try {
+        await supabase.auth.signOut();
+      } catch {
+        // Missing/stale activity marker keeps protected routes blocked if auth is temporarily unavailable.
+      }
+      return response;
+    }
+  }
+
   if (isProtected && !user) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return NextResponse.redirect(url);
   }
 
-  if (path === "/login" && user) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/kasir";
-    return NextResponse.redirect(url);
+  if (path === "/login" && user && request.nextUrl.searchParams.get("reason") !== "idle") {
+    // Resolve store access from database as well, so existing owners and
+    // staff accounts continue to work even if their JWT predates metadata changes.
+    const { data: owned } = await supabase
+      .from("stores")
+      .select("id")
+      .eq("owner_id", user.id)
+      .maybeSingle();
+    const { data: member } = owned
+      ? { data: null }
+      : await supabase
+          .from("store_members")
+          .select("user_id")
+          .eq("user_id", user.id)
+          .eq("active", true)
+          .maybeSingle();
+
+    if (owned || member) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/kasir";
+      return NextResponse.redirect(url);
+    }
+
+    if (user.app_metadata?.account_type === "pelanggan") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/pelanggan";
+      return NextResponse.redirect(url);
+    }
   }
 
   return response;

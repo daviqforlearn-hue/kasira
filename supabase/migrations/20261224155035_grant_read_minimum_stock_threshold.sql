@@ -1,0 +1,1 @@
+grant select (min_stock) on public.products to authenticated;
