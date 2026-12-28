@@ -191,9 +191,6 @@ declare
   v_plan text;
   v_month_start timestamptz;
   v_monthly_transactions integer := 0;
-  v_plan text;
-  v_month_start timestamptz;
-  v_monthly_transactions integer := 0;
   v_shift uuid;
   v_total numeric(14,2) := 0;
   v_subtotal numeric(14,2) := 0;
@@ -266,23 +263,6 @@ begin
       raise exception 'Kunci transaksi sudah digunakan di toko lain';
     end if;
     return v_sale;
-  end if;
-
-  -- Serialize checkout per store to enforce the monthly cap under concurrent requests.
-  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_store_id::text, 0));
-  select plan into v_plan from public.stores where id = p_store_id;
-  if v_plan = 'gratis' then
-    v_month_start := date_trunc('month', now() at time zone 'Asia/Jakarta') at time zone 'Asia/Jakarta';
-    select count(*)::integer into v_monthly_transactions
-    from public.sales
-    where store_id = p_store_id
-      and created_at >= v_month_start
-      and created_at < v_month_start + interval '1 month'
-      and status <> 'dibatalkan';
-    if v_monthly_transactions >= 300 then
-      raise exception 'Paket Gratis mencapai batas 300 transaksi pada bulan ini. Hubungi Kasira untuk informasi paket Toko.'
-        using errcode = '54000';
-    end if;
   end if;
 
   -- Serialize checkout per store to enforce the monthly cap under concurrent requests.
