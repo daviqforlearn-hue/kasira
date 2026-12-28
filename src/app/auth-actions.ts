@@ -52,6 +52,15 @@ export async function signupAccount(formData: FormData): Promise<AuthResult> {
   const password = String(formData.get("password") ?? "");
   const storeName = String(formData.get("nama_toko") ?? "").trim();
   const storeAddress = String(formData.get("alamat_toko") ?? "").trim();
+  const businessTypeChoice = String(formData.get("business_type") ?? "").trim();
+  const businessTypeCustom = String(formData.get("business_type_custom") ?? "").trim();
+  const allowedBusinessTypes = [
+    "Toko / Retail", "Coffee Shop / Kafe", "Restoran / Rumah Makan",
+    "Rental Mobil / Motor", "Rental Barang / Peralatan", "Grosir / Distributor",
+    "Apotek / Toko Kesehatan", "Laundry", "Salon / Barbershop",
+    "Bengkel", "Jasa / Profesional", "Minimarket", "Lainnya",
+  ];
+  const businessType = businessTypeChoice === "Lainnya" ? businessTypeCustom : businessTypeChoice;
   const paymentMethods = formData.getAll("payment_methods").map((value) => String(value));
 
   if (!["pemilik", "pelanggan"].includes(accountType)) {
@@ -66,6 +75,12 @@ export async function signupAccount(formData: FormData): Promise<AuthResult> {
   }
   if (accountType === "pemilik" && (!storeAddress || storeAddress.length > 250)) {
     return { error: "Alamat usaha wajib diisi (maksimal 250 karakter)." };
+  }
+  if (accountType === "pemilik" && !allowedBusinessTypes.includes(businessTypeChoice)) {
+    return { error: "Pilih jenis usaha yang tersedia." };
+  }
+  if (accountType === "pemilik" && (!businessType || businessType.length > 80 || (businessTypeChoice === "Lainnya" && businessType.length < 2))) {
+    return { error: "Jenis usaha wajib diisi (2–80 karakter)." };
   }
   const allowedPaymentMethods = ["tunai", "kartu", "transfer", "qris"];
   if (accountType === "pemilik" && (
@@ -88,6 +103,7 @@ export async function signupAccount(formData: FormData): Promise<AuthResult> {
         ...(accountType === "pemilik" ? {
           nama_toko: storeName,
           alamat_toko: storeAddress,
+          business_type: businessType,
           payment_methods: paymentMethods,
         } : {}),
       },
