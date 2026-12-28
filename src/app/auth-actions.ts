@@ -60,7 +60,23 @@ export async function signupAccount(formData: FormData): Promise<AuthResult> {
     "Apotek / Toko Kesehatan", "Laundry", "Salon / Barbershop",
     "Bengkel", "Jasa / Profesional", "Minimarket", "Lainnya",
   ];
-  const businessType = businessTypeChoice === "Lainnya" ? businessTypeCustom : businessTypeChoice;
+  const businessTypeLabel = businessTypeChoice === "Lainnya" ? businessTypeCustom : businessTypeChoice;
+  const businessTypeCodes: Record<string, string> = {
+    "Toko / Retail": "retail",
+    "Coffee Shop / Kafe": "retail",
+    "Restoran / Rumah Makan": "retail",
+    "Rental Mobil / Motor": "rental",
+    "Rental Barang / Peralatan": "rental",
+    "Grosir / Distributor": "general",
+    "Apotek / Toko Kesehatan": "retail",
+    "Laundry": "service",
+    "Salon / Barbershop": "service",
+    "Bengkel": "service",
+    "Jasa / Profesional": "service",
+    "Minimarket": "retail",
+    "Lainnya": "general",
+  };
+  const businessTypeCode = businessTypeCodes[businessTypeChoice] ?? "";
   const paymentMethods = formData.getAll("payment_methods").map((value) => String(value));
 
   if (!["pemilik", "pelanggan"].includes(accountType)) {
@@ -79,7 +95,7 @@ export async function signupAccount(formData: FormData): Promise<AuthResult> {
   if (accountType === "pemilik" && !allowedBusinessTypes.includes(businessTypeChoice)) {
     return { error: "Pilih jenis usaha yang tersedia." };
   }
-  if (accountType === "pemilik" && (!businessType || businessType.length > 80 || (businessTypeChoice === "Lainnya" && businessType.length < 2))) {
+  if (accountType === "pemilik" && (!businessTypeLabel || businessTypeLabel.length > 80 || (businessTypeChoice === "Lainnya" && businessTypeLabel.length < 2))) {
     return { error: "Jenis usaha wajib diisi (2–80 karakter)." };
   }
   const allowedPaymentMethods = ["tunai", "kartu", "transfer", "qris"];
@@ -103,7 +119,8 @@ export async function signupAccount(formData: FormData): Promise<AuthResult> {
         ...(accountType === "pemilik" ? {
           nama_toko: storeName,
           alamat_toko: storeAddress,
-          business_type: businessType,
+          business_type: businessTypeCode,
+          business_type_label: businessTypeLabel,
           payment_methods: paymentMethods,
         } : {}),
       },
