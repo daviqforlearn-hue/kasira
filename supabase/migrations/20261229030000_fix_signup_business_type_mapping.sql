@@ -46,11 +46,11 @@ begin
     when 'Bengkel' then 'service'
     when 'Jasa / Profesional' then 'service'
     when 'Minimarket' then 'retail'
-    else null
+    else case when v_business_type_input <> '' then 'general' else null end
   end;
 
   if v_business_type is null then
-    raise exception 'Jenis usaha tidak valid';
+    raise exception 'Jenis usaha wajib diisi';
   end if;
 
   if v_business_type_label = '' then
