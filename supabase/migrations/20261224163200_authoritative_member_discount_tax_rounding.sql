@@ -205,7 +205,7 @@ begin
 
   return v_sale;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.create_pending_sale(p_items jsonb, p_store_id uuid, p_idempotency_key uuid, p_customer_id uuid DEFAULT NULL::uuid)
@@ -368,7 +368,7 @@ begin
 
   return v_sale;
 end;
-$function$
+$function$;
 
 
 revoke all on function public.create_sale(jsonb,numeric,text,uuid,uuid,uuid) from public, anon, authenticated;
